@@ -1,0 +1,91 @@
+# dsh-backend-bridge: one conversation across providers.
+- insert:
+    - id: backend-bridge
+      name: dsh-backend-bridge
+      config:
+        # Provider route this plugin registers for the native Codex CLI.
+        providerId: codex-native
+        # Display name for the native route in the composer and settings page.
+        displayName: Codex
+        # Whether this route exists at all. false deletes it from the settings
+        # page: the plugin stops registering codex-native, closes the CLI process,
+        # and the route leaves the model picker. Absent means enabled.
+        codexEnabled: true
+        # Absolute path to the codex executable. null uses the one on PATH, so
+        # the user's own ~/.codex configuration and MCP servers are used as-is.
+        codexBin: null
+        # Codex home written as CODEX_HOME for the CLI. null inherits ~/.codex;
+        # point it at another directory for a second account.
+        codexHome: null
+        # Extra arguments appended to `codex app-server`, and extra environment
+        # for that child. Both are edited from the settings page.
+        codexArgs: []
+        codexEnv: {}
+        # Whether the composer reads this account's quota/plan from the CLI.
+        accountAccess: true
+        # Context window used for handoff budgeting until Codex reports its own.
+        contextWindow: 258400
+        # Handoff budget: injected history is capped and trimmed, never truncated
+        # silently. A history that does not fit fails the turn.
+        handoffTokenCap: 16000
+        handoffByteCap: 64000
+        # Mirror Codex-side tool activity as reasoning blocks. Codex already
+        # executed the tools, so the host must not execute them again.
+        mirrorTools: true
+        # null follows the DSH permission picker (the control in the composer);
+        # otherwise read-only | workspace-write | danger-full-access.
+        sandbox: null
+        # null follows the DSH permission picker; otherwise never | on-request |
+        # unless-trusted. DSH's "ask" maps to on-request, "never" to never, so
+        # approval cards appear for native CLI commands and file changes exactly
+        # when the host itself would ask.
+        approvalPolicy: null
+        # Bounds on provider silence and on one turn.
+        idleTimeoutMs: 120000
+        turnTimeoutMs: 600000
+        disposeGraceMs: 3000
+        # Generic ACP executable agents. Each entry becomes its own provider
+        # route; the plugin settings page edits this list.
+        acpIdleShutdownMs: 600000
+        # MiniMax Code speaks ACP directly (`mcode acp`, npm @minimax-ai/code);
+        # sign in once with `mcode login`. Qoder ships two packages at the same
+        # version with separate accounts: `qodercli` (international, npm
+        # @qoder-ai/qodercli) and `qoderclicn` (CN, npm @qodercn-ai/qoderclicn,
+        # phone login). Both take `--acp`; sign in once with the matching CLI or
+        # set QODER_PERSONAL_ACCESS_TOKEN in `env`. All three advertise their own
+        # models.
+        agents:
+          - id: minimax-code
+            name: MiniMax Code
+            command: mcode
+            args:
+              - acp
+          - id: qoder-cli
+            name: Qoder CLI
+            command: qodercli
+            args:
+              - --acp
+          - id: qoder-cn
+            name: Qoder CLI CN
+            command: qoderclicn
+            args:
+              - --acp
+        # Refuse a new Codex turn above this host heap usage, so the host fails
+        # with a readable error instead of a hard out-of-memory exit. 0 disables.
+        hostHeapGuardMb: 3072
+        # Host health sampling into the ledger: heap movement and event-loop
+        # stalls. Healthy hosts record nothing. 0 disables the sampler.
+        hostHealthIntervalMs: 30000
+        hostStallMs: 500
+        hostHeapStepMb: 256
+        # Append-only JSONL ledger. null uses $DSH_HOME/backend-bridge/ledger.jsonl.
+        ledgerPath: null
+        # Session -> Codex thread mapping, so a host restart rejoins the same
+        # Codex thread instead of starting a fresh one. null uses
+        # $DSH_HOME/backend-bridge/threads.json.
+        threadStorePath: null
+        # Session-scoped approval grants for the native CLI route. null uses
+        # $DSH_HOME/backend-bridge/approvals.json.
+        approvalStorePath: null
+        # Extra named routes for /backend, merged over the built-ins.
+        backends: {}

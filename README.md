@@ -1,0 +1,321 @@
+# dsh-backend-bridge
+
+One conversation across providers for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness).
+
+DSH already lets a session change model route at any time, so the pieces this
+plugin adds are the ones the host does not have:
+
+- **`codex-native`** — a model route backed by a real `codex app-server`, using
+  your own `~/.codex`: its MCP servers, its `AGENTS.md`, its connectors. DSH
+  history reaches the model through `thread/inject_items`, so it is native
+  history rather than a summary pasted in front of the prompt.
+- **`switch_backend`** — move the next turn to another route without leaving the
+  conversation.
+- **`delegate`** — hand one self-contained task to a one-shot backend with a
+  budgeted brief of the conversation.
+- **`/backend`, `/backends`, `/bridge-log`** — the same from the composer.
+- **Native approval cards** — command, file-change, permission, and user-input
+  requests use DSH's own approval UI, with exact operation-scoped session grants.
+- **MCP configuration sync** — the settings page reads the MCP servers of every
+  agent on the machine (DSH, Codex, Claude Code, ZCode, Qoder CLI, MiniMax,
+  Antigravity, OpenCode) and lists each server with one tick box per agent
+  underneath it; every server names the agents it came from, and same-name
+  definitions are collapsed into one card that expands to one row per source.
+  The agents a server already lives in start ticked. Ticking an agent writes that
+  server into its own native configuration file, in that agent's own format.
+  Up/down arrows on each card reorder the list, saved as `mcpOrder`.
+  Nothing is proxied and no secret reaches the browser: a definition moves from
+  one file to another, every unrelated key, comment and `!!js` value stays
+  byte-identical, and a same-name server with a different definition is never
+  overwritten unless you allow it.
+- **MCP session injection** — the same page has a second mode that leaves every
+  agent's configuration file alone. A ticked agent is handed the server when the
+  plugin next creates its session: ACP agents get it in `session/new`, Codex as a
+  thread-scoped `mcp_servers` override. Only agents this plugin starts can be
+  ticked (uninstalled or non-started agents are not listed at all), the selection
+  lives in `$DSH_HOME/backend-bridge/mcp-inject.json`, and a transport the agent
+  does not advertise is left out. Injection is the default mode; writing
+  configuration is the second tab.
+- **DSH's own servers** — the DSH target reads both the retired
+  `@deepseek-ai/dsh-mcp-client` rows and the `@deepseek-ai/dsh-mcp-manager/server`
+  rows a converted profile uses, and appends new rows in the shape the profile
+  already has. A row whose connection fields carry `!!js` (a secret taken from an
+  environment variable) is not listed: it is code, not data, so it can neither be
+  copied into another agent nor handed to a session.
+- **Quota badge** — the composer shows the latest 5-hour and weekly usage while
+  the native route is selected. An ACP route that answers its own
+  `account/usage_stats` extension gets the same badge from that answer — one line
+  per grant, named by model when the account has no recurring window. A turn the
+  account is not entitled to run is reported in the transcript as a reason
+  instead of the agent's raw 403.
+- **Tool activity cards** — native tool calls render as compact cards inside the
+  existing reasoning disclosure, so the host never executes them twice.
+- **The agent's own plan, in DSH** — an ACP agent's task list (ACP `plan`
+  updates, or its own todo tool call) is written to the host's `todo_write`, so
+  the plan shows with DSH's own visuals instead of staying inside the agent.
+- **Background work keeps the turn open** — a tool call an agent launches with
+  `run_in_background` closes at once and reports later, as updates on the same
+  session. The turn stays open for that report, so the result lands in the turn
+  that started it instead of the next one.
+- **Paragraphs survive tool calls** — one text block spans an ACP turn, so an
+  agent that resumes its answer after a tool call without the blank line the
+  previous segment needed gets one; a boundary it broke itself is left alone.
+- **Republished configuration** — an agent that pushes `config_option_update`
+  mid-session replaces the models it advertised at `session/new` with the full
+  set it just published. A host selection the agent no longer offers keeps the
+  turn on the agent's own model instead of failing it.
+- **Provider settings panel** — one column: a strip of routes on top, then the
+  selected route's status, basics, environment and model cards at full width,
+  so nothing is squeezed into a narrow right-hand pane. The native Codex route
+  shows its version, auth state, usage-access toggle, executable, `CODEX_HOME`,
+  launch args and environment; each ACP executable gets the same cards with its
+  own fields. The environment card is collapsible and starts closed, so the
+  model list is not pushed off the page. Everything is written through one
+  revision-fenced settings mutation.
+- **Executable agents** — add any ACP-compatible executable on the plugin's own
+  row in the settings dialog's navigation; it becomes a normal provider/model
+  route. Everything the composer shows comes from the agent's own `session/new`:
+  the model list (a real `session/set_model` switch), the thinking control
+  (`thought_level` — MiniMax Code publishes `thinkingEffort` with
+  default/low/medium/high/xhigh/max) as the reasoning picker, and
+  `promptCapabilities.image` as the attachment gate. The effort is applied with
+  `session/set_config_option` on the same session, after the model switch. An
+  agent that advertises one model per thinking level — Antigravity lists
+  `gemini-4-hydrogen-high`, `-low`, … and offers the same levels as
+  `thought_level` — is folded into one row: the level a turn asks for picks the
+  id sent with `session/set_model`, so the model id and the thinking option can
+  never disagree. A lone id that merely ends in a level keeps its own row.
+- **Unified composer selector** — choose DSH host (all native providers), the
+  native Codex CLI, or configured ACP executable agents, then pick model and
+  reasoning effort without leaving the conversation.
+
+## Install
+
+```sh
+dsh plugin --profile desktop add /absolute/path/to/dsh-backend-bridge
+```
+
+Then restart the profile. `codex` must be on `PATH`, or set `codexBin`.
+
+## What it does and does not do
+
+| | |
+|---|---|
+| Codex's own MCP servers and tools | ✅ used, because the real CLI runs |
+| Codex's `AGENTS.md` | ✅ loaded by Codex itself |
+| Switching model route mid-conversation | ✅ history untouched, next turn only |
+| Switching agent preset | ❌ the host locks a preset after the first turn |
+| Codex desktop plugins | ❌ unverified; only `~/.codex` MCP servers and ChatGPT connectors were observed working |
+| Parallel orchestration | ❌ use the host's `workflow` tool or `dsh-workflow-canvas` |
+
+Tool calls Codex makes for its own tools are mirrored into the transcript as
+collapsible activity blocks. Codex has already executed them, so the host is
+never asked to run them a second time. Every agent runs its own tools and its
+own MCP servers; the bridge advertises no host tool to a child. Sharing a server
+between agents is a configuration task, and it lives in Settings → MCP.
+
+A turn also stays open while the agent reports a subagent still running — a
+background one closes its tool call the moment it is launched, so only the
+agent's own delegation view says the work is in flight. What the subagent reports
+back lands in the turn that started it instead of the next one.
+
+## Configuration
+
+Every key is documented in [`cordis.patch.yml`](cordis.patch.yml). The ones
+worth knowing:
+
+- `codexEnabled` — `false` deletes the Codex route. It is an external CLI this
+  plugin starts, not a host model, so the settings page deletes and restores it
+  from the card's own ×: the plugin unregisters `codex-native`, closes the CLI
+  process, and the route leaves the model picker, `switch_backend` and the quota
+  badge. Absent means enabled.
+- `codexBin` — absolute path to `codex`; `null` uses `PATH`.
+- Codex models always come from the real `codex app-server` `model/list` response,
+  including display names, input modalities, reasoning efforts, and defaults.
+- `handoffTokenCap` / `handoffByteCap` — history budget. Whole items are dropped,
+  never cut in half, and the coverage note lists what was left out. The work
+  reserve (a quarter of the window, at least 16k) is released once the native
+  thread reports its own context usage: that session compacts itself. Tool
+  activity — calls, and their outputs or failures — is replayed as text, so a
+  model that takes over knows what was already run. The newest tool outcome
+  outranks older paragraphs when the budget is tight.
+- Omitted items stay readable to the host: the plugin keeps the last 400 texts
+  per session (32k chars each), and the host's own `handoff_read({itemId})`
+  returns one of them on demand. A child agent has no channel to that tool, so
+  the coverage note lists the dropped ids only.
+- Attachments: images in the newest user message are forwarded. For Codex they
+  become `{type:'image', url}` data-URL items on `turn/start` — the shape the CLI
+  accepts (probed on 0.174.0; `local_image`/`image_url` are rejected and the host
+  names the variants `text|image|localImage|audio|localAudio|skill|mention`). For
+  an ACP agent they become `{type:'image', data, mimeType}` blocks, and only when
+  that agent advertises `promptCapabilities.image`. Nothing is sent blindly: the
+  model's own `inputModalities` decides, and a drop is recorded as
+  `images-not-forwarded` with the reason. Each forwarded image reserves 8k tokens
+  of the history budget (files would reserve 4k, but the app-server has no file
+  part, so files stay ledger-only as `attachments-not-forwarded`).
+  Per-image and per-turn byte ceilings (4 MB / 12 MB) keep one JSON-RPC frame
+  inside the wire limit.
+- `modelOverrides` — per-model numbers for the non-native routes; empty by
+  design. Every field defaults to what the agent itself reports (a model's
+  context window, its image input, its reasoning efforts), and an override only
+  exists for what an agent omits or gets wrong:
+  ```yaml
+  modelOverrides:
+    minimax-code:
+      minimax/MiniMax-M4: { contextWindow: 400000, image: true, reasoningEfforts: [low, high] }
+  ```
+  Only fields the route can actually apply are honoured. An ACP agent can be
+  told: `contextWindow` goes out as `session/set_config_option`. `codex-native`
+  exposes nothing — `model/list` reports no window and `turn/start` has no window
+  or output knob, so the settings page shows that catalog read-only instead of
+  offering a knob that changes nothing. `null`/absent/empty always means "follow
+  the official value", so a wrong entry is deleted rather than patched.
+  Settings → Providers → Models lists every model on one collapsed line; opening
+  a line shows the official values as placeholders, and editing switches that
+  row to `overridden`. Up/down arrows on each row move it in the list; the order
+  is saved as `modelOrder` and the composer picker follows it, with newly
+  advertised models appended in catalog order. One button next to the fetch
+  button switches every model of the route on or off. The 「获取模型列表」 button
+  fetches only the route on screen, and the result is kept in `modelCachePath`:
+  opening a route reads that last fetched list, so a restart still shows the
+  models without starting any agent, and only the button starts the agent again.
+  The merge happens once, in `lib/model-overrides.mjs`, so the composer catalog,
+  the turn and the settings page agree.
+- `modelDisabled` — provider id → model ids switched off in Settings → Providers
+  → Models. A deactivated model stays in the catalog and in the settings list,
+  but the composer model picker does not offer it:
+  ```yaml
+  modelDisabled:
+    minimax-code: [minimax/MiniMax-M3.1-Flash]
+  ```
+- `modelOrder` — provider id → model ids in the order set with the up/down arrows;
+  ids not listed follow in catalog order:
+  ```yaml
+  modelOrder:
+    codex-native: [gpt-6.2-astra, gpt-6.2-sol]
+  ```
+- `mcpOrder` — MCP server ids in the order set with the up/down arrows on
+  Settings → MCP; ids not listed follow in backend order:
+  ```yaml
+  mcpOrder: [zotero, exa]
+  ```
+- No route supports native video input: every Codex model reports
+  `inputModalities: [text, image]`, and ACP's `promptCapabilities` has no video
+  content type (`image`, `audio`, `embeddedContext` only). A video would have to
+  reach an agent as a file or as extracted frames.
+- `mirrorTools` — set `false` to keep Codex tool calls out of the transcript.
+- MCP sync has no configuration of its own: Settings → MCP reads each agent's
+  own file (`~/.codex/config.toml`, `~/.claude.json`, the DSH profile, …) and
+  writes the agent you tick back into that same file. The injection mode next to
+  it writes no agent file at all.
+- `mcpInjectPath` — where the injected-server selection is kept; `null` uses
+  `$DSH_HOME/backend-bridge/mcp-inject.json`.
+- `sandbox` — `null` follows the DSH permission picker.
+- `approvalPolicy` — `null` follows the DSH permission picker; otherwise `never`,
+  `on-request`, or `unless-trusted`. DSH's `ask` maps to `on-request` and `never`
+  to `never`, so approval cards appear exactly when the host itself would ask.
+- `approvalStorePath` — session grant file; `null` uses
+  `$DSH_HOME/backend-bridge/approvals.json`.
+- `modelCachePath` — where the settings page keeps the last fetched model list
+  per route; `null` uses `$DSH_HOME/backend-bridge/models.json`.
+- `acpIdleShutdownMs` — how long an ACP executable session stays resident after
+  its last turn. `0` keeps it until the plugin unloads.
+- `agents` — ACP executable entries (`id`, `name`, `command`, `args`, `env`,
+  `models`). Edit this list under Settings → Executable agents. `models` is only
+  a fallback: an agent that advertises models in its `session/new` response wins.
+  Shipped defaults: MiniMax Code (`mcode acp`), Qoder CLI (`qodercli --acp`) and
+  Qoder CLI CN (`qoderclicn --acp`).
+
+  Qoder publishes two packages at the same version with separate accounts:
+  `@qoder-ai/qodercli` (international) and `@qodercn-ai/qoderclicn` (China, phone
+  sign-in). They install side by side as `qodercli` and `qoderclicn`, and are
+  configured here as two independent routes. An agent needs its package plus a
+  one-time sign-in (`mcode login`; `qodercli` / `qoderclicn`, or
+  `QODER_PERSONAL_ACCESS_TOKEN` in `env`). Until then `listModels` records
+  `acp-catalog-failed` in the ledger with the agent's own message and the route
+  falls back to a single `default` model.
+
+  On Windows these are `.cmd` shims, which the sandboxed subprocess launcher
+  cannot execute from a bare argv; the plugin reads the node entry out of the
+  shim and starts node on it directly.
+
+  An agent that publishes only `currentModelId` (both Qoder builds) gets exactly
+  one selectable entry and keeps model choice to itself; switching models stays
+  with its own `/model` command.
+- `hostHeapGuardMb` — refuse a new Codex turn above this host heap usage, so the
+  host fails with a readable error instead of a hard out-of-memory exit. `0`
+  disables the guard.
+- `hostHealthIntervalMs` / `hostStallMs` / `hostHeapStepMb` — sample the host
+  process into the ledger. An entry is written only when the heap moved by
+  `hostHeapStepMb` or the event loop drifted by `hostStallMs`. `0` for the
+  interval disables the sampler. It records how much and when, never which
+  plugin caused it.
+
+## Development
+
+```sh
+npm test             # every suite; spends no Codex quota
+npm run test:mapper   # replays docs/probes/*.jsonl through the mapper
+npm run test:approval # approval mapping, grants, and idle-timeout regression
+npm run test:host     # host routes, process lifetime, heap guard
+npm run test:mcp      # every agent's MCP config format, round trip, conflicts
+npm run test:host-monitor # heap and event-loop sampling contract
+npm run test:acp      # ACP executable adapter, settings registration, permissions
+npm run test:client   # quota badge, tool card, settings page, MCP matrix
+npm run e2e:abort     # aborts a real Codex turn; spends quota
+npm run e2e:approval  # captures a real approval request and denies it; spends quota
+```
+
+The suites drive a fake app-server, so they run without DSH and without an
+account.
+
+An end-to-end check against a real Codex, in an isolated profile:
+
+```sh
+dsh plugin --profile headless add /absolute/path/to/dsh-backend-bridge
+dsh --profile headless --patch scripts/e2e-codex-native.patch.yml "say READY"
+```
+
+The patch overlay points the profile's default model at `codex-native`, so the
+profile itself stays untouched.
+
+## Known limits
+
+- The process runs in the background without a console window on Windows. It
+  exits as soon as no model calls are active, including after a catalog-only
+  `model/list`. Other active sessions are not interrupted.
+- History is injected at turn boundaries only. Injecting mid-turn makes Codex
+  re-sample.
+- A failed injection drops the thread mapping rather than retrying, because a
+  retry could duplicate history.
+- Switching routes makes the host compact history with the *previous* route
+  first, so the previous route must still have a working adapter.
+- `outputSchema` is forwarded unchanged to `turn/start` when a caller supplies
+  it. Stock DSH 0.2.2-rc.5 `GenerateOptions` does not expose that field yet, so
+  there is no composer control for it. A real 0.174.0 probe passed a raw schema
+  through this adapter and received conforming JSON. The old
+  `ActiveTurnOutputSchemaMismatch` came from a probe that started several turns
+  on one active thread without waiting for completion.
+- `mcpServer/elicitation/request` maps form schemas to DSH questions and coerces
+  answers back to the declared types. `openai/userVerification` is declined;
+  its real flow is a separate verification protocol.
+- Session grants are exact-operation matches, not blanket permissions. Use
+  `/backend-approvals clear` to revoke them.
+- The native CLI follows the host's permission picker by default: the sandbox
+  and approval policy of each turn are read from the session's `sandbox/mode`
+  and `approval/policy` state. Override it for future turns with
+  `/backend-approval-policy on-request read-only` (or `workspace-write`), and
+  return to following the picker with `/backend-approval-policy host`.
+- Tool activity is still stored as a reasoning block because the host executes
+  every `tool-call` block. The Client renderer upgrades marked native activity
+  to a card only when the disclosure is expanded.
+- The quota badge polls the authenticated same-origin `connection.fetch` route
+  `/api/backend-bridge/quota` every 30 seconds and keeps the last snapshot during
+  a disconnect. Unauthenticated requests receive 401 from the shared API carrier.
+- ACP executable agents are a transport bridge, not a full port of T3code's
+  orchestration runtime. They own their tools and sessions; DSH receives text,
+  reasoning, tool activity, model options, and permission requests. Host tools,
+  terminal/fs client capabilities, ACP elicitation, and native resume are not
+  proxied.
+
+License: MIT

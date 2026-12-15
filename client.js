@@ -1,0 +1,2654 @@
+window.__ModuleLoader__.load({
+  id: 'dsh-backend-bridge',
+  factory(require) {
+    const React = require('react')
+    const h = React.createElement
+    const { useSyncExternalStore, useState, useEffect, useRef } = React
+    const NS = 'dsh-backend-bridge'
+    const en = {
+      'quota.title': 'Account usage',
+      'quota.used': '{percent}% left',
+      'quota.reset': 'Resets {time}',
+      'quota.unlimited': 'unlimited',
+      'switch.title': 'Model switched',
+      'quota.plan': 'Plan',
+      'tool.title': 'Tool activity',
+      'tool.arguments': 'Arguments',
+      'tool.completed': 'Completed',
+      'tool.failed': 'Failed',
+      'tool.running': 'Running',
+      'tool.declined': 'Declined',
+      'subagents.title': 'Subagents',
+      'subagents.createdBy': 'Created by',
+      'subagents.type': 'Subagent',
+      'subagents.background': 'background',
+      'subagents.status.pending': 'Pending',
+      'subagents.status.running': 'Running',
+      'subagents.status.completed': 'Completed',
+      'subagents.status.failed': 'Failed',
+      'subagents.status.stopped': 'Stopped',
+      'subagents.prompt': 'Task',
+      'subagents.result': 'Result',
+      'subagents.activity': 'Observed tool calls',
+      'subagents.details': 'View session',
+      'subagents.loading': 'Loading…',
+      'subagents.refresh': 'Refresh',
+      'subagents.unavailable': 'This agent does not expose the subagent session.',
+      'subagents.closed': 'The agent session has ended.',
+      'subagents.failed': 'Could not read the subagent session.',
+      'agents.title': 'Switch agent',
+      'agents.dsh': 'DSH host',
+      'agents.dshDescription': 'Native DSH providers',
+      'agents.unavailable': 'not registered on this host',
+      'agents.unknown': 'status unavailable',
+      'agents.model': 'Model',
+      'agents.models': 'Models',
+      'agents.reasoning': 'Reasoning',
+      'agents.default': 'Provider default',
+      'agents.back': 'Back',
+      'agents.loading': 'Loading models…',
+      'agents.loadFailed': 'Could not load executable agents.',
+      'agents.retry': 'Retry',
+      'agents.search': 'Search models…',
+      'agents.noModels': 'No models available.',
+      'agents.switchFailed': 'Could not switch the model route.',
+      'settings.title': 'Executable agents',
+      'settings.description': 'Each entry adds an ACP-compatible executable as a model route. The child owns its tools and session.',
+      'settings.add': 'Add agent',
+      'settings.remove': 'Remove',
+      'settings.removeHint': 'Remove this agent from the list (applies after saving)',
+      'settings.save': 'Save',
+      'settings.saving': 'Saving…',
+      'settings.saved': 'Saved',
+      'settings.name': 'Name',
+      'settings.id': 'Provider id',
+      'settings.command': 'Executable path',
+      'settings.args': 'Arguments (one per line)',
+      'settings.env': 'Environment (KEY=VALUE, one per line)',
+      'settings.models': 'Models (id or id|name|effort,effort; one per line)',
+      'settings.empty': 'No executable agents configured.',
+      'settings.error': 'Could not save the agent list.',
+      'settings.nav': 'Agent providers',
+      'settings.loading': 'Loading the plugin settings…',
+      'settings.unavailable': 'This Host does not expose the plugin settings namespace.',
+      'settings.newAgent': 'New agent',
+      'providers.title': 'Agent providers',
+      'providers.hint': 'Each route this plugin owns, with the environment it runs in.',
+      'providers.status': 'Status',
+      'providers.authenticated': 'authenticated',
+      'providers.anonymous': 'not signed in',
+      'providers.versionUnknown': 'version unknown',
+      'providers.registered': 'registered on this host',
+      'providers.notRegistered': 'not registered on this host',
+      'providers.displayName': 'Display name',
+      'providers.usageAccess': 'Usage access',
+      'providers.usageAccessHint': 'Read the account quota and plan from the CLI.',
+      'providers.environment': 'Environment',
+      'providers.binHint': 'Executable this route launches. Empty uses the one on PATH.',
+      'providers.home': 'CODEX_HOME',
+      'providers.homeHint': 'Codex home for this route. Empty inherits ~/.codex.',
+      'providers.isolated': 'Isolated home',
+      'providers.isolatedHint': 'Reserved: one home per account is not implemented yet.',
+      'providers.launchArgs': 'Launch arguments',
+      'providers.launchArgsHint': 'Extra arguments passed to codex app-server, one per line.',
+      'providers.envHint': 'Extra environment for the child process, one KEY=VALUE per line.',
+      'providers.modelsHint': 'Only a fallback: an agent that advertises models in session/new wins.',
+      'models.title': 'Models',
+      'models.hint': 'Values come from the agent itself; a field you fill in overrides it.',
+      'models.fetch': 'Fetch model list',
+      'models.loading': 'Fetching…',
+      'models.error': 'Could not fetch the model list.',
+      'models.official': 'official',
+      'models.overridden': 'overridden',
+      'models.srcAgent': 'agent-reported',
+      'models.srcPlugin': 'plugin default',
+      'models.srcOverride': 'overridden',
+      'models.officialNone': 'agent reports none',
+      'models.context': 'Context window',
+      'models.readOnly': 'The Codex CLI reports these but cannot be told to change them:',
+      'models.single': 'This agent reports no model list, only the one it is already using. If it normally lists several, the account tier or allowance is usually the cause; press Fetch model list again once it is restored.',
+      'models.image': 'Image input',
+      'models.efforts': 'Reasoning efforts (comma separated)',
+      'models.yes': 'yes',
+      'models.no': 'no',
+      'models.expand': 'Expand',
+      'models.collapse': 'Collapse',
+      'models.active': 'Active',
+      'models.inactive': 'Deactivated',
+      'models.activeHint': 'A deactivated model is hidden from the model picker.',
+      'models.enableAll': 'Enable all',
+      'models.disableAll': 'Disable all',
+      'models.enableAllHint': 'Switch every model of this route on or off.',
+      'models.moveUp': 'Move up',
+      'models.moveDown': 'Move down',
+      'models.never': 'Not fetched yet. Press Fetch model list.',
+      'models.cached': 'Showing the list from the last fetch.',
+      'models.lastFetched': 'Last fetched {time}',
+      'providers.basics': 'Basics',
+      'mcp.count': '{count} servers · {targets} targets',
+      'providers.add': 'Add provider',
+      'providers.restore': 'Restore Codex route',
+      'providers.select': 'Select a provider on the left.',
+      'mcp.title': 'MCP configuration',
+      'mcp.hint': 'Every server lists every target below it. A ticked target has this server written into its own native configuration. Servers sharing a name are collapsed; expand one to choose which source definition to use.',
+      'tabs.mcp': 'MCP',
+      'mcp.overwrite': 'Allow overwriting same-name configuration',
+      'mcp.overwriteHint': 'A same-name conflict stays locked until this is enabled.',
+      'mcp.refresh': 'Refresh',
+      'mcp.loading': 'Reading MCP configuration…',
+      'mcp.error': 'Could not read MCP configuration.',
+      'mcp.syncError': 'Could not sync MCP configuration.',
+      'mcp.empty': 'No MCP server variants found.',
+      'mcp.conflict': 'Name conflict',
+      'mcp.unavailable': 'Unavailable',
+      'mcp.absent': 'Not configured',
+      'mcp.enabled': 'Enabled',
+      'mcp.disabledState': 'Disabled',
+      'mcp.saved': 'MCP configuration updated.',
+      'mcp.modeWrite': 'Write to configuration',
+      'mcp.modeInject': 'Inject into sessions',
+      'mcp.injectHint': 'A ticked target gets this server handed to it the next time the plugin creates its session; its own configuration file is not touched. Servers sharing a name are collapsed; expand one to choose which source definition to use.',
+      'mcp.source': 'From {sources}',
+      'mcp.separator': ', ',
+      'mcp.definitions': '{count} definitions',
+      'mcp.injected': 'Injected',
+      'mcp.notInjected': 'Not injected',
+      'mcp.notLaunched': 'Not started here',
+      'mcp.injectError': 'Could not save the injection setting.',
+    }
+    const zh = {
+      'quota.title': '账号额度',
+      'quota.used': '剩余 {percent}%',
+      'quota.reset': '{time} 重置',
+      'quota.unlimited': '不限',
+      'switch.title': '模型切换',
+      'quota.plan': '订阅',
+      'tool.title': '工具活动',
+      'tool.arguments': '参数',
+      'tool.completed': '已完成',
+      'tool.failed': '失败',
+      'tool.running': '进行中',
+      'tool.declined': '已拒绝',
+      'subagents.title': '子智能体',
+      'subagents.createdBy': '创建者',
+      'subagents.type': '子智能体',
+      'subagents.background': '后台',
+      'subagents.status.pending': '等待中',
+      'subagents.status.running': '运行中',
+      'subagents.status.completed': '已完成',
+      'subagents.status.failed': '失败',
+      'subagents.status.stopped': '已停止',
+      'subagents.prompt': '任务',
+      'subagents.result': '结果',
+      'subagents.activity': '观察到的工具调用',
+      'subagents.details': '查看会话详情',
+      'subagents.loading': '加载中…',
+      'subagents.refresh': '刷新',
+      'subagents.unavailable': '该 agent 未提供子智能体会话。',
+      'subagents.closed': 'agent 会话已结束。',
+      'subagents.failed': '无法读取子智能体会话。',
+      'agents.title': '切换智能体',
+      'agents.dsh': 'DSH宿主本体',
+      'agents.dshDescription': '原生 DSH 提供方',
+      'agents.unavailable': '本机未注册',
+      'agents.unknown': '状态未知',
+      'agents.model': '模型',
+      'agents.models': '模型',
+      'agents.reasoning': '思考强度',
+      'agents.default': '提供方默认',
+      'agents.back': '返回',
+      'agents.loading': '正在加载模型…',
+      'agents.loadFailed': '无法加载可执行智能体。',
+      'agents.retry': '重试',
+      'agents.search': '搜索模型…',
+      'agents.noModels': '没有可用模型。',
+      'agents.switchFailed': '无法切换模型路由。',
+      'settings.title': '可执行智能体',
+      'settings.description': '每项把一个 ACP 兼容可执行文件注册为模型路由；子进程拥有自己的工具和会话。',
+      'settings.add': '添加智能体',
+      'settings.remove': '删除',
+      'settings.removeHint': '把这个智能体从列表中移除（保存后生效）',
+      'settings.save': '保存',
+      'settings.saving': '保存中…',
+      'settings.saved': '已保存',
+      'settings.name': '名称',
+      'settings.id': '提供方 ID',
+      'settings.command': '可执行文件路径',
+      'settings.args': '参数（每行一个）',
+      'settings.env': '环境变量（每行 KEY=VALUE）',
+      'settings.models': '模型（每行 id 或 id|名称|强度,强度）',
+      'settings.empty': '尚未配置可执行智能体。',
+      'settings.error': '无法保存智能体列表。',
+      'settings.nav': '智能体提供方',
+      'settings.loading': '正在读取插件设置…',
+      'settings.unavailable': '宿主没有暴露该插件的设置命名空间。',
+      'settings.newAgent': '新建智能体',
+      'providers.title': '智能体提供方',
+      'providers.hint': '本插件拥有的每条路由，以及它运行的环境。',
+      'providers.status': '状态',
+      'providers.authenticated': '已认证',
+      'providers.anonymous': '未登录',
+      'providers.versionUnknown': '版本未知',
+      'providers.registered': '已注册到本宿主',
+      'providers.notRegistered': '未注册到本宿主',
+      'providers.displayName': '显示名称',
+      'providers.usageAccess': '用量访问',
+      'providers.usageAccessHint': '读取该账号的额度与套餐信息。',
+      'providers.environment': '运行环境',
+      'providers.binHint': '该路由启动的可执行文件；留空则用 PATH 上的。',
+      'providers.home': 'CODEX_HOME 路径',
+      'providers.homeHint': '该路由使用的 Codex 主目录；留空继承 ~/.codex。',
+      'providers.isolated': '独立主目录',
+      'providers.isolatedHint': '预留：每账号独立主目录尚未实现。',
+      'providers.launchArgs': '启动参数',
+      'providers.launchArgsHint': '额外传给 codex app-server 的参数，每行一个。',
+      'providers.envHint': '子进程的额外环境变量，每行 KEY=VALUE。',
+      'providers.modelsHint': '仅作回退：agent 在 session/new 里自报的模型优先。',
+      'models.title': '模型',
+      'models.hint': '数值来自 agent 自己；你填了才覆盖，留空即跟随官方。',
+      'models.fetch': '获取模型列表',
+      'models.loading': '获取中…',
+      'models.error': '无法获取模型列表。',
+      'models.official': '官方',
+      'models.overridden': '已覆盖',
+      'models.srcAgent': 'agent 上报',
+      'models.srcPlugin': '插件默认',
+      'models.srcOverride': '已覆盖',
+      'models.officialNone': 'agent 未提供',
+      'models.context': '上下文窗口',
+      'models.readOnly': '这些由 Codex CLI 自己上报，无法通过设置修改：',
+      'models.single': '该 agent 没有上报可选模型列表，只有它正在使用的这一个。如果它平时能列出多个模型，多半是账号等级或额度不足；恢复后点「获取模型列表」重新读取。',
+      'models.image': '图片输入',
+      'models.efforts': '思考强度（逗号分隔）',
+      'models.yes': '支持',
+      'models.no': '不支持',
+      'models.expand': '展开',
+      'models.collapse': '收起',
+      'models.active': '已启用',
+      'models.inactive': '已停用',
+      'models.activeHint': '停用后不会出现在模型选择器中。',
+      'models.enableAll': '全部启用',
+      'models.disableAll': '全部停用',
+      'models.enableAllHint': '一键启用或停用该路由的全部模型。',
+      'models.moveUp': '上移',
+      'models.moveDown': '下移',
+      'models.never': '尚未获取，点击「获取模型列表」。',
+      'models.cached': '当前显示的是上次获取的列表。',
+      'models.lastFetched': '上次获取 {time}',
+      'providers.basics': '基础',
+      'mcp.count': '{count} 个服务器 · {targets} 个目标',
+      'providers.add': '添加提供方',
+      'providers.restore': '恢复 Codex 路由',
+      'providers.select': '在左侧选择一个提供方。',
+      'mcp.title': 'MCP 配置',
+      'mcp.hint': '每个服务器下方列出所有目标；勾选即把该服务器写入对应目标的原生配置。同名服务器默认折叠，展开后选择要使用的来源定义。',
+      'tabs.mcp': 'MCP',
+      'mcp.overwrite': '允许覆盖同名配置',
+      'mcp.overwriteHint': '同名冲突默认锁定，开启后才能覆盖。',
+      'mcp.refresh': '刷新',
+      'mcp.loading': '正在读取 MCP 配置…',
+      'mcp.error': '无法读取 MCP 配置。',
+      'mcp.syncError': '无法同步 MCP 配置。',
+      'mcp.empty': '没有发现 MCP 服务器变体。',
+      'mcp.conflict': '同名冲突',
+      'mcp.unavailable': '不可用',
+      'mcp.absent': '未配置',
+      'mcp.enabled': '已启用',
+      'mcp.disabledState': '已停用',
+      'mcp.saved': 'MCP 配置已更新。',
+      'mcp.modeWrite': '写入配置',
+      'mcp.modeInject': '注入会话',
+      'mcp.injectHint': '勾选后，插件下次为该 agent 创建会话时下发这个 MCP，不改它的配置文件。同名服务器默认折叠，展开后选择要使用的来源定义。',
+      'mcp.source': '来源：{sources}',
+      'mcp.separator': '、',
+      'mcp.definitions': '{count} 个定义',
+      'mcp.injected': '已注入',
+      'mcp.notInjected': '未注入',
+      'mcp.notLaunched': '插件不启动',
+      'mcp.injectError': '无法保存注入设置。',
+    }
+
+    // The settings page is drawn with the Host's own settings metrics and
+    // tokens (same type scale, 32px controls, card stroke/fill, button fills),
+    // so it reads as a native page instead of a plugin's own look. Hover and
+    // focus states cannot be expressed inline, hence one stylesheet.
+    const STYLE_ID = 'dsh-backend-bridge-settings'
+    const STYLE = `.dshbb-section{max-width:940px;width:100%;display:flex;flex-direction:column;gap:14px;padding-bottom:24px;color:var(--dsw-alias-label-primary)}
+.dshbb-section--mcp{max-width:none}
+.dshbb-header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dshbb-title{margin:0;font-size:16px;font-weight:500;line-height:24px;color:var(--dsw-alias-label-primary)}
+.dshbb-intro{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-tertiary)}
+.dshbb-notice{margin:0;font-size:12px;line-height:18px}
+.dshbb-notice[data-tone=success]{color:var(--dsw-alias-state-success-primary)}
+.dshbb-notice[data-tone=error]{color:var(--dsw-alias-state-error-primary)}
+.dshbb-tabs{display:inline-flex;gap:2px;padding:2px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover)}
+.dshbb-tab{box-sizing:border-box;height:26px;padding:0 12px;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
+@media (hover:hover){.dshbb-tab:hover{color:var(--dsw-alias-label-primary)}}
+.dshbb-tab[aria-selected=true]{background:var(--dsw-alias-settings-card-fill);color:var(--dsw-alias-label-primary);box-shadow:0 0 0 .5px var(--dsw-alias-border-l4)}
+.dshbb-strip{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
+.dshbb-item{display:grid;gap:2px;min-width:168px;padding:8px 12px;text-align:start;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsh-alias-bg-layer-1);color:inherit;font:inherit;cursor:pointer}
+@media (hover:hover){.dshbb-item:hover{background:var(--dsw-alias-interactive-bg-hover)}}
+.dshbb-item[aria-current=true]{border-color:var(--dsw-alias-state-business-primary);box-shadow:inset 0 0 0 .5px var(--dsw-alias-state-business-primary)}
+.dshbb-itemWrap{position:relative;display:flex;min-width:168px}
+.dshbb-itemWrap .dshbb-item{flex:1;min-width:0;width:100%}
+.dshbb-itemWrap:has(.dshbb-itemRemove) .dshbb-item{padding-right:30px}
+.dshbb-itemRemove{position:absolute;top:5px;right:5px;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:15px;line-height:20px;cursor:pointer}
+.dshbb-itemRemove:disabled{cursor:default;opacity:.5}
+@media (hover:hover){.dshbb-itemRemove:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-state-error-primary)}}
+.dshbb-itemName{font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}
+.dshbb-itemMeta{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.dshbb-card{display:flex;flex-direction:column;gap:12px;padding:14px 16px;border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill)}
+.dshbb-cardHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;padding:0;border:none;background:0 0;color:inherit;font:inherit;text-align:start}
+button.dshbb-cardHead{cursor:pointer}
+.dshbb-cardBody{display:flex;flex-direction:column;gap:12px}
+.dshbb-caret{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);transition:transform .12s}
+.dshbb-caret[data-open=true]{transform:rotate(90deg)}
+.dshbb-statusRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dshbb-chip{display:inline-flex;align-items:center;padding:2px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:999px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.dshbb-chip[data-tone=ok]{color:var(--dsw-alias-state-success-primary)}
+.dshbb-chip[data-tone=warn]{color:var(--dsw-alias-state-error-primary)}
+.dshbb-path{font-family:var(--ds-font-family-code,monospace);font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);word-break:break-all}
+.dshbb-group{display:flex;flex-direction:column;gap:12px}
+.dshbb-groupTitle{margin:0;font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.dshbb-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.dshbb-label{font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.dshbb-hint{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.dshbb-value{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary)}
+.dshbb-input{box-sizing:border-box;width:100%;height:32px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px}
+.dshbb-input:focus{border-color:var(--dsw-alias-state-business-primary);outline:none}
+.dshbb-input::placeholder{color:var(--dsw-alias-label-dimmed)}
+.dshbb-input:disabled{opacity:.6;cursor:default}
+textarea.dshbb-input{height:auto;padding:6px 10px;resize:vertical}
+select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%2381858C' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-position:right 12px center;background-repeat:no-repeat;background-size:12px 12px}
+.dshbb-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dshbb-checkbox{width:16px;height:16px;accent-color:var(--dsw-alias-state-business-primary);cursor:pointer}
+.dshbb-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:36px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);font:inherit;font-size:14px;line-height:22px;cursor:pointer}
+.dshbb-button:disabled{opacity:.4;cursor:default}
+.dshbb-button[data-variant=primary]{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground)}
+@media (hover:hover){.dshbb-button[data-variant=primary]:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}}
+.dshbb-button[data-variant=secondary]{border:.5px solid var(--dsw-alias-border-l3);background:0 0;color:var(--dsw-alias-label-primary)}
+@media (hover:hover){.dshbb-button[data-variant=secondary]:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-solid)}}
+.dshbb-button[data-variant=danger]{background:0 0;color:var(--dsw-alias-state-error-primary)}
+@media (hover:hover){.dshbb-button[data-variant=danger]:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}}
+.dshbb-button[data-size=small]{height:28px;padding:0 10px;border-radius:var(--dsw-radius-sm);font-size:12px;line-height:18px}
+.dshbb-modelList{display:flex;flex-direction:column;gap:6px}
+.dshbb-modelRow{display:grid;gap:8px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
+.dshbb-modelHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dshbb-modelToggle{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:11px;line-height:20px;cursor:pointer}
+@media (hover:hover){.dshbb-modelToggle:hover{background:var(--dsw-alias-interactive-bg-hover)}}
+.dshbb-modelToggle[aria-expanded=true]{transform:rotate(90deg)}
+.dshbb-modelRow[data-model-active=false] .dshbb-modelName{opacity:.55}
+.dshbb-modelMove{display:inline-flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:22px;cursor:pointer}
+@media (hover:hover){.dshbb-modelMove:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
+.dshbb-modelMove:disabled{opacity:.3;cursor:default}
+.dshbb-switch{position:relative;display:inline-flex;flex:none;width:32px;height:18px}
+.dshbb-switch input{position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.dshbb-switchTrack{width:32px;height:18px;border-radius:999px;background:var(--dsw-alias-border-l4);transition:background .12s}
+.dshbb-switchThumb{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.2);transition:transform .12s}
+.dshbb-switch input:checked~.dshbb-switchTrack{background:var(--dsw-alias-state-business-primary)}
+.dshbb-switch input:checked~.dshbb-switchThumb{transform:translateX(14px)}
+.dshbb-switch input:disabled~.dshbb-switchTrack{opacity:.5}
+.dshbb-modelName{font-family:var(--ds-font-family-code,monospace);font-size:13px;line-height:20px}
+.dshbb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.dshbb-mcpList{display:flex;flex-direction:column;gap:10px}
+.dshbb-mcpRow{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 14px;border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill)}
+.dshbb-mcpHead{display:flex;align-items:flex-start;gap:8px;min-width:0;max-width:100%}
+.dshbb-mcpHeadMain{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0;flex:1}
+.dshbb-mcpMoves{margin-left:auto;display:inline-flex;align-items:center;gap:2px;flex:none}
+.dshbb-mcpMove{display:inline-flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:22px;cursor:pointer}
+@media (hover:hover){.dshbb-mcpMove:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
+.dshbb-mcpMove:disabled{opacity:.3;cursor:default}
+.dshbb-mcpName{font-family:var(--ds-font-family-code,monospace);font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary)}
+.dshbb-mcpMeta{display:flex;gap:6px;flex-wrap:wrap;min-width:0;max-width:100%;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere;word-break:break-word}
+.dshbb-mcpMeta>span{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+.dshbb-mcpAgents{display:flex;flex-wrap:wrap;gap:6px}
+.dshbb-mcpAgent{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:999px;background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:18px;cursor:pointer}
+@media (hover:hover){.dshbb-mcpAgent:hover:not([data-mcp-state=unavailable]){background:var(--dsw-alias-interactive-bg-hover)}}
+.dshbb-mcpAgent[data-mcp-state=conflict]{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
+.dshbb-mcpAgent[data-mcp-state=unavailable]{opacity:.5;cursor:default}
+.dshbb-mcpAgentTag{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}
+.dshbb-mcpGroup{display:flex;flex-direction:column;overflow:hidden;border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill)}
+.dshbb-mcpGroupHead{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:4px 10px 4px 0}
+.dshbb-mcpGroupToggle{display:flex;align-items:center;gap:8px;flex:1;min-width:0;flex-wrap:wrap;padding:8px 6px 8px 14px;border:none;border-radius:var(--dsw-radius-lg);background:0 0;color:inherit;font:inherit;text-align:start;cursor:pointer}
+@media (hover:hover){.dshbb-mcpGroupToggle:hover{background:var(--dsw-alias-interactive-bg-hover)}}
+.dshbb-mcpGroupHead .dshbb-mcpCount{margin-left:auto}
+.dshbb-mcpGroupBody{display:flex;flex-direction:column;gap:8px;padding:0 14px 14px}
+.dshbb-mcpVariant{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
+.dshbb-mcpCount{margin-left:auto;flex:none;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.dshbb-mcpSource{display:inline-flex;align-items:center;padding:1px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:999px;background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}`
+    const ensureStyle = () => {
+      const head = typeof document === 'undefined' ? null : document.head
+      if (!head) return
+      const existing = head.querySelector(`style[data-plugin="${STYLE_ID}"]`)
+      if (existing) {
+        // A plugin reload swaps the module but keeps the old <style> tag; refresh
+        // its text so new rules apply without a full page refresh.
+        if (existing.textContent !== STYLE) existing.textContent = STYLE
+        return
+      }
+      const tag = document.createElement('style')
+      tag.dataset.plugin = STYLE_ID
+      tag.textContent = STYLE
+      head.appendChild(tag)
+    }
+
+    // One snapshot per subscription route: Codex reads its own account, MiniMax
+    // reads the token-plan API. The badge shows only the selected route's entry,
+    // so switching to a route with no subscription blanks it instead of leaking
+    // the previous account's numbers.
+    const snapshots = new Map()
+    const DEFAULT_QUOTA_PROVIDER = 'codex-native'
+    let wanted = DEFAULT_QUOTA_PROVIDER
+    let inFlight = null
+    let timer = null
+    const listeners = new Set()
+    const getSnapshot = () => snapshots.get(wanted) ?? null
+    const getServerSnapshot = () => null
+    const notify = () => { for (const listener of [...listeners]) listener() }
+    const refresh = (provider = wanted) => {
+      if (inFlight !== null) return inFlight
+      if (typeof window.fetch !== 'function') return Promise.resolve()
+      inFlight = (async () => {
+        try {
+          const response = await window.fetch(`/api/backend-bridge/quota?provider=${encodeURIComponent(provider)}`, {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          })
+          if (!response.ok) return
+          const next = await response.json()
+          if (next && typeof next === 'object') {
+            snapshots.set(next.providerId ?? provider, next)
+            if ((next.providerId ?? provider) === wanted) notify()
+          }
+        } catch {
+          // Keep the last snapshot; a temporary disconnect must not blank the badge.
+        } finally {
+          inFlight = null
+        }
+      })()
+      return inFlight
+    }
+    // Called during render: idempotent, and after the first load the snapshot is
+    // already present so no second request is made for the same route.
+    const wantProvider = (provider) => {
+      if (provider === wanted) return
+      wanted = provider
+      notify()
+      refresh(provider)
+    }
+    const onVisibility = () => { if (document.visibilityState === 'visible') refresh() }
+    // The event object would land in `provider` and ask for an account that
+    // does not exist, while holding the in-flight slot a real refresh needs.
+    const onFocus = () => { refresh() }
+    const start = () => {
+      if (timer !== null) return
+      timer = setInterval(refresh, 30_000)
+      window.addEventListener('focus', onFocus)
+      document.addEventListener('visibilitychange', onVisibility)
+      refresh()
+    }
+    const stop = () => {
+      if (timer === null) return
+      clearInterval(timer)
+      timer = null
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+    const subscribe = (listener) => {
+      listeners.add(listener)
+      if (listeners.size === 1) start()
+      return () => {
+        listeners.delete(listener)
+        if (listeners.size === 0) stop()
+      }
+    }
+
+    const windowLabel = (minutes) => {
+      if (!Number.isFinite(minutes)) return ''
+      if (minutes >= 1440) return `${Math.round(minutes / 1440)}d`
+      if (minutes >= 60) return `${Math.round(minutes / 60)}h`
+      return `${Math.round(minutes)}m`
+    }
+    const resetLabel = (value, t) => {
+      if (typeof value !== 'string') return ''
+      const date = new Date(value)
+      if (Number.isNaN(date.getTime())) return ''
+      const deltaMinutes = Math.round((date.getTime() - Date.now()) / 60_000)
+      // The tooltip carries both the clock time and how long that is: "in 4d 3h"
+      // answers "when does this refill" without opening a calendar.
+      const relative = Number.isFinite(deltaMinutes) && deltaMinutes > 0
+        ? ` (${windowLabel(Math.max(1, deltaMinutes))})`
+        : ''
+      return `${t('quota.reset', { time: date.toLocaleString() })}${relative}`
+    }
+    // Percentage of this window's LENGTH that is still ahead: 100 = it just
+    // reset (marker at the right end), 0 = due now (marker at the left end).
+    // `null` when the route does not report a reset, so no marker is drawn.
+    const resetPercent = (window) => {
+      const minutes = Number(window?.windowDurationMins)
+      if (!Number.isFinite(minutes) || minutes <= 0) return null
+      if (typeof window?.resetsAt !== 'string') return null
+      const reset = new Date(window.resetsAt).getTime()
+      if (Number.isNaN(reset)) return null
+      const total = minutes * 60_000
+      const remaining = Math.max(0, Math.min(total, reset - Date.now()))
+      return Math.round((remaining / total) * 100)
+    }
+    const windowText = (window, t) => {
+      // A one-time grant has no recurring length to name it by, so the route may
+      // send its own label ("GLM-5.4"); time windows keep their 5h/week names.
+      const label = typeof window?.label === 'string' && window.label.length > 0
+        ? window.label
+        : window ? windowLabel(window.windowDurationMins) : ''
+      // `unused` is the account's own unlimited status, not zero usage.
+      if (window?.unused === true) return `${label ? `${label} ` : ''}${t('quota.unlimited')}`
+      if (!window || !Number.isFinite(window.usedPercent)) return ''
+      // Every route reports what has been CONSUMED; the badge states what is
+      // LEFT, which is the number both vendor UIs put in front of the user.
+      const percent = Math.round(100 - window.usedPercent)
+      return `${label ? `${label} ` : ''}${t('quota.used', { percent })}`
+    }
+
+    // Remaining thresholds the user asked for: 100-71 green, 70-31 amber,
+    // 30 and below red. The band is computed from what is LEFT, never from what
+    // was used, so the colour means the same on every route.
+    const remainingTone = (window) => {
+      if (window?.unused === true) return 'ok'
+      const remaining = Number.isFinite(window?.usedPercent) ? 100 - window.usedPercent : 100
+      if (remaining >= 71) return 'ok'
+      if (remaining >= 31) return 'warn'
+      return 'low'
+    }
+    const TONE_COLOR = {
+      ok: 'var(--dsw-alias-state-success-primary, #15803d)',
+      warn: 'var(--dsw-alias-state-warn-label, #b45309)',
+      low: 'var(--dsw-alias-state-error-primary, #dc2626)',
+    }
+
+    function QuotaBadge({ provider, t }) {
+      // The selected route decides which account is read; without a projection
+      // the badge falls back to the one subscription route this build knows.
+      if (typeof provider === 'string' && provider.length > 0) wantProvider(provider)
+      const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
+      if (!snapshot) return null
+      // Two windows for Codex/MiniMax (5h, 7d); OpenCode Go adds the monthly one.
+      const windows = [snapshot.primary, snapshot.secondary, snapshot.tertiary].filter(Boolean)
+      if (windows.length === 0) return null
+      const tone = remainingTone(windows.reduce((worst, window) => (
+        (window?.unused === true ? 100 : 100 - (Number(window?.usedPercent) || 0)) <
+        (worst?.unused === true ? 100 : 100 - (Number(worst?.usedPercent) || 0)) ? window : worst
+      ), windows[0]))
+      const title = windows.map((window) => {
+        const reset = resetLabel(window.resetsAt, t)
+        return [windowText(window, t), reset].filter(Boolean).join(' · ')
+      }).concat(typeof snapshot.planType === 'string' && snapshot.planType ? [`${t('quota.plan')}: ${snapshot.planType}`] : []).join('\n')
+      return h('span', {
+        role: 'img',
+        'aria-label': `${t('quota.title')}: ${title.replaceAll('\n', '; ')}`,
+        title,
+        'data-backend-bridge-quota': tone,
+        style: {
+          // Sits on the same line as the host's context ring, at its RIGHT: the
+          // dock sorts entries left-to-right by `order`, and the ring itself is
+          // registered with a large order by the host, so this must outrank it.
+          // No pill, border or padding: the dock's other statistics are plain
+          // text, and a second surface there reads as a different control.
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: 0,
+          marginLeft: 8,
+          color: 'var(--dsw-alias-label-secondary, #64748b)',
+          fontFamily: 'inherit',
+          fontSize: 'var(--dsh-content-font-size-secondary, 11px)',
+          fontWeight: 500,
+          lineHeight: 1.4,
+          whiteSpace: 'nowrap',
+          verticalAlign: 'middle',
+        },
+      }, windows.map((window, index) => h('span', {
+        key: `window-${index}`,
+        'data-backend-bridge-quota-window': remainingTone(window),
+        style: { display: 'inline-flex', alignItems: 'center' },
+      },
+      index > 0 ? h('span', { 'aria-hidden': true, style: { opacity: .45, margin: '0 6px' } }, '·') : null,
+      // The bar lives UNDER this window's own text, spanning exactly that text,
+      // so it is as long as the label allows without widening anything: it is
+      // absolutely positioned, which adds no height to the dock row.
+      h('span', { style: { position: 'relative', display: 'inline-block', color: TONE_COLOR[remainingTone(window)] } },
+        windowText(window, t),
+        h('span', {
+          'aria-hidden': true,
+          style: {
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: -3,
+            height: 2,
+            borderRadius: 999,
+            background: 'rgba(127,127,127,.28)',
+          },
+        }, h('span', {
+          style: {
+            position: 'absolute',
+            inset: 0,
+            width: `${window?.unused === true ? 100 : Math.max(0, Math.min(100, 100 - (Number(window?.usedPercent) || 0)))}%`,
+            background: TONE_COLOR[remainingTone(window)],
+            borderRadius: 999,
+          },
+        }),
+        // Reset marker: the window's remaining TIME as a fraction of its full
+        // length. A fresh window parks the tick at the right end, an expiring
+        // one walks left. Same track, so it costs no extra width or height.
+        resetPercent(window) === null ? null : h('span', {
+          'data-backend-bridge-quota-tick': resetPercent(window),
+          'aria-hidden': true,
+          style: {
+            position: 'absolute',
+            top: -1,
+            bottom: -1,
+            width: 1.5,
+            left: `calc(${resetPercent(window)}% - 0.75px)`,
+            background: 'currentColor',
+            opacity: .8,
+            borderRadius: 1,
+          },
+        }))))))
+    }
+
+    // The Host already appends `[model changed: …]` to the request when the route
+    // changes, and that message lands in the transcript as a plain user bubble.
+    // This seat (`conversation.chat.user.before` is a CHAIN, so other plugins
+    // keep their own occupants) draws the same fact the way T3 does: a thin
+    // centred rule with the old and the new route, above that bubble.
+    const NOTICE_TEXT = /^\[model changed: assistant turns above this point were generated by (.+?); the session continues with (.+?)\]$/
+
+    const noticeTextOf = (props) => {
+      const content = props?.message?.content ?? props?.node?.message?.content ?? props?.node?.content
+      if (typeof content === 'string') return content.trim()
+      if (!Array.isArray(content)) return ''
+      return content.filter((block) => block?.type === 'text' && typeof block.text === 'string')
+        .map((block) => block.text).join('')
+        .trim()
+    }
+
+    // `provider/model` is what the Host records. Show the agent too when the two
+    // routes are different providers, mirroring the Host's own labelling rule.
+    const routeOf = (route) => {
+      const text = String(route ?? '').trim()
+      const slash = text.indexOf('/')
+      const last = text.lastIndexOf('/')
+      return slash === -1 ? { provider: '', model: text } : { provider: text.slice(0, slash), model: text.slice(last + 1) }
+    }
+    const routeLabelOf = (route, other) => {
+      const own = routeOf(route)
+      if (own.model.length === 0) return ''
+      if (own.provider.length === 0 || own.provider === routeOf(other).provider) return own.model
+      return `${own.provider} · ${own.model}`
+    }
+
+    function ModelSwitchDivider(props = {}) {
+      const t = typeof props.t === 'function' ? props.t : (key) => (
+        key === 'switch.title' ? '模型切换' : ''
+      )
+      const match = NOTICE_TEXT.exec(noticeTextOf(props))
+      if (match === null) return null
+      const from = routeLabelOf(match[1], match[2])
+      const to = routeLabelOf(match[2], match[1])
+      const line = {
+        flex: 1,
+        height: 1,
+        background: 'var(--dsw-alias-border-l2, var(--dsw-alias-border-l4, rgba(127,127,127,.28)))',
+      }
+      return h('div', {
+        'data-backend-bridge-switch': `${match[1]} -> ${match[2]}`,
+        role: 'separator',
+        'aria-label': `${t('switch.title')}: ${from} → ${to}`,
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          margin: '10px 0 6px',
+          fontSize: 12,
+          lineHeight: '18px',
+          color: 'var(--dsw-alias-label-tertiary, #999)',
+        },
+      },
+      h('span', { 'aria-hidden': true, style: line }),
+      h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' } },
+        h('span', { 'aria-hidden': true }, '⇄'),
+        h('span', { style: { color: 'var(--dsw-alias-label-secondary, #64748b)' } }, from),
+        h('span', { 'aria-hidden': true, style: { opacity: .5 } }, '→'),
+        h('span', { style: { color: 'var(--dsw-alias-label-primary, inherit)' } }, to)),
+      h('span', { 'aria-hidden': true, style: line }))
+    }
+
+    function ComposerQuotaBadge(props = {}) {
+      const t = typeof props.t === 'function' ? props.t : (key, vars = {}) => (
+        key === 'quota.used' ? `${Math.round(Number(vars.percent) || 0)}%` : ''
+      )
+      // The dock supplies `t` through `locale`; `useProjection` is a standard
+      // renderer seat, but a slot that omits it still renders the badge rather
+      // than crashing the composer.
+      const useProjection = props.useProjection
+      const selection = typeof useProjection === 'function' ? useProjection('modelSelection') : null
+      const provider = selection?.next?.provider ?? selection?.lastUsed?.provider
+      return h(QuotaBadge, { provider, t })
+    }
+
+    const parseToolCard = (rawText) => {
+      const prefix = rawText.startsWith('[acp tool] ')
+        ? '[acp tool] '
+        : rawText.startsWith('[codex tool] ')
+          ? '[codex tool] '
+          : null
+      if (!prefix) return null
+      const newline = rawText.indexOf('\n')
+      let header = rawText.slice(prefix.length, newline < 0 ? undefined : newline)
+      const args = newline < 0 ? '' : rawText.slice(newline + 1)
+      let failed = false
+      if (header.endsWith(' · failed')) {
+        failed = true
+        header = header.slice(0, -' · failed'.length)
+      }
+      let duration = ''
+      const durationMatch = / · (\d+ms)$/.exec(header)
+      if (durationMatch) {
+        duration = durationMatch[1]
+        header = header.slice(0, durationMatch.index)
+      }
+      const split = header.lastIndexOf(' · ')
+      if (split < 0) return { name: header, status: 'unknown', duration, failed, args }
+      const name = header.slice(0, split)
+      const status = header.slice(split + 3) || 'unknown'
+      return { name, status, duration, failed: failed || status === 'failed', args }
+    }
+
+    const SUBAGENT_PREFIX = '[acp subagent] '
+    const parseSubagentCard = (rawText) => {
+      if (typeof rawText !== 'string' || !rawText.startsWith(SUBAGENT_PREFIX)) return null
+      const newline = rawText.indexOf('\n')
+      const header = rawText.slice(SUBAGENT_PREFIX.length, newline < 0 ? undefined : newline)
+      const body = newline < 0 ? '' : rawText.slice(newline + 1)
+      const [who, status, ...rest] = header.split(' · ')
+      const arrow = String(who ?? '').indexOf(' → ')
+      return {
+        creator: arrow < 0 ? '' : who.slice(0, arrow),
+        agentName: arrow < 0 ? String(who ?? '') : who.slice(arrow + 3),
+        status: status ?? 'running',
+        background: rest.includes('background'),
+        body,
+      }
+    }
+
+    const SUBAGENT_STATUS_COLOR = {
+      completed: '#15803d',
+      failed: '#dc2626',
+    }
+
+    function SubagentActivityCard({ card, t }) {
+      const color = SUBAGENT_STATUS_COLOR[card.status] ?? 'var(--dsw-alias-label-secondary, #64748b)'
+      return h('div', {
+        role: 'group',
+        'aria-label': t('subagents.title'),
+        'data-backend-bridge-subagent-card': card.status,
+        style: {
+          border: '1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.28))',
+          borderRadius: 10,
+          background: 'var(--dsw-alias-bg-module-platform, rgba(127,127,127,.06))',
+          overflow: 'hidden',
+          fontSize: 12,
+        },
+      },
+      h('div', {
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          padding: '8px 10px',
+          borderBottom: card.body ? '1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.2))' : undefined,
+          minWidth: 0,
+        },
+      },
+      h('span', {
+        title: card.creator.length > 0 ? `${card.creator} → ${card.agentName}` : card.agentName,
+        style: { fontWeight: 650, color: 'var(--dsw-alias-label-primary, inherit)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+      }, card.creator.length > 0 ? `${card.creator} → ${card.agentName}` : card.agentName),
+      h('span', { style: { color, fontWeight: 600, whiteSpace: 'nowrap' } }, t(`subagents.status.${card.status}`)),
+      card.background ? h('span', { style: { color: 'var(--dsw-alias-label-tertiary, #999)', whiteSpace: 'nowrap' } }, t('subagents.background')) : null),
+      card.body ? h('pre', {
+        style: {
+          margin: 0,
+          padding: '8px 10px',
+          maxHeight: 200,
+          overflow: 'auto',
+          color: 'var(--dsw-alias-label-secondary, #64748b)',
+          fontFamily: 'var(--ds-font-family-code, ui-monospace, SFMono-Regular, Consolas, monospace)',
+          fontSize: 11,
+          lineHeight: 1.45,
+          whiteSpace: 'pre-wrap',
+          overflowWrap: 'anywhere',
+        },
+      }, card.body) : null)
+    }
+
+    function ToolActivityCard(props) {
+      const subagent = parseSubagentCard(props.rawText)
+      if (subagent) return h(SubagentActivityCard, { card: subagent, t: props.t })
+      const card = parseToolCard(props.rawText)
+      if (!card) {
+        return props.renderFactorySlot('conversation.chat.reasoning.content', {
+          text: props.text,
+          running: props.running,
+        })
+      }
+      const statusLabel = card.failed ? props.t('tool.failed')
+        : card.status === 'completed' ? props.t('tool.completed')
+          : card.status === 'inProgress' ? props.t('tool.running')
+            : card.status === 'declined' ? props.t('tool.declined')
+              : card.status
+      const color = card.failed ? '#dc2626' : card.status === 'completed' ? '#15803d' : 'var(--dsw-alias-label-secondary, #64748b)'
+      return h('div', {
+        role: 'group',
+        'aria-label': props.t('tool.title'),
+        'data-backend-bridge-tool-card': card.failed ? 'failed' : 'ok',
+        style: {
+          border: '1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.28))',
+          borderRadius: 10,
+          background: 'var(--dsw-alias-bg-module-platform, rgba(127,127,127,.06))',
+          overflow: 'hidden',
+          fontSize: 12,
+        },
+      },
+      h('div', {
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          padding: '8px 10px',
+          borderBottom: card.args ? '1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.2))' : undefined,
+          minWidth: 0,
+        },
+      },
+      h('span', {
+        title: card.name,
+        style: { fontWeight: 650, color: 'var(--dsw-alias-label-primary, inherit)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+      }, card.name),
+      h('span', { style: { color, fontWeight: 600, whiteSpace: 'nowrap' } }, statusLabel),
+      card.duration ? h('span', { style: { marginLeft: 'auto', color: 'var(--dsw-alias-label-secondary, #64748b)', whiteSpace: 'nowrap' } }, card.duration) : null),
+      card.args ? h('pre', {
+        'aria-label': props.t('tool.arguments'),
+        style: {
+          margin: 0,
+          padding: '8px 10px',
+          maxHeight: 240,
+          overflow: 'auto',
+          color: 'var(--dsw-alias-label-secondary, #64748b)',
+          fontFamily: 'var(--ds-font-family-code, ui-monospace, SFMono-Regular, Consolas, monospace)',
+          fontSize: 11,
+          lineHeight: 1.45,
+          whiteSpace: 'pre-wrap',
+          overflowWrap: 'anywhere',
+        },
+      }, card.args) : null)
+    }
+
+    // ── delegated subagents ────────────────────────────────────────────────
+    // An agent that hands work to its own subagent reports it over ACP. This
+    // panel sits below the host's subagent catalog and lists them with the
+    // agent that created them, the state they are in, and whatever the agent
+    // exposes about the subagent's own session.
+
+    const EMPTY_SUBAGENTS = { list: [], status: 'idle', error: '', detail: {} }
+    const subagentSnapshots = new Map()
+    const subagentListeners = new Set()
+    const notifySubagents = () => { for (const listener of [...subagentListeners]) listener() }
+    const subagentSnapshot = (sessionId) => subagentSnapshots.get(sessionId) ?? EMPTY_SUBAGENTS
+    const setSubagents = (sessionId, patch) => {
+      subagentSnapshots.set(sessionId, { ...subagentSnapshot(sessionId), ...patch })
+      notifySubagents()
+    }
+    const loadSubagents = async (sessionId) => {
+      if (typeof window.fetch !== 'function') return
+      try {
+        const response = await window.fetch(`/api/backend-bridge/subagents?sessionId=${encodeURIComponent(sessionId)}`, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        })
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        const payload = await response.json()
+        setSubagents(sessionId, {
+          list: Array.isArray(payload?.subagents) ? payload.subagents : [],
+          status: 'ready',
+          error: '',
+        })
+      } catch (error) {
+        // Keep the last list; a temporary disconnect must not blank the panel.
+        setSubagents(sessionId, { status: 'error', error: error?.message ?? String(error) })
+      }
+    }
+    const loadSubagentDetail = async (sessionId, id) => {
+      const detail = { ...subagentSnapshot(sessionId).detail, [id]: { status: 'loading', updates: [], reason: null } }
+      setSubagents(sessionId, { detail })
+      try {
+        const response = await window.fetch(`/api/backend-bridge/subagents?sessionId=${encodeURIComponent(sessionId)}&id=${encodeURIComponent(id)}`, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        })
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        const payload = await response.json()
+        const transcript = payload?.transcript ?? {}
+        detail[id] = transcript.available === true
+          ? { status: 'ready', updates: Array.isArray(transcript.updates) ? transcript.updates : [], reason: null }
+          : { status: 'unavailable', updates: [], reason: typeof transcript.reason === 'string' ? transcript.reason : 'unknown' }
+      } catch {
+        detail[id] = { status: 'unavailable', updates: [], reason: 'request-failed' }
+      }
+      setSubagents(sessionId, { detail: { ...detail } })
+    }
+    const subscribeSubagents = (sessionId, listener) => {
+      subagentListeners.add(listener)
+      if (subagentListeners.size === 1) void loadSubagents(sessionId)
+      return () => { subagentListeners.delete(listener) }
+    }
+
+    function SubagentPanel(props = {}) {
+      const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
+      const t = typeof props.t === 'function' ? props.t : (key) => key
+      const snapshot = useSyncExternalStore(
+        (listener) => subscribeSubagents(sessionId, listener),
+        () => subagentSnapshot(sessionId),
+        () => EMPTY_SUBAGENTS,
+      )
+      const [expandedId, setExpandedId] = useState(null)
+      useEffect(() => {
+        if (sessionId.length === 0) return undefined
+        void loadSubagents(sessionId)
+        // A running subagent changes state on its own and nothing else tells
+        // the panel, so it re-reads while one is busy.
+        const timer = setInterval(() => {
+          const list = subagentSnapshot(sessionId).list
+          if (list.some((item) => item.status === 'running' || item.status === 'pending')) void loadSubagents(sessionId)
+        }, 3_000)
+        timer?.unref?.()
+        return () => clearInterval(timer)
+      }, [sessionId])
+
+      const list = snapshot.list
+      if (list.length === 0) return null
+
+      const running = list.filter((item) => item.status === 'running' || item.status === 'pending').length
+      const done = list.filter((item) => item.status === 'completed').length
+      const progress = [done > 0 ? t('subagents.status.completed') : '', running > 0 ? t('subagents.status.running') : '']
+        .filter(Boolean).join(' · ')
+      const block = (label, value) => h('div', { style: { display: 'flex', flexDirection: 'column', gap: 2 } },
+        h('span', { style: { color: 'var(--dsw-alias-label-tertiary, #999)' } }, label),
+        h('pre', {
+          style: {
+            margin: 0,
+            maxHeight: 160,
+            overflow: 'auto',
+            fontFamily: 'var(--ds-font-family-code, ui-monospace, SFMono-Regular, Consolas, monospace)',
+            fontSize: 11,
+            lineHeight: 1.45,
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+          },
+        }, value))
+      const meta = (label, value) => h('span', { style: { color: 'var(--dsw-alias-label-secondary, #64748b)' } }, `${label}: ${value}`)
+      const duration = (item) => {
+        const ms = Number(item.updatedAtMs) - Number(item.createdAtMs)
+        return Number.isFinite(ms) && ms >= 0 ? `${Math.round(ms / 100) / 10}s` : ''
+      }
+      const transcriptEntry = (update, index) => {
+        const kind = typeof update?.sessionUpdate === 'string' ? update.sessionUpdate : 'update'
+        const text = typeof update?.content?.text === 'string' ? update.content.text : ''
+        const tool = kind === 'tool_call' || kind === 'tool_call_update'
+        const name = update?.title ?? update?.name ?? 'tool'
+        const status = typeof update?.status === 'string' ? ` · ${update.status}` : ''
+        return h('div', {
+          key: index,
+          style: { color: tool ? 'var(--dsw-alias-label-tertiary, #999)' : 'var(--dsw-alias-label-secondary, #64748b)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
+        }, tool ? `[${name}${status}]` : (text.length > 0 ? text : kind))
+      }
+      const transcript = (item) => {
+        const detail = snapshot.detail[item.id]
+        if (item.transcript !== 'available') {
+          return h('p', { style: { margin: 0, color: 'var(--dsw-alias-label-tertiary, #999)' } }, t('subagents.unavailable'))
+        }
+        if (detail === undefined) {
+          return h('button', {
+            type: 'button',
+            onClick: () => { void loadSubagentDetail(sessionId, item.id) },
+            style: {
+              alignSelf: 'flex-start',
+              padding: '4px 10px',
+              border: '.5px solid var(--dsw-alias-border-l3, rgba(127,127,127,.3))',
+              borderRadius: 6,
+              background: 'transparent',
+              color: 'inherit',
+              font: 'inherit',
+              cursor: 'pointer',
+            },
+          }, t('subagents.details'))
+        }
+        if (detail.status === 'loading') {
+          return h('p', { style: { margin: 0, color: 'var(--dsw-alias-label-tertiary, #999)' } }, t('subagents.loading'))
+        }
+        if (detail.status !== 'ready') {
+          const reason = detail.reason === 'session-closed' ? t('subagents.closed')
+            : detail.reason === 'agent-has-no-transcript' ? t('subagents.unavailable')
+              : t('subagents.failed')
+          return h('p', { style: { margin: 0, color: 'var(--dsw-alias-label-tertiary, #999)' } }, reason)
+        }
+        return h('div', {
+          'data-backend-bridge-subagent-transcript': item.id,
+          style: { display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 260, overflow: 'auto' },
+        }, detail.updates.map(transcriptEntry))
+      }
+      const details = (item) => h('div', {
+        style: { display: 'flex', flexDirection: 'column', gap: 6, padding: '2px 8px 8px' },
+      },
+      h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 8 } },
+        meta(t('subagents.createdBy'), item.providerName ?? item.provider),
+        meta(t('subagents.type'), item.agentName ?? '—'),
+        duration(item).length > 0 ? meta('⏱', duration(item)) : null),
+      item.task ? block(t('subagents.prompt'), item.task) : null,
+      item.prompt && item.prompt !== item.task ? block(t('subagents.prompt'), item.prompt) : null,
+      item.result ? block(t('subagents.result'), item.result) : null,
+      item.activity?.length > 0 ? block(t('subagents.activity'), item.activity.map((entry) => `${entry.name}${entry.status ? ` · ${entry.status}` : ''}`).join('\n')) : null,
+      transcript(item))
+      const row = (item) => h('li', {
+        key: item.id,
+        'data-backend-bridge-subagent': item.id,
+        'data-status': item.status,
+      },
+      h('button', {
+        type: 'button',
+        'aria-expanded': expandedId === item.id,
+        onClick: () => setExpandedId(expandedId === item.id ? null : item.id),
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          width: '100%',
+          padding: '6px 8px',
+          border: 'none',
+          borderRadius: 8,
+          background: 'transparent',
+          color: 'inherit',
+          font: 'inherit',
+          textAlign: 'start',
+          cursor: 'pointer',
+        },
+      },
+      h('span', {
+        style: { color: SUBAGENT_STATUS_COLOR[item.status] ?? 'var(--dsw-alias-label-secondary, #64748b)', fontWeight: 600, whiteSpace: 'nowrap' },
+      }, t(`subagents.status.${item.status}`)),
+      h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+        `${item.providerName ?? item.provider} → ${item.agentName ?? t('subagents.type')}`),
+      item.background ? h('span', { style: { color: 'var(--dsw-alias-label-tertiary, #999)', whiteSpace: 'nowrap' } }, t('subagents.background')) : null),
+      expandedId === item.id ? details(item) : null)
+
+      return h('section', {
+        'aria-label': t('subagents.title'),
+        'data-backend-bridge-subagents': String(list.length),
+        style: { display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 10px', fontSize: 12, color: 'var(--dsw-alias-label-primary, inherit)' },
+      },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+        h('span', { style: { fontWeight: 600 } }, t('subagents.title')),
+        h('span', { style: { color: 'var(--dsw-alias-label-tertiary, #999)' } }, progress),
+        h('button', {
+          type: 'button',
+          onClick: () => { void loadSubagents(sessionId) },
+          style: { marginLeft: 'auto', padding: '2px 8px', border: 'none', background: 'transparent', color: 'var(--dsw-alias-label-secondary, #64748b)', font: 'inherit', cursor: 'pointer' },
+        }, t('subagents.refresh'))),
+      h('ul', { style: { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2 } },
+        list.map(row)))
+    }
+
+    // ── agent switcher ─────────────────────────────────────────────────────
+    // A compact composer control listing the configured routes. Selecting one
+    // calls the host's own model selection, so the session keeps its history.
+
+    let agents = null
+    let nativeProviderId = null
+    // null until a payload arrives; false when the Host could not read its own
+    // model catalog, which must not be reported as "unregistered".
+    let catalogReadable = null
+    let agentsStatus = 'idle'
+    let agentsError = ''
+    let agentsInFlight = null
+    const agentListeners = new Set()
+    const notifyAgents = () => { for (const listener of [...agentListeners]) listener() }
+    const loadAgents = () => {
+      if (agentsInFlight !== null) return agentsInFlight
+      if (typeof window.fetch !== 'function') return Promise.resolve()
+      agentsStatus = 'loading'
+      agentsError = ''
+      notifyAgents()
+      agentsInFlight = (async () => {
+        try {
+          const response = await window.fetch('/api/backend-bridge/agents', {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          })
+          if (!response.ok) throw new Error(`HTTP ${response.status}`)
+          const payload = await response.json()
+          if (!payload || typeof payload !== 'object') throw new Error('invalid agents response')
+          agents = Array.isArray(payload.agents) ? payload.agents : []
+          if (typeof payload.nativeProviderId === 'string') nativeProviderId = payload.nativeProviderId
+          if (typeof payload.catalog === 'boolean') catalogReadable = payload.catalog
+          agentsStatus = 'ready'
+          notifyAgents()
+        } catch (error) {
+          agentsStatus = 'error'
+          agentsError = error?.message ?? String(error)
+          notifyAgents()
+        } finally {
+          agentsInFlight = null
+        }
+      })()
+      return agentsInFlight
+    }
+    const onAgentVisibility = () => { if (document.visibilityState === 'visible') loadAgents() }
+    const subscribeAgents = (listener) => {
+      agentListeners.add(listener)
+      if (agentListeners.size === 1) {
+        loadAgents()
+        window.addEventListener('focus', loadAgents)
+        document.addEventListener('visibilitychange', onAgentVisibility)
+      }
+      return () => {
+        agentListeners.delete(listener)
+        if (agentListeners.size === 0) {
+          window.removeEventListener('focus', loadAgents)
+          document.removeEventListener('visibilitychange', onAgentVisibility)
+        }
+      }
+    }
+
+    // Models the settings page switched off. Read when the picker opens, so a
+    // saved change applies without a restart; a failed read shows every model.
+    const EMPTY_VISIBILITY = {}
+    let modelVisibility = EMPTY_VISIBILITY
+    let modelOrderState = EMPTY_VISIBILITY
+    let visibilityInFlight = null
+    const visibilityListeners = new Set()
+    const notifyVisibility = () => { for (const listener of [...visibilityListeners]) listener() }
+    const loadModelVisibility = () => {
+      if (visibilityInFlight !== null) return visibilityInFlight
+      if (typeof window.fetch !== 'function') return Promise.resolve()
+      visibilityInFlight = (async () => {
+        try {
+          const response = await window.fetch('/api/backend-bridge/models/disabled', {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          })
+          if (!response?.ok) return
+          const payload = await response.json()
+          const disabled = payload?.disabled
+          modelVisibility = disabled && typeof disabled === 'object' ? disabled : EMPTY_VISIBILITY
+          const order = payload?.order
+          modelOrderState = order && typeof order === 'object' ? order : EMPTY_VISIBILITY
+          notifyVisibility()
+        } catch {
+          // A picker that cannot read the list offers every model.
+        } finally {
+          visibilityInFlight = null
+        }
+      })()
+      return visibilityInFlight
+    }
+    const subscribeVisibility = (listener) => {
+      visibilityListeners.add(listener)
+      return () => { visibilityListeners.delete(listener) }
+    }
+
+    const DSH_AGENT_KEY = 'dsh-host'
+    const modelKey = (provider, id) => `${provider}\u0000${id}`
+    const effortsOf = (model) => model?.reasoning?.efforts
+      ?? (model?.reasoningEfforts ?? []).map((id) => ({ id, name: id }))
+    const findModel = (models, provider, id) => models.find((model) => model.provider === provider && model.id === id)
+
+    function UnifiedModelSelector({ sessionId, directory, load, select, useProjection, t, locked }) {
+      const list = useSyncExternalStore(subscribeAgents, () => agents, () => null)
+      const agentsState = useSyncExternalStore(subscribeAgents, () => agentsStatus, () => 'idle')
+      const agentsFailure = useSyncExternalStore(subscribeAgents, () => agentsError, () => '')
+      const disabledModels = useSyncExternalStore(subscribeVisibility, () => modelVisibility, () => EMPTY_VISIBILITY)
+      const modelOrders = useSyncExternalStore(subscribeVisibility, () => modelOrderState, () => EMPTY_VISIBILITY)
+      const state = useSyncExternalStore(
+        (listener) => directory.subscribe(listener),
+        () => directory.getSnapshot(),
+        () => directory.getSnapshot(),
+      )
+      const selection = useProjection('modelSelection')
+      const [open, setOpen] = useState(false)
+      const [pane, setPane] = useState('agents')
+      const [focusKey, setFocusKey] = useState(null)
+      const [focusedModel, setFocusedModel] = useState(null)
+      const [pending, setPending] = useState(null)
+      const [error, setError] = useState('')
+      const [query, setQuery] = useState('')
+      const rootRef = useRef(null)
+      const triggerRef = useRef(null)
+      const menuRef = useRef(null)
+      const searchRef = useRef(null)
+      useEffect(() => {
+        if (!open) return
+        loadAgents()
+        void loadModelVisibility()
+        Promise.resolve(load()).catch(() => {})
+        const closeOutside = (event) => {
+          if (rootRef.current?.contains(event.target) === true) return
+          if (menuRef.current?.contains(event.target) === true) return
+          setOpen(false)
+        }
+        document.addEventListener('mousedown', closeOutside)
+        return () => document.removeEventListener('mousedown', closeOutside)
+      }, [open, load])
+
+      const hasAgents = Array.isArray(list)
+      const external = hasAgents ? list : []
+      const externalIds = hasAgents
+        ? new Set([nativeProviderId, ...external.map((agent) => agent.provider)].filter(Boolean))
+        : new Set()
+      // A model the settings page deactivated is hidden here, and stays in the
+      // settings list so it can be switched back on.
+      const deactivated = (provider, id) => (disabledModels?.[provider] ?? []).includes(id)
+      // The settings page's order wins; models it never moved follow in catalog
+      // order, so a newly advertised model still appears at the end.
+      const orderedModels = (provider, models) => {
+        const order = modelOrders?.[provider]
+        if (!Array.isArray(order) || order.length === 0) return models
+        const rank = new Map(order.map((id, index) => [id, index]))
+        return [...models].sort((a, b) => (rank.get(a.id) ?? order.length) - (rank.get(b.id) ?? order.length))
+      }
+      const nativeGroups = (state.groups ?? []).filter((group) => !externalIds.has(group.id))
+        .map((group) => ({
+          ...group,
+          models: orderedModels(group.id, (group.models ?? []).filter((model) => !deactivated(group.id, model.id))),
+        }))
+      const nativeModels = nativeGroups.flatMap((group) => group.models.map((model) => ({
+        ...model,
+        provider: group.id,
+        providerName: group.name,
+      })))
+      const externalAgents = external.map((agent) => ({
+        ...agent,
+        models: orderedModels(agent.provider, (agent.models ?? []).filter((model) => !deactivated(agent.provider, model.id)))
+          .map((model) => ({ ...model, provider: agent.provider, providerName: agent.label })),
+      }))
+      const current = state.current ?? selection?.next ?? selection?.lastUsed ?? null
+      const currentExternal = hasAgents ? externalAgents.find((agent) => agent.provider === current?.provider) : null
+      const activeKey = hasAgents ? (currentExternal?.key ?? DSH_AGENT_KEY) : null
+      const agentOptions = hasAgents ? [
+        { key: DSH_AGENT_KEY, label: t('agents.dsh'), description: t('agents.dshDescription'), provider: null, routable: nativeModels.length > 0, models: nativeModels },
+        ...externalAgents,
+      ] : []
+      const focused = agentOptions.find((agent) => agent.key === focusKey)
+        ?? agentOptions.find((agent) => agent.key === activeKey)
+        ?? agentOptions[0]
+      const normalizedQuery = query.trim().toLowerCase()
+      const matchesQuery = (model) => !normalizedQuery
+        || [model.name, model.id, model.providerName, model.provider].some((value) => String(value ?? '').toLowerCase().includes(normalizedQuery))
+      const visibleNativeGroups = nativeGroups.map((group) => ({
+        ...group,
+        models: group.models.filter((model) => matchesQuery({ ...model, providerName: group.name, provider: group.id })),
+      })).filter((group) => group.models.length > 0)
+      const visibleExternalModels = (focused?.models ?? []).filter(matchesQuery)
+      const showSearch = (focused?.models.length ?? 0) > 4
+      const triggerModel = current
+        ? findModel(activeKey ? agentOptions.find((agent) => agent.key === activeKey)?.models ?? [] : nativeModels, current.provider, current.model)
+        : null
+      const currentEffort = current?.reasoningEffort
+      const triggerEffortId = currentEffort ?? triggerModel?.reasoning?.defaultEffort
+      const triggerEffort = effortsOf(triggerModel).find((effort) => effort.id === triggerEffortId)?.name ?? triggerEffortId
+      useEffect(() => {
+        if (open && pane === 'models' && showSearch) searchRef.current?.focus()
+      }, [open, pane, showSearch])
+
+      const closeMenu = () => {
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
+      const backToAgents = () => {
+        setPane('agents')
+        setQuery('')
+      }
+      const choose = async (provider, model, reasoningEffort, nextPane = null) => {
+        if (pending !== null) return
+        const key = modelKey(provider, model)
+        setPending(key)
+        setError('')
+        try {
+          const result = await select({
+            provider,
+            model,
+            ...(reasoningEffort ? { reasoningEffort } : {}),
+          })
+          if (result?.ok === false) {
+            setError(t('agents.switchFailed'))
+            return
+          }
+          if (nextPane) setPane(nextPane)
+          else closeMenu()
+        } catch {
+          setError(t('agents.switchFailed'))
+        } finally {
+          setPending(null)
+        }
+      }
+
+      const openModel = (model) => {
+        setFocusedModel(model)
+        const efforts = effortsOf(model)
+        const defaultEffort = model.reasoning?.defaultEffort
+        void choose(model.provider, model.id, defaultEffort, efforts.length > 0 ? 'effort' : null)
+      }
+      const openAgent = (agent) => {
+        setFocusKey(agent.key)
+        setFocusedModel(null)
+        setError('')
+        setQuery('')
+        setPane('models')
+      }
+      // Geometry and type sizes copied from the host's own picker rules
+      // (`_9r0rkG_option` / `_9r0rkG_modelName`): radius-md, 34px minimum height,
+      // 5px/7px padding, 6px gaps, 13px on an 18px line.
+      const rowStyle = {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        boxSizing: 'border-box',
+        width: '100%',
+        minHeight: 34,
+        textAlign: 'start',
+        padding: '5px 7px',
+        borderRadius: 'var(--dsw-radius-md, 8px)',
+        border: 'none',
+        background: 'transparent',
+        color: 'var(--dsw-alias-label-primary, inherit)',
+        fontSize: 13,
+        lineHeight: '18px',
+        fontWeight: 400,
+        cursor: 'pointer',
+      }
+      const subStyle = { display: 'block', fontSize: 12, lineHeight: '18px', color: 'var(--dsw-alias-label-tertiary, #999)', marginTop: 1 }
+      const header = (title) => h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px', borderBottom: '.5px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l4, rgba(127,127,127,.2)))' } },
+        h('button', { type: 'button', onClick: backToAgents, style: { border: 'none', background: 'transparent', color: 'var(--dsw-alias-label-caption, inherit)', cursor: 'pointer', fontSize: 12, lineHeight: '18px' } }, `← ${t('agents.back')}`),
+        h('span', { style: { fontWeight: 500, fontSize: 12, lineHeight: '18px', color: 'var(--dsw-alias-label-secondary, inherit)' } }, title))
+      const modelRow = (model) => {
+        const selected = current?.provider === model.provider && current?.model === model.id
+        const key = modelKey(model.provider, model.id)
+        return h('button', {
+          key,
+          type: 'button',
+          role: 'option',
+          'aria-selected': selected,
+          'data-backend-bridge-model': key,
+          disabled: pending !== null,
+          onClick: () => openModel(model),
+          style: { ...rowStyle, background: selected ? 'var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.14))' : 'transparent' },
+        }, h('span', { style: { fontWeight: 400 } }, model.name ?? model.id),
+          // The price multiplier Qoder reports in the model description; other
+          // agents have none, so nothing is rendered for them. The Host's own
+          // row tag is the shape to match: .5px stroke, xs radius, 11/16.
+          typeof model.badge === 'string' && model.badge
+            ? h('span', {
+              style: {
+                flex: 'none',
+                padding: '1px 6px',
+                border: '.5px solid var(--dsw-alias-border-l3, rgba(127,127,127,.35))',
+                borderRadius: 'var(--dsw-radius-xs, 4px)',
+                fontSize: 11,
+                lineHeight: '16px',
+                color: 'var(--dsw-alias-label-secondary, #999)',
+              },
+            }, model.badge)
+            : null,
+          h('span', subStyle, model.providerName ?? model.provider))
+      }
+      const statusLine = (text, retry) => h('div', {
+        role: retry ? 'alert' : 'status',
+        style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: 8, fontSize: 12, lineHeight: '18px', color: retry ? 'var(--dsw-alias-state-error-primary, #c33)' : 'var(--dsw-alias-label-tertiary, inherit)' },
+      }, h('span', null, text), retry ? h('button', {
+        type: 'button',
+        onClick: () => void retry(),
+        style: { border: 'none', background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 12, fontWeight: 600, padding: 0 },
+      }, t('agents.retry')) : null)
+      const catalogLoading = state.status === 'idle' || state.status === 'loading'
+      const catalogReady = state.status === 'ready'
+      const activeAgent = agentOptions.find((agent) => agent.key === activeKey)
+      const triggerLabel = [activeAgent?.label ?? current?.provider ?? t('agents.title'), triggerModel?.name ?? current?.model, triggerEffort]
+        .filter(Boolean).join(' · ')
+      return h('div', { ref: rootRef, style: { position: 'relative', minWidth: 0 } },
+        h('button', {
+          ref: triggerRef,
+          type: 'button',
+          'aria-haspopup': 'listbox',
+          'aria-expanded': open,
+          'aria-busy': pending !== null,
+          'aria-label': t('agents.title'),
+          'data-backend-bridge-unified': 'trigger',
+          disabled: locked || pending !== null,
+          onClick: () => {
+            if (open) closeMenu()
+            else {
+              setOpen(true)
+              setPane('agents')
+              setError('')
+              setQuery('')
+            }
+          },
+          onKeyDown: (event) => {
+            if (event.key === 'Escape' && open) {
+              event.preventDefault()
+              closeMenu()
+            } else if (event.key === 'ArrowDown' && !open) {
+              event.preventDefault()
+              setOpen(true)
+              setPane('agents')
+            }
+          },
+          style: {
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            maxWidth: 280,
+            padding: '4px 8px',
+            borderRadius: 'var(--dsw-radius-md, 8px)',
+            border: '1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l4, rgba(127,127,127,.28)))',
+            background: 'var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-module-platform, rgba(127,127,127,.08)))',
+            color: 'var(--dsw-alias-label-primary, inherit)',
+            fontSize: 13,
+            lineHeight: '18px',
+            fontWeight: 400,
+            cursor: locked || pending !== null ? 'not-allowed' : 'pointer',
+          },
+        }, h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 } }, triggerLabel),
+          h('span', {
+            'aria-hidden': true,
+            style: {
+              // Same caret the host's own picker draws: caption colour, and the
+              // glyph flips by transform instead of swapping characters.
+              color: 'var(--dsw-alias-label-caption, currentColor)',
+              flex: 'none',
+              transition: 'transform .12s',
+              transform: open ? 'rotate(180deg)' : 'none',
+            },
+          }, '▾')),
+        open ? h('div', {
+          ref: menuRef,
+          role: 'listbox',
+          'aria-label': t('agents.title'),
+          'aria-busy': pending !== null || catalogLoading,
+          'data-backend-bridge-unified': 'menu',
+          onKeyDown: (event) => {
+            if (event.key !== 'Escape') return
+            event.preventDefault()
+            if (pane === 'agents') closeMenu()
+            else backToAgents()
+          },
+          style: {
+            position: 'absolute',
+            bottom: '100%',
+            right: 0,
+            marginBottom: 6,
+            minWidth: 300,
+            maxHeight: 420,
+            overflow: 'auto',
+            padding: 4,
+            borderRadius: 'var(--dsw-radius-lg, 12px)',
+            border: '.5px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l4, rgba(127,127,127,.28)))',
+            background: 'var(--dsw-alias-bg-layer-2, #fff)',
+            boxShadow: 'var(--dsw-elevation-prominent, 0 8px 24px rgba(0,0,0,.16))',
+            zIndex: 20,
+          },
+        },
+          !hasAgents
+            ? (agentsState === 'error' ? statusLine(t('agents.loadFailed'), loadAgents) : statusLine(t('agents.loading')))
+            : h(React.Fragment, null,
+              agentsState === 'error' ? statusLine(t('agents.loadFailed'), loadAgents) : null,
+              pane === 'agents' ? agentOptions.map((agent) => h('button', {
+                key: agent.key,
+                type: 'button',
+                role: 'option',
+                'aria-selected': agent.key === activeKey,
+                'data-backend-bridge-agent': agent.key,
+                disabled: !agent.routable || pending !== null,
+                onClick: () => openAgent(agent),
+                style: { ...rowStyle, background: agent.key === activeKey ? 'var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.14))' : 'transparent', opacity: agent.routable ? 1 : .5 },
+              }, h('span', { style: { fontWeight: 400 } }, agent.label),
+                h('span', subStyle, agent.routable
+                  ? agent.description ?? agent.provider ?? ''
+                  : t(catalogReadable === false ? 'agents.unknown' : 'agents.unavailable')))) : null,
+              pane === 'models' && focused ? h('div', null,
+                header(focused.label),
+                showSearch ? h('div', { style: { padding: '4px 6px' } }, h('input', {
+                  ref: searchRef,
+                  type: 'text',
+                  value: query,
+                  onChange: (event) => setQuery(event.target.value),
+                  placeholder: t('agents.search'),
+                  'aria-label': t('agents.search'),
+                  style: {
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '5px 7px',
+                    borderRadius: 'var(--dsw-radius-md, 8px)',
+                    border: '.5px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l4, rgba(127,127,127,.28)))',
+                    background: 'transparent',
+                    color: 'var(--dsw-alias-label-primary, inherit)',
+                    fontSize: 13,
+                    lineHeight: '18px',
+                  },
+                })) : null,
+                focused.key === DSH_AGENT_KEY
+                  ? h('div', null,
+                    catalogLoading ? statusLine(t('agents.loading')) : null,
+                    state.error ? statusLine(state.error, () => Promise.resolve(load()).catch(() => {})) : null,
+                    (state.failures ?? []).map((failure) => statusLine(`${failure.name}: ${failure.message}`)),
+                    catalogReady && visibleNativeGroups.length === 0 ? statusLine(t('agents.noModels')) : null,
+                    visibleNativeGroups.map((group) => h('div', { key: group.id },
+                      h('div', { style: { padding: '7px 7px 2px', fontSize: 12, lineHeight: '18px', fontWeight: 500, color: 'var(--dsw-alias-label-secondary, #64748b)' } }, group.name),
+                      group.models.map((model) => modelRow({ ...model, provider: group.id, providerName: group.name })))))
+                  : h('div', null,
+                    visibleExternalModels.length === 0 ? statusLine(t('agents.noModels')) : null,
+                    visibleExternalModels.map(modelRow))) : null,
+              pane === 'effort' && focusedModel ? h('div', null,
+                header(focusedModel.name ?? focusedModel.id),
+                h('button', {
+                  type: 'button',
+                  role: 'option',
+                  'aria-selected': !currentEffort,
+                  'data-backend-bridge-effort': '',
+                  disabled: pending !== null,
+                  onClick: () => void choose(focusedModel.provider, focusedModel.id, undefined),
+                  style: rowStyle,
+                }, t('agents.default')),
+                effortsOf(focusedModel).map((effort) => h('button', {
+                  key: effort.id,
+                  type: 'button',
+                  role: 'option',
+                  'aria-selected': currentEffort === effort.id,
+                  'data-backend-bridge-effort': effort.id,
+                  disabled: pending !== null,
+                  onClick: () => void choose(focusedModel.provider, focusedModel.id, effort.id),
+                  style: { ...rowStyle, background: currentEffort === effort.id ? 'var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.14))' : 'transparent' },
+                }, effort.name ?? effort.id))) : null,
+              error ? h('div', { role: 'alert', style: { padding: '6px 8px', fontSize: 12, color: '#dc2626' } }, error) : null)) : null)
+    }
+
+    // ── plugin settings page ────────────────────────────────────────────────
+    // The Host owns the authoritative `agents` array. This page stages a full
+    // list and writes it through the revision-fenced settings form.
+
+    const blankAgent = () => ({
+      id: '',
+      name: '',
+      command: '',
+      args: [],
+      env: {},
+      models: [],
+      enabled: true,
+    })
+    const textLines = (value) => Array.isArray(value) ? value.join('\n') : ''
+    const parseLines = (text) => String(text).split('\n').map((line) => line.trim()).filter(Boolean)
+    const parseModels = (text) => parseLines(text).map((line) => {
+      const [id, name = '', efforts = ''] = line.split('|')
+      return {
+        id: id.trim(),
+        name: name.trim(),
+        reasoningEfforts: efforts.split(',').map((effort) => effort.trim()).filter(Boolean),
+      }
+    }).filter((model) => model.id)
+    const parseEnv = (text) => Object.fromEntries(parseLines(text).map((line) => {
+      const index = line.indexOf('=')
+      return index > 0 ? [line.slice(0, index).trim(), line.slice(index + 1)] : [line, '']
+    }))
+
+    const CODEX_PROVIDER = 'codex-native'
+    const emptyCodex = () => ({ displayName: 'Codex', bin: '', home: '', args: '', env: '', accountAccess: true, enabled: true })
+    const codexDraftOf = (value) => ({
+      enabled: value?.codexEnabled !== false,
+      displayName: value?.displayName ?? 'Codex',
+      bin: value?.codexBin ?? '',
+      home: value?.codexHome ?? '',
+      args: textLines(value?.codexArgs ?? []),
+      env: Object.entries(value?.codexEnv ?? {}).map(([key, entry]) => `${key}=${entry}`).join('\n'),
+      accountAccess: value?.accountAccess !== false,
+    })
+
+    // Provider list plus detail pane, mirroring T3 Code's Providers panel: the
+    // list is every route this plugin owns, the pane is the environment that
+    // route runs in. Everything writes through the same revision-fenced form.
+    function BackendBridgeSettingsPage({ form, t }) {
+      ensureStyle()
+      const snapshot = useSyncExternalStore(
+        (listener) => form.subscribe(listener),
+        () => form.getSnapshot(),
+        () => form.getSnapshot(),
+      )
+      const [draft, setDraft] = useState([])
+      const [codex, setCodex] = useState(emptyCodex)
+      const [selected, setSelected] = useState(CODEX_PROVIDER)
+      const [draftRevision, setDraftRevision] = useState(snapshot.revision)
+      const [dirty, setDirty] = useState(false)
+      const [saving, setSaving] = useState(false)
+      const [status, setStatus] = useState('')
+      const [providers, setProviders] = useState(null)
+      const accepted = snapshot.value?.agents
+      // providerId -> { status, route, at, cached }. One entry per route, so a
+      // list is read once and survives switching to another route and back.
+      const [modelState, setModelState] = useState({})
+      const [modelRequested, setModelRequested] = useState({})
+      const [openSections, setOpenSections] = useState({})
+      const [modelDraft, setModelDraft] = useState({})
+      const [modelDisabled, setModelDisabled] = useState({})
+      const [modelOrder, setModelOrder] = useState({})
+      const [openModels, setOpenModels] = useState({})
+      const [tab, setTab] = useState('providers')
+      const [mcp, setMcp] = useState(null)
+      const [mcpStatus, setMcpStatus] = useState('idle')
+      const [mcpOverwrite, setMcpOverwrite] = useState(false)
+      const [mcpPending, setMcpPending] = useState(null)
+      const [mcpError, setMcpError] = useState('')
+      // 'write' puts a server into an agent's own configuration; 'inject' hands it
+      // to the agent's sessions instead and leaves that file alone.
+      const [mcpMode, setMcpMode] = useState('inject')
+      // Same-name variants start collapsed; the key is the MCP server id.
+      const [mcpOpen, setMcpOpen] = useState({})
+      const [mcpOrder, setMcpOrder] = useState([])
+      const nativeId = providers?.nativeProviderId ?? CODEX_PROVIDER
+
+      useEffect(() => {
+        if (dirty || !Array.isArray(accepted)) return
+        setDraft(accepted.map((agent) => ({ ...blankAgent(), ...agent })))
+        setCodex(codexDraftOf(snapshot.value))
+        setModelDraft(snapshot.value?.modelOverrides ?? {})
+        setModelDisabled(snapshot.value?.modelDisabled ?? {})
+        setModelOrder(snapshot.value?.modelOrder ?? {})
+        setMcpOrder(Array.isArray(snapshot.value?.mcpOrder) ? snapshot.value.mcpOrder : [])
+        setDraftRevision(snapshot.revision)
+      }, [accepted, dirty, snapshot.revision])
+
+      useEffect(() => {
+        let cancelled = false
+        const load = async () => {
+          try {
+            const response = await window.fetch('/api/backend-bridge/providers', { cache: 'no-store', credentials: 'same-origin' })
+            if (!response.ok) return
+            const payload = await response.json()
+            if (!cancelled && payload) setProviders(payload)
+          } catch {
+            // The pane still edits config when the status read fails.
+          }
+        }
+        void load()
+        return () => { cancelled = true }
+      }, [])
+
+      const loadMcp = async () => {
+        setMcpStatus('loading')
+        try {
+          const response = await window.fetch('/api/backend-bridge/mcp', { cache: 'no-store', credentials: 'same-origin' })
+          if (!response.ok) throw new Error(String(response.status))
+          const payload = await response.json()
+          setMcp({
+            targets: Array.isArray(payload?.targets) ? payload.targets : [],
+            servers: Array.isArray(payload?.servers) ? payload.servers : [],
+            inject: {
+              targets: payload?.inject?.targets ?? {},
+              selected: payload?.inject?.selected ?? {},
+            },
+          })
+          setMcpStatus('ready')
+        } catch {
+          setMcpStatus('error')
+        }
+      }
+      useEffect(() => { void loadMcp() }, [])
+
+      const postMcp = async (server, target, enabled) => {
+        if (mcpMode === 'inject') {
+          const response = await window.fetch('/api/backend-bridge/mcp/inject', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ target, key: server.key, enabled }),
+          })
+          const payload = await response.json().catch(() => ({}))
+          if (!response.ok || payload?.error) throw new Error(payload?.error || t('mcp.injectError'))
+          return
+        }
+        const response = await window.fetch('/api/backend-bridge/mcp/sync', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ target, id: server.id, hash: server.hash, enabled, overwrite: mcpOverwrite }),
+        })
+        const payload = await response.json().catch(() => ({}))
+        if (!response.ok || payload?.error) throw new Error(payload?.error || t('mcp.syncError'))
+        // The target changed under the page, or its format refuses the write: say so
+        // instead of leaving a cell the page believes it wrote.
+        if (payload?.conflict) throw new Error(t('mcp.conflict'))
+      }
+      // `notice` survives the run: a batch that had to skip a conflict says so
+      // even when the rows it could write went through.
+      const runMcpChanges = async (changes, notice = '') => {
+        if (mcpPending !== null) return
+        if (changes.length === 0) {
+          setMcpError(notice)
+          return
+        }
+        setMcpPending(changes.length === 1 ? `${changes[0].server.key}:${changes[0].target}` : 'batch')
+        setMcpError('')
+        let failure = ''
+        try {
+          for (const change of changes) await postMcp(change.server, change.target, change.enabled)
+        } catch (error) {
+          failure = String(error?.message ?? error)
+        } finally {
+          setMcpPending(null)
+          await loadMcp()
+          setMcpError(failure || notice)
+        }
+      }
+
+      // The pane shows one route, so only that route is described. `cached` reads
+      // the last fetched list instead of starting the agent again, which is what
+      // the page opens with; the button asks for a live read of this route only.
+      const loadModels = async (provider, cached) => {
+        setModelState((current) => ({
+          ...current,
+          [provider]: { ...(current[provider] ?? {}), status: 'loading' },
+        }))
+        const query = `?provider=${encodeURIComponent(provider)}${cached ? '&cached=1' : ''}`
+        try {
+          const response = await window.fetch(`/api/backend-bridge/models${query}`, {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          })
+          if (!response.ok) throw new Error(String(response.status))
+          const payload = await response.json()
+          const route = (Array.isArray(payload?.providers) ? payload.providers : [])[0] ?? null
+          setModelState((current) => ({
+            ...current,
+            [provider]: {
+              status: 'ready',
+              route,
+              at: payload?.at ?? null,
+              cached: payload?.cached === true,
+            },
+          }))
+        } catch {
+          setModelState((current) => ({
+            ...current,
+            [provider]: { ...(current[provider] ?? {}), status: 'error' },
+          }))
+        }
+      }
+      // Opening a route reads its last fetched list once; a restart therefore
+      // still shows the models without starting every agent.
+      useEffect(() => {
+        if (!selected || modelRequested[selected]) return
+        setModelRequested((current) => ({ ...current, [selected]: true }))
+        void loadModels(selected, true)
+      }, [selected, modelRequested])
+
+      if (snapshot.status !== 'ready') {
+        return h('p', { role: 'status', className: 'dshbb-hint' },
+          t(snapshot.status === 'unavailable' ? 'settings.unavailable' : 'settings.loading'))
+      }
+
+      const mark = (patch) => { setStatus(''); setDirty(true); patch() }
+      const updateAgent = (index, patch) => mark(() => {
+        setDraft((rows) => rows.map((row, position) => position === index ? { ...row, ...patch } : row))
+      })
+      const updateCodex = (patch) => mark(() => setCodex((row) => ({ ...row, ...patch })))
+      // Deleting a route from its card: the row leaves the staged list and the
+      // pane falls back to the native route. Nothing is written until 保存.
+      const removeAgent = (index) => {
+        mark(() => setDraft((current) => current.filter((_row, position) => position !== index)))
+        setSelected(nativeId)
+      }
+      // The Codex route is an external CLI this plugin starts, so it is deleted
+      // the same way: the card leaves the strip and 保存 writes
+      // `codexEnabled: false`, which unregisters the route. Nothing is written
+      // before 保存, and the strip offers the route back afterwards.
+      const removeCodex = () => mark(() => setCodex((row) => ({ ...row, enabled: false })))
+      const restoreCodex = () => {
+        mark(() => setCodex((row) => ({ ...row, enabled: true })))
+        setSelected(nativeId)
+      }
+
+      // The per-model editor: numbers the agent reports are only defaults, and a
+      // field left empty keeps following the agent.
+      const overrideOf = (provider, model) => modelDraft?.[provider]?.[model] ?? {}
+      const setOverride = (provider, model, field, value) => mark(() => {
+        setModelDraft((current) => {
+          const route = { ...(current?.[provider] ?? {}) }
+          const row = { ...(route[model] ?? {}) }
+          const empty = value === '' || value === null || value === undefined
+            || (Array.isArray(value) && value.length === 0)
+          if (empty) delete row[field]
+          else row[field] = value
+          if (Object.keys(row).length === 0) delete route[model]
+          else route[model] = row
+          const next = { ...(current ?? {}) }
+          if (Object.keys(route).length === 0) delete next[provider]
+          else next[provider] = route
+          return next
+        })
+      })
+      // The 3rd parameter is the override key, not the field() helper: naming it
+      // `field` would shadow that helper and make this a TypeError at render.
+      const sourceHint = (source) => source === 'agent'
+        ? t('models.srcAgent')
+        : source === 'override' ? t('models.srcOverride') : t('models.srcPlugin')
+      const numberField = (provider, modelId, key, label, official, hint) => field(label, h('input', {
+        value: overrideOf(provider, modelId)[key] ?? '',
+        placeholder: official === null || official === undefined
+          ? t('models.officialNone')
+          : hint ? `${official} · ${hint}` : String(official),
+        inputMode: 'numeric',
+        disabled: saving,
+        className: 'dshbb-input',
+        onChange: (event) => {
+          const raw = event.target.value.trim()
+          const parsed = raw === '' ? undefined : Number(raw)
+          setOverride(provider, modelId, key, Number.isFinite(parsed) ? parsed : undefined)
+        },
+      }))
+      const isModelActive = (provider, id) => !(modelDisabled?.[provider] ?? []).includes(id)
+      const setModelActive = (provider, id, active) => mark(() => {
+        setModelDisabled((current) => {
+          const names = new Set(current?.[provider] ?? [])
+          if (active) names.delete(id)
+          else names.add(id)
+          const next = { ...(current ?? {}) }
+          if (names.size === 0) delete next[provider]
+          else next[provider] = [...names]
+          return next
+        })
+      })
+      // One button for the whole route: all on when any is off, all off when
+      // everything is already on.
+      const setAllModelsActive = (provider, models, active) => mark(() => {
+        setModelDisabled((current) => {
+          const next = { ...(current ?? {}) }
+          if (active) delete next[provider]
+          else next[provider] = models.map((row) => row.id)
+          return next
+        })
+      })
+      // The settings order wins; models without a rank stay in catalog order at
+      // the end, so a newly advertised model still shows up.
+      const sortedModels = (provider, models) => {
+        const order = modelOrder?.[provider]
+        if (!Array.isArray(order) || order.length === 0) return models
+        const rank = new Map(order.map((id, index) => [id, index]))
+        return [...models].sort((a, b) => (rank.get(a.id) ?? order.length) - (rank.get(b.id) ?? order.length))
+      }
+      const moveModel = (provider, models, index, delta) => {
+        const target = index + delta
+        if (target < 0 || target >= models.length) return
+        const ids = models.map((row) => row.id)
+        const moved = ids[index]
+        ids[index] = ids[target]
+        ids[target] = moved
+        mark(() => setModelOrder((current) => ({ ...(current ?? {}), [provider]: ids })))
+      }
+      const modelOpenKey = (provider, id) => `${provider}\u0000${id}`
+      const modelRow = (provider, row, editable, index, models) => {
+        const override = overrideOf(provider, row.id)
+        const can = (name) => (editable ?? []).includes(name)
+        const active = isModelActive(provider, row.id)
+        const open = openModels[modelOpenKey(provider, row.id)] === true
+        const fields = []
+        if (can('contextWindow')) {
+          fields.push(numberField(provider, row.id, 'contextWindow', t('models.context'), row.official?.contextWindow, sourceHint(row.contextSource)))
+        }
+        if (can('image')) {
+          fields.push(field(t('models.image'), h('select', {
+            value: override.image === true ? 'yes' : override.image === false ? 'no' : 'official',
+            disabled: saving,
+            className: 'dshbb-input',
+            onChange: (event) => setOverride(provider, row.id, 'image',
+              event.target.value === 'official' ? undefined : event.target.value === 'yes'),
+          },
+          h('option', { value: 'official' }, t('models.official')),
+          h('option', { value: 'yes' }, t('models.yes')),
+          h('option', { value: 'no' }, t('models.no')))))
+        }
+        if (can('reasoningEfforts')) {
+          fields.push(field(t('models.efforts'), h('input', {
+            value: (override.reasoningEfforts ?? []).join(','),
+            placeholder: (row.official?.reasoningEfforts ?? []).join(',') || t('models.officialNone'),
+            disabled: saving,
+            className: 'dshbb-input',
+            onChange: (event) => setOverride(provider, row.id, 'reasoningEfforts',
+              event.target.value.split(',').map((id) => id.trim()).filter((id) => id.length > 0)),
+          })))
+        }
+        // One line per model: a caret that opens the parameters, the name, and
+        // the switch that decides whether the picker offers the model at all.
+        return h('div', {
+          'data-model-row': `${provider}/${row.id}`,
+          'data-model-active': active ? 'true' : 'false',
+          className: 'dshbb-modelRow',
+        },
+          h('div', { className: 'dshbb-modelHead' },
+            h('button', {
+              type: 'button',
+              className: 'dshbb-modelToggle',
+              'data-model-toggle': `${provider}/${row.id}`,
+              'aria-expanded': open ? 'true' : 'false',
+              'aria-label': t(open ? 'models.collapse' : 'models.expand'),
+              disabled: saving,
+              onClick: () => setOpenModels((current) => ({
+                ...current,
+                [modelOpenKey(provider, row.id)]: !open,
+              })),
+            }, '\u25b8'),
+            h('code', { className: 'dshbb-modelName' }, row.name || row.id),
+            h('span', { className: 'dshbb-hint' }, row.id),
+            h('span', { className: 'dshbb-modelMoves', style: { marginLeft: 'auto', display: 'inline-flex', gap: '2px' } },
+              h('button', {
+                type: 'button',
+                className: 'dshbb-modelMove',
+                'data-model-up': `${provider}/${row.id}`,
+                'aria-label': t('models.moveUp'),
+                title: t('models.moveUp'),
+                disabled: saving || index <= 0,
+                onClick: () => moveModel(provider, models, index, -1),
+              }, '\u2191'),
+              h('button', {
+                type: 'button',
+                className: 'dshbb-modelMove',
+                'data-model-down': `${provider}/${row.id}`,
+                'aria-label': t('models.moveDown'),
+                title: t('models.moveDown'),
+                disabled: saving || index >= models.length - 1,
+                onClick: () => moveModel(provider, models, index, 1),
+              }, '\u2193')),
+            h('span', { className: 'dshbb-hint' },
+              (row.applied ?? []).length > 0 ? t('models.overridden') : t('models.official')),
+            h('span', { className: 'dshbb-hint' }, active ? t('models.active') : t('models.inactive')),
+            h('label', { className: 'dshbb-switch', title: t('models.activeHint') },
+              h('input', {
+                type: 'checkbox',
+                role: 'switch',
+                'data-model-active-toggle': `${provider}/${row.id}`,
+                'aria-label': `${row.name || row.id} · ${t('models.active')}`,
+                checked: active,
+                disabled: saving,
+                onChange: (event) => setModelActive(provider, row.id, event.target.checked),
+              }),
+              h('span', { className: 'dshbb-switchTrack' }),
+              h('span', { className: 'dshbb-switchThumb' }))),
+          !open ? null
+            : fields.length === 0
+              // A route whose wire has no per-model field: the catalog is read-only.
+              ? h('p', { 'data-model-readonly': provider, className: 'dshbb-hint' },
+                `${t('models.readOnly')} ${row.official?.contextWindow ?? '—'} · ${t('models.image')}: ${row.official?.image ? t('models.yes') : t('models.no')} · ${t('models.efforts')}: ${(row.official?.reasoningEfforts ?? []).join(',') || '—'}`)
+              : h('div', { className: 'dshbb-grid', 'data-model-body': `${provider}/${row.id}` }, ...fields))
+      }
+      const formatTime = (value) => {
+        const date = new Date(value)
+        return Number.isNaN(date.getTime()) ? '' : date.toLocaleString()
+      }
+      const modelsPane = (provider) => {
+        const entry = modelState[provider] ?? {}
+        const route = entry.route ?? null
+        const ordered = route ? sortedModels(provider, route.models ?? []) : []
+        const allActive = ordered.length > 0 && ordered.every((row) => isModelActive(provider, row.id))
+        const statusText = entry.status === 'error' ? t('models.error')
+          : route?.error ?? (route ? (entry.cached ? t('models.cached') : t('models.hint')) : t('models.never'))
+        const fetchedAt = entry.at ? formatTime(entry.at) : ''
+        return h('section', { className: 'dshbb-card', 'data-section': 'models' },
+          h('div', { className: 'dshbb-cardHead' },
+            h('span', { className: 'dshbb-groupTitle' }, t('models.title')),
+            h('span', { className: 'dshbb-hint', style: { flex: 1 } }, statusText),
+            fetchedAt
+              ? h('span', { className: 'dshbb-hint', 'data-model-fetched': provider },
+                t('models.lastFetched', { time: fetchedAt }))
+              : null,
+            ordered.length > 0
+              ? button(allActive ? t('models.disableAll') : t('models.enableAll'), 'secondary', {
+                'data-size': 'small',
+                'data-model-toggle-all': provider,
+                title: t('models.enableAllHint'),
+                disabled: saving,
+                onClick: () => setAllModelsActive(provider, ordered, !allActive),
+              })
+              : null,
+            button(entry.status === 'loading' ? t('models.loading') : t('models.fetch'), 'secondary', {
+              'data-size': 'small',
+              'data-model-fetch': provider,
+              disabled: saving || entry.status === 'loading',
+              onClick: () => { void loadModels(provider, false) },
+            })),
+          // A single advertised model is the agent's own fallback, not the whole
+          // catalog; say why rather than leaving one row unexplained.
+          route?.source === 'current' && route?.models?.length === 1
+            ? h('p', { 'data-model-single': provider, className: 'dshbb-hint' }, t('models.single'))
+            : null,
+          ordered.length
+            ? h('div', { className: 'dshbb-modelList' },
+              ordered.map((row, index) => modelRow(provider, row, route.editable, index, ordered)))
+            : null)
+      }
+      const cleanModelOverrides = (draft) => {
+        const cleaned = {}
+        for (const [provider, route] of Object.entries(draft ?? {})) {
+          const models = {}
+          for (const [modelId, fields] of Object.entries(route ?? {})) {
+            const kept = {}
+            for (const [key, value] of Object.entries(fields ?? {})) {
+              if (value === undefined || value === null || value === '') continue
+              if (Array.isArray(value) && value.length === 0) continue
+              kept[key] = value
+            }
+            if (Object.keys(kept).length > 0) models[modelId] = kept
+          }
+          if (Object.keys(models).length > 0) cleaned[provider] = models
+        }
+        return cleaned
+      }
+      const cleanModelDisabled = (draft) => {
+        const cleaned = {}
+        for (const [provider, ids] of Object.entries(draft ?? {})) {
+          const names = (Array.isArray(ids) ? ids : []).filter((id) => typeof id === 'string' && id.length > 0)
+          if (names.length > 0) cleaned[provider] = names
+        }
+        return cleaned
+      }
+      const cleanModelOrder = (draft) => {
+        const cleaned = {}
+        for (const [provider, ids] of Object.entries(draft ?? {})) {
+          const names = [...new Set((Array.isArray(ids) ? ids : []).filter((id) => typeof id === 'string' && id.length > 0))]
+          if (names.length > 0) cleaned[provider] = names
+        }
+        return cleaned
+      }
+      const cleanMcpOrder = (ids) => (
+        Array.isArray(ids) ? [...new Set(ids.filter((id) => typeof id === 'string' && id.length > 0))] : []
+      )
+      const save = () => {
+        if (saving) return
+        setSaving(true)
+        setStatus('')
+        const ops = [
+          { op: 'set', path: ['agents'], value: draft },
+          { op: 'set', path: ['codexEnabled'], value: codex.enabled },
+          { op: 'set', path: ['displayName'], value: codex.displayName.trim() || 'Codex' },
+          { op: 'set', path: ['codexBin'], value: codex.bin.trim() === '' ? null : codex.bin.trim() },
+          { op: 'set', path: ['codexHome'], value: codex.home.trim() === '' ? null : codex.home.trim() },
+          { op: 'set', path: ['codexArgs'], value: parseLines(codex.args) },
+          { op: 'set', path: ['codexEnv'], value: parseEnv(codex.env) },
+          { op: 'set', path: ['accountAccess'], value: codex.accountAccess },
+          { op: 'set', path: ['modelOverrides'], value: cleanModelOverrides(modelDraft) },
+          { op: 'set', path: ['modelDisabled'], value: cleanModelDisabled(modelDisabled) },
+          { op: 'set', path: ['modelOrder'], value: cleanModelOrder(modelOrder) },
+          { op: 'set', path: ['mcpOrder'], value: cleanMcpOrder(mcpOrder) },
+        ]
+        void form.mutate(ops, draftRevision).then((ok) => {
+          setStatus(ok ? 'saved' : 'error')
+          if (ok) {
+            setDirty(false)
+            loadAgents()
+            void loadModelVisibility()
+            // The 官方/已覆盖 tag and the official numbers come from this route,
+            // so a saved override only shows after the list is read again.
+            if (modelState[activeId]?.route) void loadModels(activeId, false)
+          } else {
+            setDraftRevision(form.getSnapshot().revision)
+          }
+        }).catch(() => setStatus('error')).finally(() => setSaving(false))
+      }
+
+      const field = (label, control, hint) => h('label', { className: 'dshbb-field' },
+        h('span', { className: 'dshbb-label' }, label),
+        control,
+        hint ? h('span', { className: 'dshbb-hint' }, hint) : null)
+      const textField = (label, value, onChange, hint, placeholder) => field(label,
+        h('input', { value, onChange: (event) => onChange(event.target.value), disabled: saving, placeholder, className: 'dshbb-input' }), hint)
+      const areaField = (label, value, onChange, rows, hint) => field(label,
+        h('textarea', { value, onChange: (event) => onChange(event.target.value), rows, disabled: saving, className: 'dshbb-input' }), hint)
+      const button = (label, variant, props) => h('button', {
+        type: 'button',
+        className: 'dshbb-button',
+        'data-variant': variant,
+        ...props,
+      }, label)
+
+      const providerStatus = (id) => (providers?.providers ?? []).find((entry) => entry.id === id)
+      const codexStatus = providerStatus(nativeId)
+      const codexVersion = codexStatus?.status?.version
+      const codexAuthenticated = codexStatus?.status?.authenticated === true
+      const subtitleOf = (id, agent) => {
+        if (id === nativeId) {
+          return [
+            codexVersion ?? t('providers.versionUnknown'),
+            codexAuthenticated ? t('providers.authenticated') : t('providers.anonymous'),
+          ].filter(Boolean).join(' · ')
+        }
+        const live = providerStatus(id)
+        const routable = live?.status?.routable ?? false
+        return routable ? t('providers.registered') : t('providers.notRegistered')
+      }
+
+      const rows = [
+        ...codex.enabled ? [{ id: nativeId, kind: 'native', name: codex.displayName || 'Codex' }] : [],
+        ...draft.map((agent) => ({ id: agent.id || '', kind: 'acp', name: agent.name || agent.id || t('settings.newAgent') })),
+      ]
+      const activeId = rows.some((row) => row.id === selected) ? selected : rows[0]?.id
+      const agentIndex = draft.findIndex((agent) => agent.id === activeId)
+
+      // One column: the routes are a strip above the detail, so the detail and
+      // the model list get the whole width instead of a narrow right-hand pane.
+      const providerStrip = h('div', { className: 'dshbb-strip', role: 'tablist', 'aria-label': t('providers.title') },
+        rows.map((row) => {
+          const index = draft.findIndex((agent) => agent.id === row.id)
+          return h('div', { key: row.id || row.name, className: 'dshbb-itemWrap' },
+            h('button', {
+              type: 'button',
+              role: 'tab',
+              className: 'dshbb-item',
+              'data-provider-row': row.id,
+              'aria-current': row.id === activeId ? 'true' : undefined,
+              onClick: () => setSelected(row.id),
+            },
+            h('span', { className: 'dshbb-itemName' }, row.name),
+            h('span', { className: 'dshbb-itemMeta' }, subtitleOf(row.id, row))),
+            // Every route this plugin owns is deletable from its own card. The
+            // Codex route is an external CLI too, so it carries the same cross.
+            row.kind === 'acp'
+              ? (index >= 0
+                ? h('button', {
+                  type: 'button',
+                  className: 'dshbb-itemRemove',
+                  'data-provider-remove': row.id,
+                  title: t('settings.removeHint'),
+                  'aria-label': `${t('settings.remove')} ${row.name}`,
+                  disabled: saving,
+                  onClick: () => removeAgent(index),
+                }, '\u00d7')
+                : null)
+              : h('button', {
+                type: 'button',
+                className: 'dshbb-itemRemove',
+                'data-provider-remove': row.id,
+                title: t('settings.removeHint'),
+                'aria-label': `${t('settings.remove')} ${row.name}`,
+                disabled: saving,
+                onClick: removeCodex,
+              }, '\u00d7'))
+        }),
+        !codex.enabled
+          ? button(t('providers.restore'), 'secondary', {
+            'data-size': 'small',
+            'data-provider-restore': nativeId,
+            disabled: saving,
+            style: { alignSelf: 'center' },
+            onClick: restoreCodex,
+          })
+          : null,
+        button(t('providers.add'), 'secondary', {
+          'data-size': 'small',
+          disabled: saving,
+          style: { alignSelf: 'center' },
+          onClick: () => {
+            const next = blankAgent()
+            mark(() => setDraft((current) => [...current, next]))
+            setSelected(next.id)
+          },
+        }))
+
+      // A titled card. `summary` makes it collapsible and starts it closed, which
+      // is what keeps the environment block from pushing the models off-screen.
+      const card = (key, title, body, summary) => {
+        const collapsible = summary !== undefined
+        const open = openSections[key] === true
+        return h('section', { className: 'dshbb-card', 'data-section': key },
+          collapsible
+            ? h('button', {
+              type: 'button',
+              className: 'dshbb-cardHead',
+              'data-section-toggle': key,
+              'aria-expanded': open ? 'true' : 'false',
+              disabled: saving,
+              onClick: () => setOpenSections((current) => ({ ...current, [key]: !open })),
+            },
+            h('span', { className: 'dshbb-caret', 'data-open': open ? 'true' : 'false' }, '\u25b8'),
+            h('span', { className: 'dshbb-groupTitle' }, title),
+            h('span', { className: 'dshbb-hint', style: { marginLeft: 'auto' } }, summary))
+            : h('div', { className: 'dshbb-cardHead' },
+              h('span', { className: 'dshbb-groupTitle' }, title)),
+          !collapsible || open ? h('div', { className: 'dshbb-cardBody' }, body) : null)
+      }
+
+      const mcpTargets = mcp?.targets ?? []
+      const mcpServers = mcp?.servers ?? []
+      // Same-name variants are grouped: the backend emits one variant per
+      // distinct definition, sorted by id, so order inside a group is stable.
+      const mcpGroups = []
+      {
+        const byId = new Map()
+        for (const server of mcpServers) {
+          const existing = byId.get(server.id)
+          if (existing) existing.variants.push(server)
+          else {
+            const group = { id: server.id, variants: [server] }
+            byId.set(server.id, group)
+            mcpGroups.push(group)
+          }
+        }
+      }
+      // Saved order wins; servers the order does not name follow in backend order,
+      // so a newly configured MCP still shows up at the end.
+      const orderedMcpGroups = (() => {
+        if (mcpOrder.length === 0) return mcpGroups
+        const rank = new Map(mcpOrder.map((id, index) => [id, index]))
+        return [...mcpGroups].sort((a, b) => (rank.get(a.id) ?? mcpOrder.length) - (rank.get(b.id) ?? mcpOrder.length))
+      })()
+      const mcpBusy = mcpPending !== null
+      const mcpInject = mcp?.inject ?? { targets: {}, selected: {} }
+      const mcpInjectable = (target) => mcpInject.targets?.[target.id]?.applicable === true
+      // Only targets that can actually take the change are listed: a write needs
+      // an installed agent, and an injection needs one this plugin starts.
+      const mcpVisibleTargets = mcpTargets.filter((target) => (
+        mcpMode === 'inject' ? mcpInjectable(target) : target.available !== false
+      ))
+      const mcpInjected = (server, target) => (mcpInject.selected?.[target.id] ?? []).includes(server.key)
+      const mcpStateOf = (server, target) => {
+        if (mcpMode !== 'inject') return server.cells?.[target.id]?.state ?? 'absent'
+        if (!mcpInjectable(target)) return 'unavailable'
+        return mcpInjected(server, target) ? 'enabled' : 'absent'
+      }
+      const mcpStateLabel = (state) => state === 'enabled' ? t('mcp.enabled')
+        : state === 'disabled' ? t('mcp.disabledState')
+        : state === 'conflict' ? t('mcp.conflict')
+        : state === 'unavailable' ? t('mcp.unavailable')
+        : t('mcp.absent')
+      const mcpCellTitle = (server, target) => {
+        const state = mcpStateOf(server, target)
+        if (mcpMode === 'inject') {
+          const label = state === 'unavailable' ? t('mcp.notLaunched')
+            : state === 'enabled' ? t('mcp.injected') : t('mcp.notInjected')
+          return `${server.id} · ${target.label}: ${label}`
+        }
+        return `${server.id} · ${target.label}: ${mcpStateLabel(state)}${target.error ? ` · ${target.error}` : ''}`
+      }
+      const changeMcpCell = (server, target, enabled) => {
+        if (mcpMode === 'inject') {
+          // Nothing is written to a file, so there is no same-name conflict to unlock.
+          if (!mcpInjectable(target) || mcpInjected(server, target) === enabled) return
+          void runMcpChanges([{ server, target: target.id, enabled }])
+          return
+        }
+        const state = mcpStateOf(server, target)
+        if (target.available === false || state === 'unavailable' || (state === 'conflict' && !mcpOverwrite)) return
+        if (state === (enabled ? 'enabled' : 'disabled')) return
+        void runMcpChanges([{ server, target: target.id, enabled }])
+      }
+      const mcpStatusText = mcpStatus === 'idle' || mcpStatus === 'loading' ? t('mcp.loading')
+        : mcpStatus === 'error' ? t('mcp.error')
+        : mcpServers.length === 0 ? t('mcp.empty') : null
+      // One chip per target. In write mode a ticked chip means the server is
+      // written into that agent's own configuration, and the agents the variant
+      // came from start ticked. In inject mode it means the plugin hands the
+      // server to that agent's sessions instead, leaving the file alone.
+      const mcpAgentChip = (server, target) => {
+        const state = mcpStateOf(server, target)
+        const locked = mcpBusy || state === 'unavailable'
+          || (mcpMode !== 'inject' && (target.available === false || (state === 'conflict' && !mcpOverwrite)))
+        const tag = state === 'unavailable' && mcpMode === 'inject' ? t('mcp.notLaunched')
+          : (state === 'conflict' || state === 'unavailable' || state === 'disabled') ? mcpStateLabel(state)
+          : null
+        return h('label', {
+          key: target.id,
+          className: 'dshbb-mcpAgent',
+          'data-mcp-cell': server.key + ':' + target.id,
+          'data-mcp-state': state,
+          title: mcpCellTitle(server, target),
+        },
+          h('input', {
+            type: 'checkbox',
+            className: 'dshbb-checkbox',
+            'data-mcp-toggle': server.key + ':' + target.id,
+            'data-mcp-target': target.id,
+            'aria-label': server.id + ' · ' + target.label,
+            checked: state === 'enabled',
+            disabled: locked,
+            onChange: (event) => changeMcpCell(server, target, event.target.checked),
+          }),
+          h('span', null, target.label),
+          tag ? h('span', { className: 'dshbb-mcpAgentTag' }, tag) : null)
+      }
+      // A variant's owning agents name the definition, so same-name variants
+      // can be told apart without exposing their spec.
+      const mcpSourceText = (variants) => {
+        const ids = new Set(variants.flatMap((server) => (server.sources ?? []).map((source) => source.target)))
+        const labels = mcpTargets.filter((target) => ids.has(target.id)).map((target) => target.label)
+        for (const id of ids) if (!mcpTargets.some((target) => target.id === id)) labels.push(id)
+        return labels.join(t('mcp.separator'))
+      }
+      const mcpSourceBadge = (value, variants, attr) => h('span', {
+        className: 'dshbb-mcpSource',
+        [attr]: value,
+      }, t('mcp.source', { sources: mcpSourceText(variants) }))
+      const moveMcpGroup = (index, delta) => {
+        const target = index + delta
+        if (target < 0 || target >= orderedMcpGroups.length) return
+        const ids = orderedMcpGroups.map((group) => group.id)
+        const moved = ids[index]
+        ids[index] = ids[target]
+        ids[target] = moved
+        mark(() => setMcpOrder(ids))
+      }
+      const mcpMoves = (id, index) => h('span', { className: 'dshbb-mcpMoves' },
+        h('button', {
+          type: 'button',
+          className: 'dshbb-mcpMove',
+          'data-mcp-up': id,
+          'aria-label': t('models.moveUp'),
+          title: t('models.moveUp'),
+          disabled: mcpBusy || index <= 0,
+          onClick: () => moveMcpGroup(index, -1),
+        }, '\u2191'),
+        h('button', {
+          type: 'button',
+          className: 'dshbb-mcpMove',
+          'data-mcp-down': id,
+          'aria-label': t('models.moveDown'),
+          title: t('models.moveDown'),
+          disabled: mcpBusy || index >= orderedMcpGroups.length - 1,
+          onClick: () => moveMcpGroup(index, 1),
+        }, '\u2193'))
+      const mcpRow = (server, nested = false) => h('div', {
+        key: server.key,
+        className: nested ? 'dshbb-mcpVariant' : 'dshbb-mcpRow',
+        'data-mcp-row': server.key,
+        'data-mcp-id': server.id,
+        'data-mcp-type': server.type,
+      },
+        h('div', { className: 'dshbb-mcpHead' },
+          h('div', { className: 'dshbb-mcpHeadMain' },
+            h('span', { className: 'dshbb-mcpName', 'data-mcp-name': server.id }, server.id),
+            mcpSourceBadge(server.key, [server], 'data-mcp-source'),
+            h('span', { className: 'dshbb-mcpMeta' },
+              h('span', { 'data-mcp-type-label': server.type }, server.type),
+              server.summary ? h('span', { 'data-mcp-summary': server.summary, 'data-mcp-description': 'true' }, server.summary) : null)),
+          nested ? null : mcpMoves(server.id, orderedMcpGroups.findIndex((group) => group.id === server.id))),
+        h('div', { className: 'dshbb-mcpAgents', 'data-mcp-agents': server.key },
+          mcpVisibleTargets.map((target) => mcpAgentChip(server, target))))
+      // Same-name variants share one collapsed card; a single variant is its own
+      // card and stays open.
+      const mcpGroup = (group, index) => {
+        if (group.variants.length === 1) return mcpRow(group.variants[0])
+        const open = mcpOpen[group.id] === true
+        return h('div', { key: group.id, className: 'dshbb-mcpGroup', 'data-mcp-group': group.id },
+          h('div', { className: 'dshbb-mcpGroupHead' },
+            h('button', {
+              type: 'button',
+              className: 'dshbb-mcpGroupToggle',
+              'data-mcp-group-toggle': group.id,
+              'aria-expanded': open ? 'true' : 'false',
+              onClick: () => setMcpOpen((current) => ({ ...current, [group.id]: !open })),
+            },
+              h('span', { className: 'dshbb-caret', 'data-open': open ? 'true' : 'false' }, '\u25b8'),
+              h('span', { className: 'dshbb-mcpName', 'data-mcp-group-name': group.id }, group.id),
+              mcpSourceBadge(group.id, group.variants, 'data-mcp-group-sources'),
+              h('span', { className: 'dshbb-mcpCount', 'data-mcp-group-count': group.id },
+                t('mcp.definitions', { count: group.variants.length }))),
+            mcpMoves(group.id, index)),
+          open
+            ? h('div', { className: 'dshbb-mcpGroupBody', 'data-mcp-group-body': group.id },
+              group.variants.map((server) => mcpRow(server, true)))
+            : null)
+      }
+      const mcpModeButton = (id, label) => h('button', {
+        type: 'button',
+        role: 'tab',
+        className: 'dshbb-tab',
+        'data-mcp-mode': id,
+        'aria-selected': mcpMode === id ? 'true' : 'false',
+        disabled: mcpBusy,
+        onClick: () => setMcpMode(id),
+      }, label)
+      const mcpPane = h('div', { className: 'dshbb-group', 'data-mcp-tab': 'true' },
+        h('div', { className: 'dshbb-header' },
+          h('div', { className: 'dshbb-tabs', role: 'tablist' },
+            mcpModeButton('inject', t('mcp.modeInject')),
+            mcpModeButton('write', t('mcp.modeWrite'))),
+          h('span', { className: 'dshbb-chip', 'data-mcp-count': 'true' },
+            t('mcp.count', { count: mcpServers.length, targets: mcpVisibleTargets.length })),
+          h('span', { style: { flex: 1 } }),
+          mcpMode === 'inject' ? null : h('label', { className: 'dshbb-toggle', title: t('mcp.overwriteHint') },
+            h('input', {
+              type: 'checkbox',
+              className: 'dshbb-checkbox',
+              'data-mcp-overwrite': 'true',
+              checked: mcpOverwrite,
+              disabled: mcpBusy,
+              onChange: (event) => setMcpOverwrite(event.target.checked),
+            }),
+            h('span', { className: 'dshbb-label' }, t('mcp.overwrite'))),
+          button(t('mcp.refresh'), 'secondary', {
+            'data-size': 'small',
+            'data-mcp-refresh': 'true',
+            disabled: mcpBusy || mcpStatus === 'loading',
+            onClick: () => void loadMcp(),
+          })),
+        mcpStatusText ? h('p', { role: 'status', className: 'dshbb-hint', 'data-mcp-status': mcpStatus }, mcpStatusText) : null,
+        mcpError ? h('p', { role: 'alert', className: 'dshbb-notice', 'data-tone': 'error', 'data-mcp-error': 'true' }, mcpError) : null,
+        h('div', { className: 'dshbb-mcpList', 'data-mcp-list': 'true' }, orderedMcpGroups.map((group, index) => mcpGroup(group, index))))
+
+      const codexPane = h('div', { className: 'dshbb-group', 'data-provider-pane': nativeId },
+        card('status', t('providers.status'), h('div', { className: 'dshbb-statusRow' },
+          h('span', { className: 'dshbb-chip' }, codexVersion ?? t('providers.versionUnknown')),
+          h('span', { className: 'dshbb-chip', 'data-tone': codexAuthenticated ? 'ok' : 'warn' },
+            codexAuthenticated ? t('providers.authenticated') : t('providers.anonymous')),
+          h('span', { className: 'dshbb-path' }, codexStatus?.status?.home ?? ''))),
+        card('basics', t('providers.basics'), h('div', { className: 'dshbb-grid' },
+          textField(t('providers.displayName'), codex.displayName, (value) => updateCodex({ displayName: value })),
+          h('label', { className: 'dshbb-toggle' },
+            h('span', { className: 'dshbb-field' },
+              h('span', { className: 'dshbb-label' }, t('providers.usageAccess')),
+              h('span', { className: 'dshbb-hint' }, t('providers.usageAccessHint'))),
+            h('input', {
+              type: 'checkbox',
+              className: 'dshbb-checkbox',
+              checked: codex.accountAccess,
+              disabled: saving,
+              onChange: (event) => updateCodex({ accountAccess: event.target.checked }),
+            })))),
+        card(`env:${nativeId}`, t('providers.environment'), h('div', { className: 'dshbb-group' },
+          h('div', { className: 'dshbb-grid' },
+            textField(t('settings.command'), codex.bin, (value) => updateCodex({ bin: value }), t('providers.binHint'), 'codex'),
+            textField(t('providers.home'), codex.home, (value) => updateCodex({ home: value }), t('providers.homeHint'), '~/.codex')),
+          field(t('providers.isolated'), h('input', { value: '', disabled: true, placeholder: '—', className: 'dshbb-input' }), t('providers.isolatedHint')),
+          areaField(t('providers.launchArgs'), codex.args, (value) => updateCodex({ args: value }), 2, t('providers.launchArgsHint')),
+          areaField(t('settings.env'), codex.env, (value) => updateCodex({ env: value }), 3, t('providers.envHint'))),
+        [codex.bin.trim() || 'codex', codex.home.trim() || '~/.codex'].join(' · ')))
+
+      const agentPane = agentIndex < 0
+        ? h('p', { className: 'dshbb-hint' }, t('providers.select'))
+        : (() => {
+          const agent = draft[agentIndex]
+          return h('div', { className: 'dshbb-group', 'data-provider-pane': agent.id },
+            card('status', t('providers.status'), h('div', { className: 'dshbb-statusRow' },
+              h('span', { className: 'dshbb-chip' }, subtitleOf(agent.id, agent)))),
+            card('basics', t('providers.basics'), h('div', { className: 'dshbb-grid' },
+              textField(t('settings.name'), agent.name, (value) => updateAgent(agentIndex, { name: value })),
+              textField(t('settings.id'), agent.id, (value) => updateAgent(agentIndex, { id: value })))),
+            card(`env:${agent.id}`, t('providers.environment'), h('div', { className: 'dshbb-group' },
+              textField(t('settings.command'), agent.command, (value) => updateAgent(agentIndex, { command: value }), t('providers.binHint')),
+              areaField(t('settings.args'), textLines(agent.args), (value) => updateAgent(agentIndex, { args: parseLines(value) }), 2),
+              areaField(t('settings.env'), Object.entries(agent.env ?? {}).map(([key, entry]) => `${key}=${entry}`).join('\n'),
+                (value) => updateAgent(agentIndex, { env: parseEnv(value) }), 3),
+              areaField(t('settings.models'), (agent.models ?? []).map((model) => [model.id, model.name ?? '', (model.reasoningEfforts ?? []).join(',')].join('|')).join('\n'),
+                (value) => updateAgent(agentIndex, { models: parseModels(value) }), 3, t('providers.modelsHint'))),
+            agent.command || '—'))
+        })()
+
+      const tabButton = (id, label) => h('button', {
+        type: 'button',
+        role: 'tab',
+        className: 'dshbb-tab',
+        'data-settings-tab': id,
+        'aria-selected': tab === id ? 'true' : 'false',
+        onClick: () => setTab(id),
+      }, label)
+
+      return h('section', {
+        'data-backend-bridge-settings': tab,
+        'data-mcp-active': tab === 'mcp' ? 'true' : 'false',
+        className: `dshbb-section${tab === 'mcp' ? ' dshbb-section--mcp' : ''}`,
+      },
+        h('div', { className: 'dshbb-header' },
+          h('h3', { className: 'dshbb-title' }, t(tab === 'mcp' ? 'mcp.title' : 'providers.title')),
+          h('div', { className: 'dshbb-tabs', role: 'tablist' },
+            tabButton('providers', t('providers.title')),
+            tabButton('mcp', t('tabs.mcp'))),
+          h('span', { style: { flex: 1 } }),
+          tab === 'providers' && status === 'saved' ? h('span', { role: 'status', className: 'dshbb-notice', 'data-tone': 'success' }, t('settings.saved')) : null,
+          tab === 'providers' && status === 'error' ? h('span', { role: 'alert', className: 'dshbb-notice', 'data-tone': 'error' }, t('settings.error')) : null,
+          tab === 'providers' || dirty ? button(saving ? t('settings.saving') : t('settings.save'), 'primary', {
+            // Always clickable while the namespace is writable: pressing it
+            // without edits still writes the current values, which is how a
+            // stale draft gets repaired.
+            disabled: saving || !snapshot.writable,
+            onClick: save,
+          }) : null),
+        h('p', { className: 'dshbb-intro' }, t(tab === 'mcp'
+          ? (mcpMode === 'inject' ? 'mcp.injectHint' : 'mcp.hint')
+          : 'providers.hint')),
+        tab === 'mcp' ? mcpPane : h('div', { className: 'dshbb-group' },
+          providerStrip,
+          activeId === nativeId ? codexPane : agentPane,
+          modelsPane(activeId)))
+    }
+
+    // Settings-panel row icon: one route forking into two providers.
+    function BackendBridgeSettingsIcon(props) {
+      const size = props?.size ?? 16
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 16 16',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.5,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': true,
+      },
+      h('path', { d: 'M2 8h3' }),
+      h('path', { d: 'M5 8c2 0 2-4 4-4h3' }),
+      h('path', { d: 'M5 8c2 0 2 4 4 4h3' }),
+      h('circle', { cx: 13.5, cy: 4, r: 1.5 }),
+      h('circle', { cx: 13.5, cy: 12, r: 1.5 }))
+    }
+
+    return {
+      inject: ['slots', 'locale', 'configForms', 'remote', 'modelDirectories'],
+      apply(ctx) {
+        const form = ctx.configForms.get('backend-bridge')
+        ctx.effect(() => ctx.locale.register(NS, { en, zh }))
+        // Seats are independent: report a rejected one instead of taking the
+        // others down with it (the Host disposes every registration when apply
+        // throws, which looks like "the plugin disappeared").
+        // A client half only exists once its registrations succeed: an unknown
+        // slot name or rejected options throws, and the Host then disposes every
+        // registration this plugin made (“the plugin disappeared”). Report a
+        // rejected seat instead of losing the rest.
+        const safeInject = (name, register) => {
+          try {
+            return ctx.slots.inject(name, register)
+          } catch (error) {
+            try {
+              void window.fetch('/api/backend-bridge/client-error', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({
+                  seat: name,
+                  message: String(error?.message ?? error).slice(0, 600),
+                  stack: String(error?.stack ?? '').slice(0, 1200),
+                }),
+              }).catch(() => {})
+            } catch { /* reporting must never throw */ }
+          }
+        }
+        // The settings dialog owns the page, so the plugin's own navigation row
+        // is the one place a user looks for it. `order` keeps it beside the
+        // other bundled-plugin sections.
+        safeInject('settings.section', () => ctx.slots.register({
+          name: 'settings.section',
+          id: 'backend-bridge',
+          order: 36,
+          label: () => ctx.locale.bind(NS)('settings.nav'),
+          locale: NS,
+          inject: () => ({ form }),
+        }, BackendBridgeSettingsPage))
+        safeInject('settings.section.icon', () => ctx.slots.register({
+          name: 'settings.section.icon',
+          id: 'backend-bridge',
+        }, BackendBridgeSettingsIcon))
+        safeInject('conversation.input.model', () => ctx.slots.register({
+          name: 'conversation.input.model',
+          priority: -10,
+          locale: NS,
+          inject: (sessionId) => {
+            const directory = ctx.modelDirectories.directoryFor(sessionId)
+            return {
+              directory: directory.store,
+              load: () => directory.load(),
+              select: (selection) => directory.select(selection),
+            }
+          },
+        }, UnifiedModelSelector))
+        // The subscription badge belongs beside the host's context ring, not in
+        // the input toolbar: the composer dock renders in the same row as the
+        // ring, and the badge floats to its right.
+        safeInject('conversation.composer.dock', () => ctx.slots.register({
+          name: 'conversation.composer.dock',
+          id: 'backend-bridge-quota',
+          order: 9999,
+          locale: NS,
+        }, ComposerQuotaBadge))
+        // A client half only exists once its registrations succeed: a slot name
+        // this build does not declare, or options its schema rejects, throws and
+        // takes every seat down with it. Report instead of vanishing.
+        // `conversation.chat.user.before` is a `chain` whose ONLY registered
+        // option is a REQUIRED `select`; registering without it throws, and a
+        // throw here used to take every other seat down with it. The owner props
+        // are `{ source, kind }` — no message text — so this seat cannot draw the
+        // route change. It stays registered as a no-op until a text-bearing hook
+        // exists, which also documents the contract for the next attempt.
+        safeInject('conversation.chat.user.before', () => ctx.slots.register({
+          name: 'conversation.chat.user.before',
+          id: 'backend-bridge-switch',
+          select: () => null,
+          locale: NS,
+        }, ModelSwitchDivider))
+        safeInject('conversation.chat.reasoning.body', () => ctx.slots.register({
+          name: 'conversation.chat.reasoning.body',
+          priority: 50,
+          locale: NS,
+        }, ToolActivityCard))
+        // The host renders this below its own subagent catalog, which is where a
+        // reader looks for "what is this agent running besides me".
+        safeInject('conversation.session.header.actions.subagent.footer', () => ctx.slots.register({
+          name: 'conversation.session.header.actions.subagent.footer',
+          id: 'backend-bridge-subagents',
+          locale: NS,
+        }, SubagentPanel))
+      },
+    }
+  },
+ })

@@ -1,0 +1,9 @@
+# Overlay for the route-switch end-to-end check. The headless profile has no
+# DeepSeek credential, so the "other" route is the subscription HTTP route,
+# which needs no key in this profile. Switching between two real routes is what
+# the check is about.
+- id: agent-default-model
+  name: '@deepseek-ai/dsh-agent-default-model'
+  config:
+    provider: openai-codex
+    model: gpt-6-luna

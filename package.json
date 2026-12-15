@@ -1,0 +1,113 @@
+{
+  "name": "dsh-backend-bridge",
+  "version": "0.8.2",
+  "description": "One conversation across providers for DeepSeek Harness: a native Codex CLI route, in-conversation route switching, and budgeted delegation to one-shot backends.",
+  "author": "zht0727",
+  "type": "module",
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node scripts/test-mapper.mjs && node scripts/test-wire.mjs && node scripts/test-handoff.mjs && node scripts/test-adapter.mjs && node scripts/test-threads.mjs && node scripts/test-approval.mjs && node scripts/test-permission.mjs && node scripts/test-host.mjs && node scripts/test-mcp.mjs && node scripts/test-host-monitor.mjs && node scripts/test-quota.mjs && node scripts/test-acp.mjs && node scripts/test-models.mjs && node scripts/test-minimax-quota.mjs && node scripts/test-opencode-quota.mjs && node scripts/test-account-quota.mjs && node scripts/test-client.mjs",
+    "test:mapper": "node scripts/test-mapper.mjs",
+    "test:wire": "node scripts/test-wire.mjs",
+    "test:handoff": "node scripts/test-handoff.mjs",
+    "test:adapter": "node scripts/test-adapter.mjs",
+    "test:threads": "node scripts/test-threads.mjs",
+    "test:approval": "node scripts/test-approval.mjs",
+    "test:permission": "node scripts/test-permission.mjs",
+    "test:host": "node scripts/test-host.mjs",
+    "test:mcp": "node scripts/test-mcp.mjs",
+    "test:host-monitor": "node scripts/test-host-monitor.mjs",
+    "test:quota": "node scripts/test-quota.mjs",
+    "test:acp": "node scripts/test-acp.mjs",
+    "test:client": "node scripts/test-client.mjs",
+    "e2e:abort": "node scripts/e2e-abort.mjs",
+    "e2e:approval": "node scripts/e2e-approval.mjs",
+    "test:models": "node scripts/test-models.mjs",
+    "test:account-quota": "node scripts/test-account-quota.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-model-selection",
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    },
+    "compatibility": {
+      "dshReleases": {
+        "0.2.2-rc.5": "compatible"
+      }
+    }
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "codex",
+    "multi-provider",
+    "context-handoff"
+  ],
+  "license": "MIT",
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.2",
+    "@deepseek-ai/dsh-api-session-controller": ">=0.2.2-rc.1",
+    "@deepseek-ai/dsh-commands": ">=0.2.2-rc.1",
+    "@deepseek-ai/dsh-llm": ">=0.2.2-rc.1",
+    "@deepseek-ai/dsh-subagent": ">=0.2.2-rc.1",
+    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.1",
+    "@deepseek-ai/schemastery": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@agentclientprotocol/sdk": {
+      "optional": true
+    },
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    },
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-llm": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-commands": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-subagent": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-api-session-controller": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "^1.4.0"
+  }
+}

@@ -1,0 +1,1276 @@
+// Client-slot contract test without a browser or React renderer. The module
+// factory is captured, then its registered components are invoked directly.
+import assert from 'node:assert/strict'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { dirname, join } from 'node:path'
+
+const here = dirname(fileURLToPath(import.meta.url))
+let entry
+let capturedSubscribe = null
+const capturedSubscribes = []
+// A stateful hook stand-in: renderers reset the cursor, and setters write back
+// so a test can open a menu and re-render, exactly as React would.
+const stateSlots = []
+let stateCursor = 0
+const React = {
+  Fragment: Symbol.for('react.fragment'),
+  createElement(type, props, ...children) {
+    return { type, props: { ...(props ?? {}), children: children.length === 1 ? children[0] : children } }
+  },
+  useSyncExternalStore(subscribe, getSnapshot) {
+    capturedSubscribes.push(subscribe)
+    capturedSubscribe = subscribe
+    return getSnapshot()
+  },
+  useState(initial) {
+    const index = stateCursor++
+    if (!(index in stateSlots)) stateSlots[index] = typeof initial === 'function' ? initial() : initial
+    return [stateSlots[index], (next) => {
+      stateSlots[index] = typeof next === 'function' ? next(stateSlots[index]) : next
+    }]
+  },
+  useEffect(effect) { effect() },
+  useRef(initial) { return { current: initial } },
+}
+const render = (component, props) => {
+  stateCursor = 0
+  return component(props)
+}
+const subscribeAll = () => {
+  const cleanups = capturedSubscribes.map((subscribe) => subscribe(() => {}))
+  return () => cleanups.forEach((cleanup) => cleanup())
+}
+let quotaPayload = {
+  providerId: 'codex-native',
+  primary: { usedPercent: 42, windowDurationMins: 300, resetsAt: '2026-12-08T22:00:00.000Z' },
+  secondary: { usedPercent: 61, windowDurationMins: 10080, resetsAt: '2026-12-14T22:00:00.000Z' },
+  planType: 'plus',
+  updatedAt: '2026-12-08T10:00:00.000Z',
+}
+let agentsPayload = {
+  nativeProviderId: 'codex-native',
+  agents: [
+    { key: 'agy', label: 'Antigravity', provider: 'antigravity', routable: true, models: [{ id: 'gemini-x', name: 'Gemini X', reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }], defaultEffort: 'low' } }] },
+    { key: 'codex-native', label: 'Codex (native CLI)', provider: 'codex-native', routable: true, models: [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol', reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }], defaultEffort: 'low' } }] },
+    { key: 'gone', label: 'Uninstalled', provider: 'uninstalled', routable: false, models: [] },
+  ],
+}
+globalThis.window = {
+  __ModuleLoader__: { load(value) { entry = value } },
+  fetch: async (url) => ({
+    ok: true,
+    json: async () => String(url).includes('/agents') ? agentsPayload : quotaPayload,
+  }),
+  addEventListener() {},
+  removeEventListener() {},
+}
+globalThis.document = {
+  visibilityState: 'visible',
+  addEventListener() {},
+  removeEventListener() {},
+}
+
+await import(pathToFileURL(join(here, '..', 'client.js')).href)
+assert.equal(entry.id, 'dsh-backend-bridge')
+
+const registrations = []
+const locales = []
+const formNamespaces = []
+const formMutations = []
+let mutationDeferred = null
+const formSnapshot = {
+  status: 'ready',
+  value: { agents: [{ id: 'acp-one', name: 'ACP One', command: 'C:\\agent.exe', args: [], env: {}, models: [] }] },
+  writable: true,
+  revision: 1,
+}
+const form = {
+  // The Host controller reads `this.store`, so a bare `form.getSnapshot` loses
+  // `this` and throws. Methods (not arrows) keep the test able to catch that.
+  store: { getSnapshot: () => formSnapshot, subscribe: () => () => {} },
+  getSnapshot() { return this.store.getSnapshot() },
+  subscribe(listener) { return this.store.subscribe(listener) },
+  mutate(ops, revision) {
+    formMutations.push({ ops, revision })
+    return mutationDeferred ?? Promise.resolve(true)
+  },
+}
+const directorySnapshot = {
+  current: { provider: 'codex-native', model: 'gpt-6.2-sol', reasoningEffort: 'low' },
+  groups: [
+    { id: 'deepseek-official', name: 'DeepSeek', models: [{ id: 'deepseek-v4', name: 'DeepSeek V4', reasoning: { efforts: [{ id: 'high', name: 'High' }], defaultEffort: 'high' } }] },
+    { id: 'antigravity', name: 'Antigravity', models: [{ id: 'gemini-x', name: 'Gemini X', reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }] } }] },
+    { id: 'codex-native', name: 'Codex native', models: [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }] },
+  ],
+  status: 'ready',
+}
+const directory = {
+  getSnapshot: () => directorySnapshot,
+  subscribe: () => () => {},
+}
+const ctx = {
+  effect(fn) { return fn() },
+  locale: {
+    register(ns, value) { locales.push({ ns, value }); return () => {} },
+    bind(ns) { return (key) => locales.find((item) => item.ns === ns)?.value.en[key] ?? key },
+  },
+  configForms: { get: (namespace) => { formNamespaces.push(namespace); return form } },
+  modelDirectories: { directoryFor: () => directory },
+  slots: {
+    inject(_name, fn) { return fn() },
+    register(options, component) { registrations.push({ options, component }); return () => {} },
+  },
+}
+entry.factory((name) => {
+  assert.equal(name, 'react')
+  return React
+}).apply(ctx)
+const en = locales[0].value.en
+assert.deepEqual(formNamespaces, ['backend-bridge'])
+const t = (key, vars = {}) => String(en[key] ?? key).replace(/\{(\w+)\}/g, (_match, name) => String(vars[name] ?? ''))
+const textOf = (node) => {
+  if (node === null || node === undefined || typeof node === 'boolean') return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join('')
+  return textOf(node.props?.children)
+}
+const hasAttr = (node, name, value) => {
+  if (!node || typeof node !== 'object') return false
+  if (Array.isArray(node)) return node.some((child) => hasAttr(child, name, value))
+  return node.props?.[name] === value || hasAttr(node.props?.children, name, value)
+}
+const findBy = (node, predicate) => {
+  if (!node || typeof node !== 'object') return undefined
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findBy(child, predicate)
+      if (found) return found
+    }
+    return undefined
+  }
+  if (predicate(node)) return node
+  return findBy(node.props?.children, predicate)
+}
+
+const reasoning = registrations.find((item) => item.options.name === 'conversation.chat.reasoning.body')
+assert.equal(reasoning.options.priority, 50)
+
+// Model-switch divider: the Host carries the fact in a `[model changed: …]` user
+// message, so the seat reads that text and draws a T3-style rule. Anything that is
+// not the notice must render nothing, not an empty rule.
+const divider = registrations.find((item) => item.options.name === 'conversation.chat.user.before')
+assert.ok(divider, 'model-switch divider is registered on the user chain')
+const notice = (from, to) => ({ message: { content: [{ type: 'text', text: `[model changed: assistant turns above this point were generated by ${from}; the session continues with ${to}]` }] } })
+const crossProvider = divider.component({ ...notice('minimax-code/minimax/MiniMax-M3.1-Flash', 'codex-native/gpt-6.1-sol'), t })
+assert.match(String(crossProvider.props?.['data-backend-bridge-switch'] ?? ''), /codex-native\/gpt-6\.1-sol/)
+assert.match(textOf(crossProvider), /⇄/)
+assert.match(textOf(crossProvider), /minimax-code · MiniMax-M3\.1-Flash/)
+assert.match(textOf(crossProvider), /codex-native · gpt-6\.1-sol/)
+const sameProvider = divider.component({ ...notice('opg/deepseek-v4.1-flash', 'opg/deepseek-v4.2-flash'), t })
+assert.match(textOf(sameProvider), /deepseek-v4\.1-flash/)
+assert.ok(!textOf(sameProvider).includes('opg · '), 'same-provider switches drop the provider')
+assert.equal(divider.component({ message: { content: [{ type: 'text', text: 'ordinary message' }] }, t }), null)
+
+const toolText = '[codex tool] shell: echo a · b · completed · 3ms\n{"command":"echo a · b"}'
+const card = reasoning.component({
+  rawText: toolText,
+  text: toolText,
+  running: false,
+  t,
+  renderFactorySlot: () => null,
+})
+assert.ok(hasAttr(card, 'data-backend-bridge-tool-card', 'ok'))
+assert.match(textOf(card), /shell: echo a · b/)
+assert.match(textOf(card), /Completed/)
+assert.match(textOf(card), /3ms/)
+assert.match(textOf(card), /"command"/)
+
+const fallback = { type: 'fallback' }
+let factoryArgs = null
+const ordinary = reasoning.component({
+  rawText: 'ordinary reasoning',
+  text: 'ordinary reasoning',
+  running: false,
+  t,
+  renderFactorySlot(name, args) { factoryArgs = { name, args }; return fallback },
+})
+assert.equal(ordinary, fallback)
+assert.equal(factoryArgs.name, 'conversation.chat.reasoning.content')
+assert.equal(factoryArgs.args.text, 'ordinary reasoning')
+
+const composer = registrations.find((item) => item.options.id === 'backend-bridge-quota')
+assert.ok(composer)
+// The badge belongs in the composer dock, in the same row as the host's context
+// ring, so the two read as one line.
+assert.equal(composer.options.name, 'conversation.composer.dock')
+// The dock sorts entries left-to-right, and the host's context ring carries a
+// large order, so the badge must outrank it to land on the ring's right.
+assert.ok(composer.options.order >= 1000)
+{
+  // A dock registration that receives no projection seat must not crash: the
+  // badge just has no route to compare against and renders nothing.
+  const withoutSeat = composer.component({ t })
+  assert.equal(withoutSeat.type(withoutSeat.props), null)
+}
+const useProjection = () => ({ next: { provider: 'codex-native' }, lastUsed: null })
+const quotaElement = composer.component({ useProjection, t })
+assert.equal(quotaElement.type.name, 'QuotaBadge')
+assert.equal(quotaElement.type(quotaElement.props), null)
+const unsubscribe = capturedSubscribe(() => {})
+await new Promise((resolve) => setImmediate(resolve))
+const badge = quotaElement.type(quotaElement.props)
+assert.ok(hasAttr(badge, 'data-backend-bridge-quota', 'warn'))
+assert.match(textOf(badge), /5h/)
+// The payload reports consumption; the badge states what is left (42% used -> 58%).
+assert.match(textOf(badge), /58%/)
+assert.match(textOf(badge), /7d/)
+assert.match(textOf(badge), /39%/)
+// The dock's other statistics are plain text: this badge must not draw its own
+// pill, and its progress bars hug each label from below instead of sitting
+// inline (inline bars cost horizontal room the dock does not have).
+const badgeStyle = badge.props.style
+assert.equal(badgeStyle.background, undefined, 'the quota badge must not paint a pill background')
+assert.equal(badgeStyle.borderRadius, undefined, 'the quota badge must not paint a pill radius')
+assert.equal(badgeStyle.padding, 0, 'the quota badge must sit flush like its neighbours')
+const findAbsoluteBar = (node) => {
+  if (node === null || typeof node !== 'object') return null
+  const style = node.props?.style
+  if (style?.position === 'absolute' && style?.bottom === -3) return node
+  for (const child of [].concat(node.props?.children ?? [])) {
+    const found = findAbsoluteBar(child)
+    if (found !== null) return found
+  }
+  return null
+}
+assert.ok(findAbsoluteBar(badge) !== null, 'each window needs a bar absolutely positioned under its text')
+// The reset marker states how much of the window is still ahead: half way
+// through a 5-hour window it must sit at 50%.
+{
+  const now = Date.now()
+  const halfReset = new Date(now + 150 * 60_000).toISOString()
+  quotaPayload = {
+    providerId: 'codex-native',
+    primary: { usedPercent: 20, windowDurationMins: 300, resetsAt: halfReset },
+    secondary: null,
+    planType: 'plus',
+    updatedAt: new Date(now).toISOString(),
+  }
+  const tickElement = composer.component({ useProjection, t })
+  const stopTick = capturedSubscribe(() => {})
+  await new Promise((resolve) => setImmediate(resolve))
+  const tick = findBy(tickElement.type(tickElement.props), (node) => node?.props?.['data-backend-bridge-quota-tick'] !== undefined)
+  assert.ok(tick !== null, 'a window with a reset needs a position marker on its bar')
+  const percent = Number(tick.props['data-backend-bridge-quota-tick'])
+  assert.ok(percent >= 0 && percent <= 100, `the marker is a percentage, got ${percent}`)
+  // The marker must sit where its own percentage says: the attribute and the
+  // CSS position can never disagree.
+  assert.equal(String(tick.props.style.left), `calc(${percent}% - 0.75px)`)
+  stopTick()
+}
+unsubscribe()
+const otherQuota = composer.component({ useProjection: () => ({ next: { provider: 'other' }, lastUsed: null }), t })
+assert.equal(otherQuota.type(otherQuota.props), null)
+
+// An exhausted window must read as danger, not as a normal badge.
+{
+  quotaPayload = {
+    providerId: 'codex-native',
+    primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: '2026-12-08T22:00:00.000Z' },
+    secondary: { usedPercent: 88, windowDurationMins: 10080, resetsAt: '2026-12-14T22:00:00.000Z' },
+    planType: 'plus',
+    updatedAt: '2026-12-08T10:30:00.000Z',
+  }
+  const exhaustedElement = composer.component({ useProjection, t })
+  const stop = capturedSubscribe(() => {})
+  await new Promise((resolve) => setImmediate(resolve))
+  const exhausted = exhaustedElement.type(exhaustedElement.props)
+  assert.ok(hasAttr(exhausted, 'data-backend-bridge-quota', 'low'), 'a 100% window must read as low')
+  // 100% consumed means 0% left: the label has to say so.
+  assert.match(textOf(exhausted), /0%/)
+  stop()
+}
+
+// Remaining bands the user asked for: 100-71 green, 70-31 amber, 30 and below red.
+// Each window is banded on its own, so a full 5h next to an empty 7d shows both.
+for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "warn"], [30, "low"], [0, "low"]]) {
+  quotaPayload = {
+    providerId: "codex-native",
+    primary: { usedPercent: 100 - remaining, windowDurationMins: 300, resetsAt: "2026-12-08T22:00:00.000Z" },
+    secondary: null,
+    planType: "plus",
+    updatedAt: "2026-12-08T10:30:00.000Z",
+  }
+  const bandElement = composer.component({ useProjection, t })
+  const stopBand = capturedSubscribe(() => {})
+  await new Promise((resolve) => setImmediate(resolve))
+  const bandBadge = bandElement.type(bandElement.props)
+  assert.equal(bandBadge.props["data-backend-bridge-quota"], band, `${remaining}% left must band as ${band}`)
+  assert.equal(bandBadge.props.children[0].props["data-backend-bridge-quota-window"], band)
+  stopBand()
+}
+
+// A snapshot with no usable window must render nothing rather than a broken badge.
+{
+  quotaPayload = { providerId: 'codex-native', primary: null, secondary: null }
+  const emptyElement = composer.component({ useProjection, t })
+  const stop = capturedSubscribe(() => {})
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(emptyElement.type(emptyElement.props), null)
+  stop()
+}
+
+// The unified selector replaces the official model seat, groups every native
+// provider under DSH host, and keeps external executable agents separate.
+{
+  stateSlots.length = 0
+  capturedSubscribes.length = 0
+  const selector = registrations.find((item) => item.options.name === 'conversation.input.model')
+  assert.ok(selector, 'the unified selector must replace the official model seat')
+  assert.equal(selector.options.priority, -10)
+  assert.equal(registrations.some((item) => item.options.id === 'backend-bridge-agents'), false,
+    'the duplicate composer switcher must be removed')
+  const requests = []
+  const props = {
+    sessionId: 'session-1',
+    useProjection: () => ({ next: null, lastUsed: null }),
+    t,
+    directory,
+    load: async () => directorySnapshot,
+    select: async (request) => { requests.push(request); directorySnapshot.current = request; return { ok: true } },
+  }
+  const trigger = render(selector.component, props)
+  assert.ok(hasAttr(trigger, 'data-backend-bridge-unified', 'trigger'))
+  assert.match(textOf(trigger), /codex-native/)
+  const stop = subscribeAll()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.ok(agentsPayload.agents.some((agent) => agent.key === 'codex-native'))
+  const loadedTrigger = render(selector.component, props)
+  findBy(loadedTrigger, (node) => node.props?.['data-backend-bridge-unified'] === 'trigger').props.onClick()
+  const opened = render(selector.component, props)
+  const agentFor = (key) => findBy(opened, (node) => node.props?.['data-backend-bridge-agent'] === key)
+  assert.ok(agentFor('dsh-host'))
+  assert.ok(agentFor('agy'))
+  assert.ok(agentFor('codex-native'))
+
+  agentFor('dsh-host').props.onClick()
+  const nativePane = render(selector.component, props)
+  assert.ok(findBy(nativePane, (node) => node.props?.['data-backend-bridge-model'] === 'deepseek-official\0deepseek-v4'))
+  assert.equal(findBy(nativePane, (node) => node.props?.['data-backend-bridge-model'] === 'antigravity\0gemini-x'), undefined,
+    'external agents are excluded from the DSH host group')
+  assert.equal(findBy(nativePane, (node) => node.props?.['data-backend-bridge-model'] === 'codex-native\0gpt-6.2-sol'), undefined,
+    'the native Codex route is excluded from the DSH host group')
+
+  findBy(nativePane, (node) => node.type === 'button' && textOf(node).includes('Back')).props.onClick()
+  const agentsPane = render(selector.component, props)
+  findBy(agentsPane, (node) => node.props?.['data-backend-bridge-agent'] === 'agy').props.onClick()
+  const externalPane = render(selector.component, props)
+  findBy(externalPane, (node) => node.props?.['data-backend-bridge-model'] === 'antigravity\0gemini-x').props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(requests[0].provider, 'antigravity')
+  assert.equal(requests[0].model, 'gemini-x')
+  assert.equal(requests[0].reasoningEffort, 'low')
+  const effortPane = render(selector.component, props)
+  findBy(effortPane, (node) => node.props?.['data-backend-bridge-effort'] === 'high').props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(requests[1].reasoningEffort, 'high')
+  stop()
+}
+
+// A host with no ACP agents still renders the DSH host group and native Codex route.
+{
+  stateSlots.length = 0
+  capturedSubscribes.length = 0
+  const selector = registrations.find((item) => item.options.name === 'conversation.input.model')
+  agentsPayload = {
+    agents: [{
+      key: 'qoder-cn',
+      label: 'Qoder CLI CN',
+      provider: 'qoder-cn',
+      routable: true,
+      models: [
+        { id: 'mmodel_latest', name: 'MiniMax-M4', badge: '0.00x' },
+        { id: 'step-5', name: 'Step-5' },
+      ],
+    }],
+    nativeProviderId: 'codex-native',
+  }
+  const props = {
+    sessionId: 'session-2',
+    useProjection: () => ({ next: null, lastUsed: null }),
+    t,
+    directory,
+    load: async () => directorySnapshot,
+    select: async () => ({ ok: true }),
+  }
+  render(selector.component, props)
+  const stop = subscribeAll()
+  await new Promise((resolve) => setImmediate(resolve))
+  const page = render(selector.component, props)
+  assert.ok(hasAttr(page, 'data-backend-bridge-unified', 'trigger'))
+  findBy(page, (node) => node.props?.['data-backend-bridge-unified'] === 'trigger').props.onClick()
+  const opened = render(selector.component, props)
+  assert.ok(findBy(opened, (node) => node.props?.['data-backend-bridge-agent'] === 'dsh-host'))
+  assert.ok(findBy(opened, (node) => node.props?.['data-backend-bridge-agent'] === 'qoder-cn'))
+  // The agent's price multiplier has to reach the row, and a model without one
+  // must not invent it.
+  findBy(opened, (node) => node.props?.['data-backend-bridge-agent'] === 'qoder-cn').props.onClick()
+  const modelsPane = render(selector.component, props)
+  const rowWithBadge = findBy(modelsPane, (node) => node.props?.['data-backend-bridge-model'] === 'qoder-cn\0mmodel_latest')
+  const rowWithout = findBy(modelsPane, (node) => node.props?.['data-backend-bridge-model'] === 'qoder-cn\0step-5')
+  assert.match(textOf(rowWithBadge), /0\.00x/, 'the multiplier shows next to the model name')
+  assert.doesNotMatch(textOf(rowWithout), /x\b/, 'a model without a multiplier shows none')
+  stop()
+}
+
+// Native catalog failures must surface as errors with Retry, not as an empty list.
+{
+  stateSlots.length = 0
+  capturedSubscribes.length = 0
+  const selector = registrations.find((item) => item.options.name === 'conversation.input.model')
+  const previous = { status: directorySnapshot.status, error: directorySnapshot.error, groups: directorySnapshot.groups }
+  directorySnapshot.status = 'error'
+  directorySnapshot.error = 'catalog failed'
+  directorySnapshot.groups = []
+  const props = {
+    sessionId: 'session-error',
+    useProjection: () => ({ next: null, lastUsed: null }),
+    t,
+    directory,
+    load: async () => directorySnapshot,
+    select: async () => ({ ok: true }),
+  }
+  render(selector.component, props)
+  const stop = subscribeAll()
+  await new Promise((resolve) => setImmediate(resolve))
+  const page = render(selector.component, props)
+  findBy(page, (node) => node.props?.['data-backend-bridge-unified'] === 'trigger').props.onClick()
+  const opened = render(selector.component, props)
+  findBy(opened, (node) => node.props?.['data-backend-bridge-agent'] === 'dsh-host').props.onClick()
+  const pane = render(selector.component, props)
+  assert.match(textOf(pane), /catalog failed/)
+  assert.ok(findBy(pane, (node) => node.type === 'button' && textOf(node) === 'Retry'))
+  stop()
+  Object.assign(directorySnapshot, previous)
+}
+
+// The settings page stages the configured executable list and writes it through
+// the revision-fenced form. It lives in the settings dialog's own navigation, so
+// the section and its icon must share one id.
+{
+  stateSlots.length = 0
+  const settings = registrations.find((item) => item.options.name === 'settings.section'
+    && item.options.id === 'backend-bridge')
+  assert.ok(settings, 'the settings section must be registered')
+  assert.equal(settings.options.order, 36)
+  assert.equal(settings.options.label(), 'Agent providers', 'the navigation row is localized')
+  const icon = registrations.find((item) => item.options.name === 'settings.section.icon')
+  assert.ok(icon, 'the navigation icon is registered')
+  assert.equal(icon.options.id, settings.options.id, 'the icon targets the section id')
+  assert.equal(registrations.some((item) => item.options.name === 'plugins.bundle.config'), false,
+    'the page is not also mounted on the plugin detail page')
+  const props = { form, t }
+  formSnapshot.status = 'unavailable'
+  const unavailable = render(settings.component, props)
+  assert.equal(unavailable.props?.role, 'status', 'a missing namespace reports instead of showing an empty list')
+  formSnapshot.status = 'ready'
+  render(settings.component, props)
+  const page = render(settings.component, props)
+  assert.ok(hasAttr(page, 'data-backend-bridge-settings', 'providers'), 'the page is the provider list + detail pane')
+  // Codex is the first pane: its own environment fields, not an ACP row.
+  assert.ok(hasAttr(page, 'data-provider-pane', 'codex-native'), 'the native route opens first')
+  assert.ok(findBy(page, (node) => node.props?.value === 'Codex'), 'the display name is editable')
+  const accountAccess = findBy(page, (node) => node.props?.type === 'checkbox')
+  assert.equal(accountAccess.props.checked, true, 'usage access defaults on')
+  const agentRow = findBy(page, (node) => node.props?.['data-provider-row'] === 'acp-one')
+  assert.ok(agentRow, 'each configured agent is a provider row')
+  agentRow.props.onClick()
+  const agentPage = render(settings.component, props)
+  assert.ok(findBy(agentPage, (node) => node.props?.value === 'ACP One'), 'the configured agent name is staged')
+  // The environment block is collapsible and starts closed, so the model list is
+  // not pushed down the page by fields that rarely change.
+  const envToggle = findBy(agentPage, (node) => node.props?.['data-section-toggle'] === 'env:acp-one')
+  assert.ok(envToggle, 'the environment block is collapsible')
+  assert.equal(envToggle.props['aria-expanded'], 'false', 'and starts closed')
+  assert.equal(findBy(agentPage, (node) => node.props?.value === 'C:\\agent.exe'), undefined,
+    'a closed block shows no field')
+  envToggle.props.onClick()
+  const envOpen = render(settings.component, props)
+  const command = findBy(envOpen, (node) => node.props?.value === 'C:\\agent.exe')
+  assert.ok(command, 'the executable path is editable once the block is open')
+  command.props.onChange({ target: { value: 'C:\\new-agent.exe' } })
+  const edited = render(settings.component, props)
+  const save = findBy(edited, (node) => node.type === 'button' && textOf(node) === 'Save')
+  assert.ok(save, 'the staged list can be saved')
+  formSnapshot.revision = 2
+  let resolveSave
+  mutationDeferred = new Promise((resolve) => { resolveSave = resolve })
+  save.props.onClick()
+  const savingPage = render(settings.component, props)
+  assert.equal(findBy(savingPage, (node) => node.props?.value === 'C:\\new-agent.exe').props.disabled, true,
+    'fields are read-only while the save is in flight')
+  resolveSave(true)
+  await new Promise((resolve) => setImmediate(resolve))
+  mutationDeferred = null
+  assert.equal(formMutations.length, 1)
+  assert.equal(formMutations[0].revision, 1)
+  assert.equal(formMutations[0].ops[0].op, 'set')
+  assert.equal(formMutations[0].ops[0].path[0], 'agents')
+  assert.equal(formMutations[0].ops[0].value[0].command, 'C:\\new-agent.exe')
+
+  formSnapshot.value.agents[0].command = 'C:\\new-agent.exe'
+  render(settings.component, props)
+  findBy(render(settings.component, props), (node) => node.props?.value === 'C:\\new-agent.exe')
+    .props.onChange({ target: { value: 'C:\\newer-agent.exe' } })
+  const retryPage = render(settings.component, props)
+  formSnapshot.revision = 3
+  mutationDeferred = Promise.resolve(false)
+  findBy(retryPage, (node) => node.type === 'button' && textOf(node) === 'Save').props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(formMutations[1].revision, 2, 'the first retry uses the last accepted revision')
+
+  render(settings.component, props)
+  mutationDeferred = Promise.resolve(true)
+  findBy(render(settings.component, props), (node) => node.type === 'button' && textOf(node) === 'Save').props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  mutationDeferred = null
+  assert.equal(formMutations[2].revision, 3, 'the next retry uses the recovered revision')
+}
+
+// The delete control sits in the corner of every card instead of the detail
+// pane, the Codex route included: it is an external CLI this plugin starts, so
+// its cross unregisters the route on 保存 and the strip offers it back.
+{
+  stateSlots.length = 0
+  const settings = registrations.find((item) => item.options.name === 'settings.section'
+    && item.options.id === 'backend-bridge')
+  const props = { form, t }
+  formSnapshot.status = 'ready'
+  formSnapshot.value = {
+    ...formSnapshot.value,
+    agents: [{ id: 'acp-one', name: 'ACP One', command: 'C:\\agent.exe', args: [], env: {}, models: [], enabled: true }],
+  }
+  // The draft is filled by an effect, so the strip needs the render after it.
+  render(settings.component, props)
+  const page = render(settings.component, props)
+  assert.ok(findBy(page, (node) => node.props?.['data-provider-remove'] === 'codex-native'),
+    'the Codex card carries its own delete control')
+  const remove = findBy(page, (node) => node.props?.['data-provider-remove'] === 'acp-one')
+  assert.ok(remove, 'each agent card carries its own delete control')
+  assert.equal(textOf(remove), '\u00d7', 'the control is a plain cross')
+  remove.props.onClick()
+  const after = render(settings.component, props)
+  assert.equal(findBy(after, (node) => node.props?.['data-provider-row'] === 'acp-one'), undefined,
+    'clicking it drops that agent from the staged list')
+  assert.ok(hasAttr(after, 'data-provider-pane', 'codex-native'), 'and the pane falls back to the Codex route')
+
+  // Deleting Codex leaves the strip and offers a way back before anything is
+  // written, and 保存 is what unregisters the route.
+  findBy(render(settings.component, props), (node) => node.props?.['data-provider-remove'] === 'codex-native')
+    .props.onClick()
+  const removed = render(settings.component, props)
+  assert.equal(findBy(removed, (node) => node.props?.['data-provider-row'] === 'codex-native'), undefined,
+    'the Codex card leaves the strip')
+  const restore = findBy(removed, (node) => node.props?.['data-provider-restore'] === 'codex-native')
+  assert.ok(restore, 'and the strip offers the route back')
+  restore.props.onClick()
+  assert.ok(findBy(render(settings.component, props), (node) => node.props?.['data-provider-row'] === 'codex-native'),
+    'restoring brings the card back without a save')
+  findBy(render(settings.component, props), (node) => node.props?.['data-provider-remove'] === 'codex-native')
+    .props.onClick()
+  const staged = render(settings.component, props)
+  const before = formMutations.length
+  mutationDeferred = Promise.resolve(true)
+  findBy(staged, (node) => node.type === 'button' && textOf(node) === 'Save').props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  mutationDeferred = null
+  assert.equal(formMutations[before]?.ops.find((op) => op.path[0] === 'codexEnabled')?.value, false,
+    'saving writes the route off, which unregisters it')
+}
+
+// The per-model editor: opening a route shows its last fetched list without
+// starting the agent, the button fetches that route only, a model starts as one
+// collapsed line, the caret opens its parameters, and the switch decides whether
+// the picker offers the model at all.
+{
+  stateSlots.length = 0
+  const settings = registrations.find((item) => item.options.name === 'settings.section'
+    && item.options.id === 'backend-bridge')
+  const props = { form, t }
+  formSnapshot.status = 'ready'
+  // The provider strip is built from the draft agents, so an ACP route has to
+  // exist before its pane can be selected.
+  formSnapshot.value = {
+    ...formSnapshot.value,
+    agents: [{
+      id: 'minimax-code',
+      name: 'MiniMax Code',
+      command: 'mcode',
+      args: ['acp'],
+      env: {},
+      models: [],
+      enabled: true,
+    }],
+    codexBin: null,
+    codexHome: null,
+    codexArgs: [],
+    codexEnv: {},
+    accountAccess: true,
+    displayName: 'Codex',
+  }
+  const routes = {
+    'codex-native': {
+      provider: 'codex-native',
+      editable: [],
+      models: [{
+        id: 'gpt-6.2-sol',
+        name: 'GPT-6.2 Sol',
+        official: { contextWindow: 258_400, image: true, reasoningEfforts: ['low', 'high'] },
+        override: {},
+        effective: { contextWindow: 258_400, image: true },
+        applied: [],
+        contextSource: 'plugin-default',
+      }],
+    },
+    'minimax-code': {
+      provider: 'minimax-code',
+      editable: ['contextWindow', 'image', 'reasoningEfforts'],
+      models: [{
+        id: 'minimax/MiniMax-M4',
+        name: 'M4',
+        official: { contextWindow: 400_000, image: true, reasoningEfforts: ['default', 'low', 'medium'] },
+        override: {},
+        effective: { contextWindow: 400_000, image: true },
+        applied: [],
+        contextSource: 'agent',
+      }, {
+        id: 'minimax/MiniMax-M3',
+        name: 'M3',
+        official: { contextWindow: 200_000, image: false, reasoningEfforts: ['default', 'high'] },
+        override: {},
+        effective: { contextWindow: 200_000, image: false },
+        applied: [],
+        contextSource: 'agent',
+      }],
+    },
+  }
+  const requests = []
+  const previousWindow = globalThis.window
+  globalThis.window = {
+    fetch: async (url) => {
+      const text = String(url)
+      if (!text.includes('/api/backend-bridge/models')) return { ok: true, json: async () => quotaPayload }
+      requests.push(text)
+      const provider = new URL(text, 'http://backend-bridge.local').searchParams.get('provider')
+      const cached = text.includes('cached=1')
+      const route = routes[provider]
+      return {
+        ok: true,
+        json: async () => ({
+          providers: route ? [route] : [],
+          cached,
+          at: cached ? '2026-12-13T00:00:00.000Z' : '2026-12-13T01:00:00.000Z',
+        }),
+      }
+    },
+  }
+  const tick = () => new Promise((resolve) => setImmediate(resolve))
+  const collectRows = (node, attr, found = []) => {
+    if (!node || typeof node !== 'object') return found
+    if (Array.isArray(node)) { node.forEach((child) => collectRows(child, attr, found)); return found }
+    if (node.props?.[attr] !== undefined) found.push(node)
+    return collectRows(node.props?.children, attr, found)
+  }
+  try {
+    render(settings.component, props)
+    await tick()
+    const page = render(settings.component, props)
+    assert.ok(requests.some((url) => url.includes('provider=codex-native') && url.includes('cached=1')),
+      'opening the page reads the last fetched list instead of starting the agent')
+    assert.ok(findBy(page, (node) => node.props?.['data-model-row'] === 'codex-native/gpt-6.2-sol'),
+      'a cached list renders one row per model instead of blanking the panel')
+    assert.equal(findBy(page, (node) => node.props?.['data-model-readonly'] === 'codex-native'), undefined,
+      'a model starts collapsed, so no parameter shows until its caret is used')
+
+    // The button fetches the route on screen, and only that route.
+    requests.length = 0
+    findBy(page, (node) => node.props?.['data-model-fetch'] === 'codex-native').props.onClick()
+    await tick()
+    assert.deepEqual(requests, ['/api/backend-bridge/models?provider=codex-native'],
+      'the fetch button asks for this route only, and live')
+
+    findBy(render(settings.component, props), (node) => node.props?.['data-model-toggle'] === 'codex-native/gpt-6.2-sol').props.onClick()
+    const expanded = render(settings.component, props)
+    assert.ok(findBy(expanded, (node) => node.props?.['data-model-readonly'] === 'codex-native'),
+      'opening a route with no writable field shows the catalog as read-only')
+    assert.ok(!findBy(expanded, (node) => node.type === 'input'
+      && typeof node.props?.placeholder === 'string' && node.props.placeholder.startsWith('258400')),
+      'and offers no context-window input, because the CLI cannot be told to change it')
+
+    // The ACP route can be told: its three wire-backed fields render as inputs.
+    requests.length = 0
+    findBy(expanded, (node) => node.props?.['data-provider-row'] === 'minimax-code').props.onClick()
+    render(settings.component, props)
+    await tick()
+    const acp = render(settings.component, props)
+    assert.ok(requests.some((url) => url.includes('provider=minimax-code') && url.includes('cached=1')),
+      'switching routes reads that route from the cache, not from the agent')
+    assert.ok(findBy(acp, (node) => node.props?.['data-model-row'] === 'minimax-code/minimax/MiniMax-M4'),
+      'selecting the ACP route renders its model row')
+    findBy(acp, (node) => node.props?.['data-model-toggle'] === 'minimax-code/minimax/MiniMax-M4').props.onClick()
+    const acpOpen = render(settings.component, props)
+    const acpWindow = findBy(acpOpen, (node) => typeof node.props?.placeholder === 'string' && node.props.placeholder.startsWith('400000'))
+    assert.ok(acpWindow, 'the ACP context window input carries the agent-reported number')
+    assert.match(acpWindow.props.placeholder, /400000 · agent/,
+      'and says the number is the agent\'s own, not the plugin default')
+    assert.ok(findBy(acpOpen, (node) => node.type === 'select' && node.props?.value === 'official'),
+      'image support starts at the agent value')
+
+    // Arrows reorder the list; the order is saved and applies to the picker too.
+    const moveDown = findBy(acpOpen, (node) => node.props?.['data-model-down'] === 'minimax-code/minimax/MiniMax-M4')
+    assert.equal(moveDown.props.disabled, false, 'a non-last model can move down')
+    moveDown.props.onClick()
+    const reordered = render(settings.component, props)
+    assert.deepEqual(collectRows(reordered, 'data-model-row').map((node) => node.props['data-model-row']),
+      ['minimax-code/minimax/MiniMax-M3', 'minimax-code/minimax/MiniMax-M4'],
+      'moving a model down swaps it with its neighbour')
+    assert.equal(findBy(reordered, (node) => node.props?.['data-model-up'] === 'minimax-code/minimax/MiniMax-M3')
+      .props.disabled, true, 'the first model cannot move up')
+    assert.equal(findBy(reordered, (node) => node.props?.['data-model-down'] === 'minimax-code/minimax/MiniMax-M4')
+      .props.disabled, true, 'the last model cannot move down')
+
+    // Switching a model off is saved as a deactivation, not as an override.
+    const toggle = findBy(reordered, (node) => node.props?.['data-model-active-toggle'] === 'minimax-code/minimax/MiniMax-M4')
+    assert.equal(toggle.props.checked, true, 'a model is active until it is switched off')
+    toggle.props.onChange({ target: { checked: false } })
+    const switched = render(settings.component, props)
+    assert.equal(findBy(switched, (node) => node.props?.['data-model-row'] === 'minimax-code/minimax/MiniMax-M4')
+      .props['data-model-active'], 'false', 'the row reads as deactivated')
+
+    // One button switches the whole route: with one model off it enables all,
+    // then turns into the all-off switch.
+    const toggleAll = findBy(switched, (node) => node.props?.['data-model-toggle-all'] === 'minimax-code')
+    assert.equal(textOf(toggleAll), 'Enable all', 'a partially active route offers to enable all')
+    toggleAll.props.onClick()
+    const allOn = render(settings.component, props)
+    assert.equal(findBy(allOn, (node) => node.props?.['data-model-active-toggle'] === 'minimax-code/minimax/MiniMax-M4')
+      .props.checked, true, 'enabling all switches every model on')
+    assert.equal(findBy(allOn, (node) => node.props?.['data-model-active-toggle'] === 'minimax-code/minimax/MiniMax-M3')
+      .props.checked, true, 'including the ones that were already active')
+    const allOnButton = findBy(allOn, (node) => node.props?.['data-model-toggle-all'] === 'minimax-code')
+    assert.equal(textOf(allOnButton), 'Disable all', 'the same button now offers to disable all')
+    allOnButton.props.onClick()
+    const allOff = render(settings.component, props)
+    assert.equal(findBy(allOff, (node) => node.props?.['data-model-row'] === 'minimax-code/minimax/MiniMax-M4')
+      .props['data-model-active'], 'false', 'disabling all switches every model off')
+    assert.equal(findBy(allOff, (node) => node.props?.['data-model-row'] === 'minimax-code/minimax/MiniMax-M3')
+      .props['data-model-active'], 'false', 'both rows read as deactivated')
+
+    const before = formMutations.length
+    findBy(allOff, (node) => node.type === 'button' && textOf(node) === 'Save').props.onClick()
+    await tick()
+    const ops = formMutations[before]?.ops ?? []
+    assert.deepEqual(ops.find((op) => op.path[0] === 'modelDisabled')?.value,
+      { 'minimax-code': ['minimax/MiniMax-M3', 'minimax/MiniMax-M4'] }, 'saving records the deactivated models')
+    assert.deepEqual(ops.find((op) => op.path[0] === 'modelOrder')?.value,
+      { 'minimax-code': ['minimax/MiniMax-M3', 'minimax/MiniMax-M4'] }, 'saving records the custom order')
+  } finally {
+    globalThis.window = previousWindow
+  }
+}
+
+// The card a turn draws for a delegation, and the panel below the host's own
+// subagent catalog: who created the subagent, what state it is in, and the
+// session detail an agent that exposes one can show.
+{
+  const subagentText = '[acp subagent] ACP One → explore · running · background\nread package.json'
+  const subagentElement = reasoning.component({
+    rawText: subagentText,
+    text: subagentText,
+    running: false,
+    t,
+    renderFactorySlot: () => null,
+  })
+  const subagentCard = subagentElement.type(subagentElement.props)
+  assert.ok(hasAttr(subagentCard, 'data-backend-bridge-subagent-card', 'running'))
+  assert.match(textOf(subagentCard), /ACP One → explore/)
+  assert.match(textOf(subagentCard), /Running/)
+  assert.match(textOf(subagentCard), /background/)
+  assert.match(textOf(subagentCard), /read package.json/)
+
+  const panel = registrations.find((item) => item.options.name === 'conversation.session.header.actions.subagent.footer')
+  assert.ok(panel, 'the panel is registered on the host subagent footer')
+  assert.equal(panel.options.id, 'backend-bridge-subagents')
+
+  const subagentsPayload = {
+    subagents: [{
+      id: 'sub-1',
+      sessionId: 'session-1',
+      provider: 'acp-one',
+      providerName: 'ACP One',
+      agentName: 'explore',
+      task: 'read package.json',
+      prompt: 'read package.json and report its name',
+      status: 'running',
+      background: true,
+      createdAtMs: 1_000,
+      updatedAtMs: 4_000,
+      transcript: 'available',
+      result: null,
+      activity: [{ name: 'read', status: 'completed', at: 2_000 }],
+    }],
+  }
+  const previousWindow = globalThis.window
+  globalThis.window = {
+    fetch: async (url) => {
+      const text = String(url)
+      if (!text.includes('/subagents')) return { ok: true, json: async () => quotaPayload }
+      return {
+        ok: true,
+        json: async () => (text.includes('id=')
+          ? {
+            transcript: {
+              available: true,
+              updates: [
+                { sessionUpdate: 'user_message_chunk', content: { type: 'text', text: 'read package.json' } },
+                { sessionUpdate: 'tool_call', title: 'read', status: 'completed' },
+                { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'name: probe' } },
+              ],
+            },
+          }
+          : subagentsPayload),
+      }
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  try {
+    stateSlots.length = 0
+    assert.equal(render(panel.component, { sessionId: 'session-1', t }), null, 'nothing is drawn before the list arrives')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    const collapsed = render(panel.component, { sessionId: 'session-1', t })
+    assert.ok(hasAttr(collapsed, 'data-backend-bridge-subagent', 'sub-1'))
+    assert.match(textOf(collapsed), /ACP One → explore/)
+    assert.match(textOf(collapsed), /Running/)
+
+    const row = findBy(collapsed, (node) => node.type === 'button' && node.props?.['aria-expanded'] === false)
+    assert.ok(row, 'a subagent row opens on click')
+    row.props.onClick()
+    const expanded = render(panel.component, { sessionId: 'session-1', t })
+    assert.match(textOf(expanded), /Created by: ACP One/)
+    assert.match(textOf(expanded), /read package.json and report its name/, 'the detail shows the prompt it was given')
+
+    const detailButton = findBy(expanded, (node) => node.type === 'button' && textOf(node) === 'View session')
+    assert.ok(detailButton, 'an agent that exposes the subagent session offers to read it')
+    detailButton.props.onClick()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    const withTranscript = render(panel.component, { sessionId: 'session-1', t })
+    assert.ok(findBy(withTranscript, (node) => node.props?.['data-backend-bridge-subagent-transcript'] === 'sub-1'))
+    assert.match(textOf(withTranscript), /name: probe/)
+    assert.match(textOf(withTranscript), /\[read · completed\]/)
+  } finally {
+    globalThis.window = previousWindow
+  }
+}
+
+// The MCP tab lists every server with one tick box per target underneath it: a
+// ticked box means the server is written into that agent's own configuration,
+// and the agents the variant came from start ticked. The tab is full width and
+// never lists an agent sidebar.
+{
+  stateSlots.length = 0
+  const settings = registrations.find((item) => item.options.name === 'settings.section'
+    && item.options.id === 'backend-bridge')
+  const props = { form, t }
+  formSnapshot.status = 'ready'
+  const mcpPayload = {
+    targets: [
+      { id: 'dsh', label: 'DSH', path: 'C:\\Users\\me\\.dsh\\profiles\\desktop\\cordis.patch.yml', available: true },
+      { id: 'codex', label: 'Codex', path: 'C:\\Users\\me\\.codex\\config.toml', available: true },
+      { id: 'claude', label: 'Claude Code', path: 'C:\\Users\\me\\.claude.json', available: false, error: 'not installed' },
+    ],
+    servers: [
+      {
+        key: 'zotero:aaa', id: 'zotero', hash: 'aaa', type: 'stdio', summary: 'uvx', argCount: 2, envKeys: ['ZOTERO_KEY'],
+        sources: [{ target: 'codex', enabled: true }],
+        cells: { dsh: { state: 'absent' }, codex: { state: 'enabled' }, claude: { state: 'unavailable' } },
+      },
+      {
+        key: 'zotero:bbb', id: 'zotero', hash: 'bbb', type: 'http', summary: 'https://example.test/mcp',
+        sources: [{ target: 'dsh', enabled: true }],
+        cells: { dsh: { state: 'enabled' }, codex: { state: 'conflict' }, claude: { state: 'unavailable' } },
+      },
+    ],
+    inject: {
+      targets: {
+        dsh: { applicable: false, agentId: null },
+        codex: { applicable: true, agentId: null },
+        claude: { applicable: false, agentId: null },
+      },
+      selected: { codex: ['zotero:aaa'] },
+    },
+  }
+  const posts = []
+  const previousWindow = globalThis.window
+  globalThis.window = {
+    fetch: async (url, init) => {
+      const text = String(url)
+      if (text.includes('/mcp/inject')) {
+        posts.push(JSON.parse(init.body))
+        return { ok: true, json: async () => ({ target: 'codex', key: 'zotero:bbb', enabled: true, selected: ['zotero:bbb'] }) }
+      }
+      if (text.includes('/mcp/sync')) {
+        posts.push(JSON.parse(init.body))
+        return { ok: true, json: async () => ({ target: 'codex', id: 'zotero', hash: 'bbb', changed: true }) }
+      }
+      if (text.includes('/api/backend-bridge/mcp')) return { ok: true, json: async () => mcpPayload }
+      if (text.includes('/agents')) return { ok: true, json: async () => agentsPayload }
+      return { ok: true, json: async () => quotaPayload }
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  const collect = (node, attr, found = []) => {
+    if (!node || typeof node !== 'object') return found
+    if (Array.isArray(node)) { node.forEach((child) => collect(child, attr, found)); return found }
+    if (node.props?.[attr] !== undefined) found.push(node)
+    return collect(node.props?.children, attr, found)
+  }
+  const openMcpTab = () => {
+    findBy(render(settings.component, props), (node) => node.props?.['data-settings-tab'] === 'mcp').props.onClick()
+    return render(settings.component, props)
+  }
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
+  try {
+    render(settings.component, props)
+    await tick()
+    const providersPage = render(settings.component, props)
+    assert.equal(findBy(providersPage, (node) => node.props?.['data-mcp-list'] === 'true'), undefined,
+      'the server list is not on the providers tab')
+
+    const collapsed = openMcpTab()
+    assert.ok(findBy(collapsed, (node) => node.props?.['data-mcp-list'] === 'true'), 'the server list is on the MCP tab')
+    assert.deepEqual(collect(collapsed, 'data-mcp-mode').map((node) => node.props['data-mcp-mode']), ['inject', 'write'],
+      'injection is the first mode tab')
+    assert.equal(findBy(collapsed, (node) => node.props?.['data-provider-row'] !== undefined), undefined,
+      'the MCP tab has no agent list')
+    // Same-name variants share one collapsed card that names its source agents.
+    assert.deepEqual(collect(collapsed, 'data-mcp-row'), [], 'same-name variants start collapsed')
+    const groupHead = findBy(collapsed, (node) => node.props?.['data-mcp-group-toggle'] === 'zotero')
+    assert.equal(groupHead.props['aria-expanded'], 'false', 'a duplicate group starts collapsed')
+    assert.match(textOf(groupHead), /From DSH, Codex/, 'a group names the agents it comes from')
+    groupHead.props.onClick()
+    const page = render(settings.component, props)
+    assert.deepEqual(collect(page, 'data-mcp-row').map((node) => node.props['data-mcp-row']),
+      ['zotero:aaa', 'zotero:bbb'], 'expanding the group shows one card per source definition')
+    assert.match(textOf(findBy(page, (node) => node.props?.['data-mcp-source'] === 'zotero:aaa')), /From Codex/,
+      'each source definition names its agent')
+    assert.match(textOf(findBy(page, (node) => node.props?.['data-mcp-source'] === 'zotero:bbb')), /From DSH/)
+    assert.equal(findBy(page, (node) => node.props?.['data-mcp-mode'] === 'inject').props['aria-selected'], 'true',
+      'injection is the default mode')
+    // Injection lists only the agents this plugin starts; the rest are absent.
+    assert.deepEqual(collect(page, 'data-mcp-toggle').map((node) => node.props['data-mcp-toggle']),
+      ['zotero:aaa:codex', 'zotero:bbb:codex'],
+      'only injectable agents are listed')
+    assert.equal(findBy(page, (node) => node.props?.['data-mcp-toggle'] === 'zotero:aaa:codex').props.checked, true,
+      'a variant already injected starts ticked')
+    assert.equal(findBy(page, (node) => node.props?.['data-mcp-toggle'] === 'zotero:bbb:codex').props.checked, false)
+    assert.equal(findBy(page, (node) => node.props?.['data-mcp-toggle'] === 'zotero:aaa:dsh'), undefined,
+      'an agent the plugin does not start is not listed')
+
+    // Writing configuration lists only installed agents.
+    findBy(page, (node) => node.props?.['data-mcp-mode'] === 'write').props.onClick()
+    const writePage = render(settings.component, props)
+    assert.deepEqual(collect(writePage, 'data-mcp-toggle').map((node) => node.props['data-mcp-toggle']),
+      ['zotero:aaa:dsh', 'zotero:aaa:codex', 'zotero:bbb:dsh', 'zotero:bbb:codex'],
+      'an agent that is not installed is not listed')
+    // The agents a variant came from are ticked without the user doing anything.
+    assert.equal(findBy(writePage, (node) => node.props?.['data-mcp-toggle'] === 'zotero:aaa:codex').props.checked, true,
+      'the agent a server came from starts ticked')
+    assert.equal(findBy(writePage, (node) => node.props?.['data-mcp-toggle'] === 'zotero:bbb:dsh').props.checked, true)
+    assert.equal(findBy(writePage, (node) => node.props?.['data-mcp-toggle'] === 'zotero:aaa:dsh').props.checked, false,
+      'a target without the server starts unticked')
+    assert.match(textOf(writePage), /uvx/, 'a card shows the redacted summary')
+    assert.ok(!textOf(writePage).includes('mcp__'), 'the page lists servers, never individual tools')
+
+    // Ticking a target writes that server into it.
+    findBy(writePage, (node) => node.props?.['data-mcp-toggle'] === 'zotero:aaa:dsh')
+      .props.onChange({ target: { checked: true } })
+    await tick()
+    assert.deepEqual(posts, [{ target: 'dsh', id: 'zotero', hash: 'aaa', enabled: true, overwrite: false }],
+      'ticking a target posts the variant it names, never a spec of its own')
+
+    // A same-name conflict stays locked until overwriting is allowed.
+    posts.length = 0
+    const conflict = findBy(writePage, (node) => node.props?.['data-mcp-toggle'] === 'zotero:bbb:codex')
+    assert.equal(conflict.props.disabled, true, 'a conflict box starts locked')
+    conflict.props.onChange({ target: { checked: true } })
+    await tick()
+    assert.equal(posts.length, 0, 'a locked conflict box writes nothing')
+
+    findBy(writePage, (node) => node.props?.['data-mcp-overwrite'] === 'true')
+      .props.onChange({ target: { checked: true } })
+    const allowed = render(settings.component, props)
+    const unlocked = findBy(allowed, (node) => node.props?.['data-mcp-toggle'] === 'zotero:bbb:codex')
+    assert.equal(unlocked.props.disabled, false, 'allowing overwrites unlocks the conflict box')
+    unlocked.props.onChange({ target: { checked: true } })
+    await tick()
+    assert.deepEqual(posts, [{ target: 'codex', id: 'zotero', hash: 'bbb', enabled: true, overwrite: true }],
+      'an unlocked conflict writes the variant over the same-name entry')
+
+    // An unavailable target is not rendered at all.
+    assert.equal(findBy(allowed, (node) => node.props?.['data-mcp-toggle'] === 'zotero:aaa:claude'), undefined,
+      'an unavailable target is not listed in write mode')
+
+    // Switching to injection hands the server to the agent's sessions instead of
+    // writing that agent's own configuration file.
+    posts.length = 0
+    findBy(allowed, (node) => node.props?.['data-mcp-mode'] === 'inject').props.onClick()
+    const injectPage = render(settings.component, props)
+    assert.equal(findBy(injectPage, (node) => node.props?.['data-mcp-overwrite'] === 'true'), undefined,
+      'injection mode has no overwrite switch')
+    assert.equal(findBy(injectPage, (node) => node.props?.['data-mcp-toggle'] === 'zotero:aaa:codex').props.checked, true,
+      'a variant already injected starts ticked')
+    assert.equal(findBy(injectPage, (node) => node.props?.['data-mcp-toggle'] === 'zotero:aaa:claude'), undefined,
+      'an agent the plugin does not start is not listed in injection mode')
+    const notInjected = findBy(injectPage, (node) => node.props?.['data-mcp-toggle'] === 'zotero:bbb:codex')
+    assert.equal(notInjected.props.disabled, false, 'a same-name conflict does not lock injection')
+    notInjected.props.onChange({ target: { checked: true } })
+    await tick()
+    assert.deepEqual(posts, [{ target: 'codex', key: 'zotero:bbb', enabled: true }],
+      'injection names the variant key and writes no agent configuration')
+
+    // A plugin reload keeps the old <style> tag; a render refreshes its text so
+    // the new layout rules apply without a full page refresh.
+    {
+      const stale = { textContent: '.dshbb-mcpGroup{display:flex;flex-direction:column;gap:10px}' }
+      const previousHead = globalThis.document.head
+      globalThis.document.head = {
+        querySelector: (selector) => selector === 'style[data-plugin="dsh-backend-bridge-settings"]' ? stale : null,
+      }
+      try {
+        render(settings.component, props)
+        assert.match(stale.textContent, /\.dshbb-mcpGroup\{display:flex;flex-direction:column;overflow:hidden/,
+          'an existing style tag is refreshed on render')
+        assert.match(stale.textContent, /\.dshbb-mcpMeta\{[^}]*overflow-wrap:anywhere/,
+          'the refreshed style also wraps long MCP descriptions inside their card')
+      } finally {
+        globalThis.document.head = previousHead
+      }
+    }
+
+    // Saving the providers tab still never writes a mirror selection.
+    findBy(render(settings.component, props), (node) => node.props?.['data-settings-tab'] === 'providers').props.onClick()
+    const before = formMutations.length
+    const providersAgain = render(settings.component, props)
+    findBy(providersAgain, (node) => node.type === 'button' && textOf(node) === 'Save').props.onClick()
+    await new Promise((resolve) => setImmediate(resolve))
+    const ops = formMutations[before]?.ops ?? []
+    assert.ok(!ops.some((op) => String(op.path[0]).startsWith('reverseTools')),
+      'the settings form no longer writes a tool mirror selection')
+  } finally {
+    globalThis.window = previousWindow
+  }
+}
+
+// MCP cards move with the same up/down arrows as models; the order is saved and
+// applied to the list, and a dirty MCP tab offers Save even though it shows no
+// other form field.
+{
+  stateSlots.length = 0
+  const settings = registrations.find((item) => item.options.name === 'settings.section'
+    && item.options.id === 'backend-bridge')
+  const props = { form, t }
+  formSnapshot.status = 'ready'
+  formSnapshot.value = { ...formSnapshot.value, mcpOrder: [] }
+  const card = (id, hash) => ({
+    key: `${id}:${hash}`, id, hash, type: 'stdio', summary: 'uvx',
+    sources: [{ target: 'codex', enabled: true }],
+    cells: { codex: { state: 'enabled' } },
+  })
+  const mcpPayload = {
+    targets: [{ id: 'codex', label: 'Codex', path: 'C:\\\\codex.toml', available: true }],
+    servers: [card('alpha', 'aaa'), card('beta', 'bbb'), card('gamma', 'ccc')],
+    inject: { targets: { codex: { applicable: true, agentId: null } }, selected: {} },
+  }
+  const previousWindow = globalThis.window
+  globalThis.window = {
+    fetch: async (url) => {
+      const text = String(url)
+      if (text.includes('/api/backend-bridge/mcp')) return { ok: true, json: async () => mcpPayload }
+      if (text.includes('/agents')) return { ok: true, json: async () => agentsPayload }
+      return { ok: true, json: async () => quotaPayload }
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  const collect = (node, attr, found = []) => {
+    if (!node || typeof node !== 'object') return found
+    if (Array.isArray(node)) { node.forEach((child) => collect(child, attr, found)); return found }
+    if (node.props?.[attr] !== undefined) found.push(node)
+    return collect(node.props?.children, attr, found)
+  }
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
+  try {
+    render(settings.component, props)
+    await tick()
+    findBy(render(settings.component, props), (node) => node.props?.['data-settings-tab'] === 'mcp').props.onClick()
+    const page = render(settings.component, props)
+    assert.deepEqual(collect(page, 'data-mcp-row').map((node) => node.props['data-mcp-row']),
+      ['alpha:aaa', 'beta:bbb', 'gamma:ccc'], 'servers start in backend order')
+    assert.equal(findBy(page, (node) => node.props?.['data-mcp-up'] === 'alpha').props.disabled, true,
+      'the first MCP card cannot move up')
+    assert.equal(findBy(page, (node) => node.props?.['data-mcp-down'] === 'gamma').props.disabled, true,
+      'the last MCP card cannot move down')
+
+    findBy(page, (node) => node.props?.['data-mcp-down'] === 'alpha').props.onClick()
+    const moved = render(settings.component, props)
+    assert.deepEqual(collect(moved, 'data-mcp-row').map((node) => node.props['data-mcp-row']),
+      ['beta:bbb', 'alpha:aaa', 'gamma:ccc'], 'moving a card down swaps it with its neighbour')
+    assert.equal(findBy(moved, (node) => node.props?.['data-mcp-up'] === 'beta').props.disabled, true,
+      'the card that moved to the top can no longer move up')
+
+    const before = formMutations.length
+    const save = findBy(moved, (node) => node.type === 'button' && textOf(node) === 'Save')
+    assert.ok(save, 'a dirty MCP tab offers Save')
+    save.props.onClick()
+    await tick()
+    const ops = formMutations[before]?.ops ?? []
+    assert.deepEqual(ops.find((op) => op.path[0] === 'mcpOrder')?.value, ['beta', 'alpha', 'gamma'],
+      'saving records the MCP order')
+  } finally {
+    globalThis.window = previousWindow
+  }
+}
+
+// A failed write is shown and the matrix is read again, so the page never
+// keeps a cell it could not write.
+{
+  stateSlots.length = 0
+  const settings = registrations.find((item) => item.options.name === 'settings.section'
+    && item.options.id === 'backend-bridge')
+  const props = { form, t }
+  formSnapshot.status = 'ready'
+  const mcpPayload = {
+    targets: [{ id: 'codex', label: 'Codex', path: 'C:\\codex.toml', available: true }],
+    servers: [{
+      key: 'exa:aaa', id: 'exa', hash: 'aaa', type: 'http', summary: 'https://exa.test/mcp',
+      sources: [{ target: 'codex', enabled: true }],
+      cells: { codex: { state: 'enabled' } },
+    }],
+  }
+  let reads = 0
+  const previousWindow = globalThis.window
+  globalThis.window = {
+    fetch: async (url, init) => {
+      const text = String(url)
+      if (text.includes('/mcp/sync')) {
+        return { ok: false, status: 400, json: async () => ({ error: 'target agent is not installed' }) }
+      }
+      if (text.includes('/api/backend-bridge/mcp')) { reads++; return { ok: true, json: async () => mcpPayload } }
+      if (text.includes('/agents')) return { ok: true, json: async () => agentsPayload }
+      return { ok: true, json: async () => quotaPayload }
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
+  try {
+    render(settings.component, props)
+    await tick()
+    findBy(render(settings.component, props), (node) => node.props?.['data-settings-tab'] === 'mcp').props.onClick()
+    findBy(render(settings.component, props), (node) => node.props?.['data-mcp-mode'] === 'write').props.onClick()
+    const page = render(settings.component, props)
+    assert.match(textOf(findBy(page, (node) => node.props?.['data-mcp-row'] === 'exa:aaa')), /From Codex/,
+      'a server with no duplicate names its source')
+    const before = reads
+    findBy(page, (node) => node.props?.['data-mcp-toggle'] === 'exa:aaa:codex')
+      .props.onChange({ target: { checked: false } })
+    await tick()
+    const after = render(settings.component, props)
+    const error = findBy(after, (node) => node.props?.['data-mcp-error'] === 'true')
+    assert.ok(error, 'a rejected write is reported')
+    assert.match(textOf(error), /target agent is not installed/)
+    assert.ok(reads > before, 'the matrix is read again after a failed write')
+  } finally {
+    globalThis.window = previousWindow
+  }
+}
+
+// A model the settings page switched off must not be offered by the picker,
+// for an external agent or for a native group.
+{
+  stateSlots.length = 0
+  capturedSubscribes.length = 0
+  const selector = registrations.find((item) => item.options.name === 'conversation.input.model')
+  const disabledPayload = {
+    disabled: { 'qoder-cn': ['step-5'], 'deepseek-official': ['deepseek-v4'] },
+    order: { 'qoder-cn': ['step-5', 'mmodel_other', 'mmodel_latest'] },
+  }
+  agentsPayload = {
+    nativeProviderId: 'codex-native',
+    agents: [{
+      key: 'qoder-cn',
+      label: 'Qoder CLI CN',
+      provider: 'qoder-cn',
+      routable: true,
+      models: [
+        { id: 'mmodel_latest', name: 'MiniMax-M4' },
+        { id: 'step-5', name: 'Step-5' },
+        { id: 'mmodel_other', name: 'MiniMax-M3' },
+      ],
+    }],
+  }
+  const previousWindow = globalThis.window
+  globalThis.window = {
+    ...previousWindow,
+    fetch: async (url) => {
+      const text = String(url)
+      if (text.includes('/models/disabled')) return { ok: true, json: async () => disabledPayload }
+      if (text.includes('/agents')) return { ok: true, json: async () => agentsPayload }
+      return { ok: true, json: async () => quotaPayload }
+    },
+  }
+  const collectRows = (node, attr, found = []) => {
+    if (!node || typeof node !== 'object') return found
+    if (Array.isArray(node)) { node.forEach((child) => collectRows(child, attr, found)); return found }
+    if (node.props?.[attr] !== undefined) found.push(node)
+    return collectRows(node.props?.children, attr, found)
+  }
+  try {
+    const props = {
+      sessionId: 'session-disabled',
+      useProjection: () => ({ next: null, lastUsed: null }),
+      t,
+      directory,
+      load: async () => directorySnapshot,
+      select: async () => ({ ok: true }),
+    }
+    render(selector.component, props)
+    const stop = subscribeAll()
+    findBy(render(selector.component, props), (node) => node.props?.['data-backend-bridge-unified'] === 'trigger').props.onClick()
+    // Opening the picker is what reads the deactivation list.
+    render(selector.component, props)
+    await new Promise((resolve) => setImmediate(resolve))
+    const opened = render(selector.component, props)
+    findBy(opened, (node) => node.props?.['data-backend-bridge-agent'] === 'qoder-cn').props.onClick()
+    const modelsPane = render(selector.component, props)
+    assert.ok(findBy(modelsPane, (node) => node.props?.['data-backend-bridge-model'] === 'qoder-cn\0mmodel_latest'),
+      'an active model stays in the picker')
+    assert.deepEqual(collectRows(modelsPane, 'data-backend-bridge-model').map((node) => node.props['data-backend-bridge-model']),
+      ['qoder-cn\0mmodel_other', 'qoder-cn\0mmodel_latest'],
+      'the picker follows the order saved on the settings page, with deactivated ids removed')
+    assert.equal(findBy(modelsPane, (node) => node.props?.['data-backend-bridge-model'] === 'qoder-cn\0step-5'), undefined,
+      'a deactivated model is not offered')
+    findBy(modelsPane, (node) => node.type === 'button' && textOf(node).includes('Back')).props.onClick()
+    findBy(render(selector.component, props), (node) => node.props?.['data-backend-bridge-agent'] === 'dsh-host').props.onClick()
+    const nativePane = render(selector.component, props)
+    assert.equal(findBy(nativePane, (node) => node.props?.['data-backend-bridge-model'] === 'deepseek-official\0deepseek-v4'), undefined,
+      'a deactivated native model is not offered either')
+    stop()
+  } finally {
+    globalThis.window = previousWindow
+  }
+}
+
+console.log('client: ok')
+

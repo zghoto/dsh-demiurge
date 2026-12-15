@@ -1,0 +1,7 @@
+# Overlay for an end-to-end check of the codex-native route: make it the
+# default model so `dsh --profile headless` exercises the adapter.
+- id: agent-default-model
+  name: '@deepseek-ai/dsh-agent-default-model'
+  config:
+    provider: codex-native
+    model: gpt-6-luna
