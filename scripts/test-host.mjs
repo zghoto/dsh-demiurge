@@ -228,7 +228,7 @@ const run = (adapter) => collect(adapter.stream({
     providersRoute?.methods?.[0] === 'GET' && providersRoute?.requestBody === 'buffered', providersRoute)
   const providersPayload = await (await providersRoute.fetch(new Request('http://host/api/backend-bridge/providers'))).json()
   check('the providers payload carries installable agent templates',
-    ['codex', 'claude-code', 'antigravity', 'kimi-code', 'minimax-code', 'grok-build'].every((id) =>
+    ['codex', 'codex-acp', 'claude-code', 'antigravity', 'kimi-code', 'minimax-code', 'grok-build'].every((id) =>
       providersPayload?.agentTemplates?.some((template) => template.id === id)),
     providersPayload?.agentTemplates?.map((template) => template.id))
   check('the Codex template is the native route, not an ACP row',
@@ -238,6 +238,8 @@ const run = (adapter) => collect(adapter.stream({
   check('account-capable templates declare isolation and the host exposes the account root',
     providersPayload?.agentTemplates?.find((template) => template.id === 'minimax-code')?.account?.kind === 'profile'
     && providersPayload?.agentTemplates?.find((template) => template.id === 'qoder-cn')?.account?.kind === 'config-dir'
+    && providersPayload?.agentTemplates?.find((template) => template.id === 'antigravity')?.account?.kind === 'isolated-home'
+    && providersPayload?.agentTemplates?.find((template) => template.id === 'codex-acp')?.account?.kind === 'isolated-home'
     && providersPayload?.agentAccountsDir === agentAccountsDir,
     { accountsDir: providersPayload?.agentAccountsDir, expected: agentAccountsDir })
   check('the providers payload carries the persisted check map',

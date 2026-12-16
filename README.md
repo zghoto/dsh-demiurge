@@ -73,7 +73,8 @@ plugin adds are the ones the host does not have:
   model list is not pushed off the page. Everything is written through one
   revision-fenced settings mutation.
 - **Agent templates** — the Add provider control is a template menu: Codex
-  (selects the built-in native route), Claude Code (via the
+  (selects the built-in native route), Codex ACP (via the
+  `@agentclientprotocol/codex-acp` adapter), Claude Code (via the
   `claude-code-acp` adapter), Google Antigravity, Kimi Code, MiniMax Code, Grok
   Build, Qoder CLI and Qoder CLI CN. Choosing one prefills the name, command,
   arguments and template hints; every field stays editable, and a custom blank
@@ -91,28 +92,48 @@ plugin adds are the ones the host does not have:
     (`~/.qoder` / `~/.qoder-cn`); every later route gets its own
     `--config-dir <agentAccountsDir>/<provider-id>` folder. Sign-in, status and
     the ACP session all use that folder.
+  - **Google Antigravity** — the first route uses the default CLI home; every
+    later route gets its own `HOME` and `USERPROFILE` at
+    `<agentAccountsDir>/<provider-id>` plus
+    `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, so its sign-in is kept in that
+    account's own file token store instead of the shared OS keyring. Sign-in,
+    status (`agy login --status`) and ACP all run with that environment.
+  - **Codex ACP** — the built-in native Codex card remains one route with one
+    `CODEX_HOME`. Its **Add another Codex account** button (or choosing the
+    Codex ACP template) adds a separate Codex ACP provider; every Codex ACP
+    provider is isolated and gets its own `CODEX_HOME` at
+    `<agentAccountsDir>/<provider-id>`. Sign-in runs `codex login` with that
+    `CODEX_HOME`, status is read from `codex login status` under the same
+    environment, and the ACP session runs through `codex-acp`. Requires
+    `npm install -g @agentclientprotocol/codex-acp` and an installed `codex`
+    CLI (already required for the native route). The adapter version can be
+    seen in the provider's Check result.
 
   Each account keeps an independent name, id, environment, enabled switch,
   check result and model list, and can be renamed or deleted without touching
-  the others. The account option is ordinary argument text and stays editable.
-  Templates without built-in CLI account isolation (Claude Code, Google
-  Antigravity, Kimi Code, Grok Build) still share the CLI default account when
-  added again; the template card says so, and you can add that CLI's own
-  profile/config arguments or environment variables manually. The native Codex
-  route remains one built-in route (single `CODEX_HOME`).
+  the others. The account option is ordinary argument text (MiniMax, Qoder) or
+  environment text (Antigravity, Codex ACP) and stays editable. Templates
+  without built-in CLI account isolation (Claude Code, Kimi Code, Grok Build)
+  still share the CLI default account when added again; the template card says
+  so, and you can add that CLI's own profile/config arguments or environment
+  variables manually. The native Codex route itself remains one built-in route
+  (single `CODEX_HOME`); Codex ACP is how additional Codex accounts become
+  separate providers.
 - **Readiness checks** — each ACP agent's status card has **Check**, **Sign in**
   and **Test run** buttons and shows one of five states: Not installed, Not
   checked, Sign-in required, Check failed, or Ready. Check resolves the
   executable on PATH, reads its version, runs the template's sign-in status
   probe where one exists, and opens a throwaway ACP session in a temporary
   working directory without sending a prompt. Probes include Antigravity's
-  `agy login --status`, Qoder's `status --output json` (reads `logged_in` and
-  the username), and MiniMax Code's OAuth state file under
+  `agy login --status`, Codex ACP's `codex login status` under the provider's
+  own `CODEX_HOME`, Qoder's `status --output json` (reads `logged_in` and the
+  username), and MiniMax Code's OAuth state file under
   `~/.minimax/auth/prod/<region>/mcode-public/auth-state.json` (honouring
   `--profile`, since `mcode login` has no status flag). Test run sends one tiny
   prompt through the configured agent to verify the account and model; it may
   consume a small amount of quota. Sign-in opens the template's login command
-  in a terminal and leaves the credentials with the vendor CLI. The browser
+  in a terminal with the provider's own environment (private home/`CODEX_HOME`
+  included) and leaves the credentials with the vendor CLI. The browser
   sends the staged fields, so unsaved edits are what gets checked. Results are
   stored per command line in `$DSH_HOME/backend-bridge/agent-checks.json`, so
   closing and reopening the settings page or restarting DSH restores the last
@@ -145,6 +166,8 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-demiurge
 ```
 
 Then restart the profile. `codex` must be on `PATH`, or set `codexBin`.
+For multiple Codex accounts, install the Codex ACP adapter:
+`npm install -g @agentclientprotocol/codex-acp`.
 
 ## What it does and does not do
 
@@ -276,20 +299,29 @@ worth knowing:
   skips registering it as a route. `template` is the common-agent template that
   prefilled the row; it is only used to show install/sign-in hints and choose
   the sign-in command, and the actual command line always wins for launching.
-  The Add provider menu offers Codex (native route), Claude Code, Google
-  Antigravity, Kimi Code, MiniMax Code, Grok Build, Qoder CLI and Qoder CLI CN.
+  The Add provider menu offers Codex (native route), Codex ACP, Claude Code,
+  Google Antigravity, Kimi Code, MiniMax Code, Grok Build, Qoder CLI and Qoder
+  CLI CN.
   Shipped defaults: MiniMax Code (`mcode acp`), Qoder CLI (`qodercli --acp`) and
   Qoder CLI CN (`qoderclicn --acp`).
 
   For multi-account templates, account isolation is stored directly in `args`:
   MiniMax routes append `--profile <name>` (probed through
   `~/.minimax-<name>`); Qoder routes prepend `--config-dir <folder>`.
+  Antigravity routes store isolation in `env` (`HOME`, `USERPROFILE`,
+  `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`); Codex ACP routes store `CODEX_HOME` in
+  `env`. Added Antigravity/Codex ACP accounts use
+  `<agentAccountsDir>/<provider-id>` as their home; the Codex ACP template is
+  always isolated, while the first Antigravity route uses the CLI default home.
   `GET /api/backend-bridge/providers` returns the account folder root as
-  `agentAccountsDir` for the settings page. Login and status commands parse the
-  same flags, so each provider signs in and reports status for its own account.
-- `agentAccountsDir` — root directory for Qoder per-account config folders
-  created by the settings page; each provider uses `<root>/<provider-id>`.
-  `null` uses `$DSH_HOME/backend-bridge/accounts`.
+  `agentAccountsDir` for the settings page. Login and status commands use the
+  same account arguments and environment, so each provider signs in and reports
+  status for its own account; the login terminal receives the provider's `env`
+  (and creates an isolated home folder if needed).
+- `agentAccountsDir` — root directory for per-account folders created by the
+  settings page: Qoder config directories, Antigravity isolated homes and
+  Codex ACP `CODEX_HOME` directories. Each provider uses
+  `<root>/<provider-id>`. `null` uses `$DSH_HOME/backend-bridge/accounts`.
 
   The readiness check is exposed as `POST /api/backend-bridge/agent-detect`
   (`{ agent, action: 'detect' | 'test' }`) and sign-in terminal launch as

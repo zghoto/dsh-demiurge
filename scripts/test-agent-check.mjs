@@ -31,7 +31,7 @@ const check = (label, condition, detail) => {
 const ok = (label, fn) => Promise.resolve().then(fn).then(() => { checks++; }, (error) => { throw new Error(`FAIL ${label}: ${error.stack ?? error}`) })
 
 // ── template catalog ───────────────────────────────────────────────────────
-for (const id of ['codex', 'claude-code', 'antigravity', 'kimi-code', 'minimax-code', 'grok-build', 'qoder-cli', 'qoder-cn']) {
+for (const id of ['codex', 'codex-acp', 'claude-code', 'antigravity', 'kimi-code', 'minimax-code', 'grok-build', 'qoder-cli', 'qoder-cn']) {
   check(`catalog has ${id}`, AGENT_TEMPLATES.some((entry) => entry.id === id))
 }
 const minimax = AGENT_TEMPLATES.find((entry) => entry.id === 'minimax-code')
@@ -340,12 +340,22 @@ check('text status commands fall back to exit codes',
 {
   const minimax = AGENT_TEMPLATES.find((entry) => entry.id === 'minimax-code')
   const qoder = AGENT_TEMPLATES.find((entry) => entry.id === 'qoder-cn')
+  const agy = AGENT_TEMPLATES.find((entry) => entry.id === 'antigravity')
+  const codexAcp = AGENT_TEMPLATES.find((entry) => entry.id === 'codex-acp')
   check('MiniMax and Qoder templates declare account isolation options',
     minimax?.account?.kind === 'profile' && minimax.account.option === '--profile'
     && qoder?.account?.kind === 'config-dir' && qoder.account.option === '--config-dir')
   check('templates without account isolation stay marked as shared',
-    !AGENT_TEMPLATES.find((entry) => entry.id === 'antigravity')?.account
-    && !AGENT_TEMPLATES.find((entry) => entry.id === 'claude-code')?.account)
+    !AGENT_TEMPLATES.find((entry) => entry.id === 'claude-code')?.account
+    && !AGENT_TEMPLATES.find((entry) => entry.id === 'kimi-code')?.account
+    && !AGENT_TEMPLATES.find((entry) => entry.id === 'grok-build')?.account)
+  check('Antigravity and Codex ACP declare isolated-home accounts',
+    agy?.account?.kind === 'isolated-home' && agy.account.homeEnvKeys.join(',') === 'HOME,USERPROFILE'
+    && agy.account.extraEnv?.AGY_CLI_FORCE_FILE_TOKEN_STORAGE === '1'
+    && codexAcp?.account?.kind === 'isolated-home' && codexAcp.account.alwaysIsolated === true
+    && codexAcp.account.homeEnvKeys.join(',') === 'CODEX_HOME'
+    && codexAcp.statusCommand?.join(' ') === 'codex login status'
+    && Object.isFrozen(agy.account.homeEnvKeys))
   check('old configs with an added account option still match their template',
     templateForAgent({ command: 'mcode', args: ['acp', '--profile', 'work'] })?.id === 'minimax-code'
     && templateForAgent({ command: 'qoderclicn', args: ['--config-dir', 'C:/acc', '--acp'] })?.id === 'qoder-cn'
@@ -373,6 +383,20 @@ check('text status commands fall back to exit codes',
   check('account signatures differ from the default account',
     agentSignatureOf({ command: 'mcode', args: ['acp'] }) !== agentSignatureOf({ command: 'mcode', args: ['acp', '--profile', 'minimax-code-2'] })
     && agentSignatureOf({ command: 'qoderclicn', args: ['--acp'] }) !== agentSignatureOf(qoderAgent))
+  const agyAgent = {
+    id: 'antigravity-2', template: 'antigravity', command: 'agy', args: ['acp'],
+    env: { HOME: 'C:/acc/antigravity-2', USERPROFILE: 'C:/acc/antigravity-2', AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1' },
+  }
+  const codexAgent = { id: 'codex-acp', template: 'codex-acp', command: 'codex-acp', args: [], env: { CODEX_HOME: 'C:/acc/codex-acp' } }
+  check('isolated-home account selection comes from the provider environment',
+    accountSelectionOf(agyAgent)?.kind === 'isolated-home' && accountSelectionOf(agyAgent)?.value === 'C:/acc/antigravity-2'
+    && accountSelectionOf(codexAgent)?.value === 'C:/acc/codex-acp'
+    && accountSelectionOf({ ...codexAgent, env: {} }) === null
+    && accountSelectionOf({ template: 'antigravity', command: 'agy', args: ['acp'], env: {} }) === null)
+  check('isolated-home accounts have distinct signatures and plain login commands',
+    agentSignatureOf(agyAgent) !== agentSignatureOf({ command: 'agy', args: ['acp'], env: {} })
+    && agentSignatureOf(codexAgent) !== agentSignatureOf({ command: 'codex-acp', args: [], env: {} })
+    && loginCommandFor(codexAgent) === 'codex login' && loginCommandFor(agyAgent) === 'agy login')
 }
 {
   // Status probing must target the same isolated account, not the default.
@@ -422,6 +446,87 @@ check('text status commands fall back to exit codes',
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
+}
+{
+  // Codex ACP providers own a CODEX_HOME; login is checked through the Codex
+  // CLI under that environment, never against the native default home.
+  const env = { CODEX_HOME: 'C:/acc/codex-acp' }
+  const agent = { id: 'codex-acp', template: 'codex-acp', command: 'codex-acp', args: [], env }
+  const seen = []
+  const makeRunner = (loggedIn) => async (argv, opts) => {
+    seen.push({ argv, env: opts.env })
+    const line = argv.join(' ')
+    if (line === 'codex login status') {
+      return loggedIn
+        ? { code: 0, stdout: '', stderr: 'Logged in using ChatGPT\n' }
+        : { code: 1, stdout: '', stderr: 'Not logged in\n' }
+    }
+    if (line === 'codex-acp --version') return { code: 0, stdout: '@agentclientprotocol/codex-acp 2.16.1\n', stderr: '' }
+    return { code: 0, stdout: '', stderr: '' }
+  }
+  const signedOut = await runAgentCheck(agent, {
+    resolve: () => '/fake/codex-acp',
+    run: makeRunner(false),
+    probe: async () => ({ ok: false, connected: false, error: 'Authentication required' }),
+  })
+  check('Codex ACP login status is read from the Codex CLI with the provider CODEX_HOME',
+    seen.some((call) => call.argv.join(' ') === 'codex login status' && call.env.CODEX_HOME === 'C:/acc/codex-acp'),
+    seen)
+  check('an unsigned Codex ACP account is needs-login', signedOut.login.state === 'no' && signedOut.status === 'needs-login', signedOut)
+  const signedIn = await runAgentCheck(agent, {
+    resolve: () => '/fake/codex-acp',
+    run: makeRunner(true),
+    probe: async () => ({ ok: true, connected: true, models: 53 }),
+  })
+  check('a signed-in Codex ACP account is ready',
+    signedIn.login.state === 'yes' && String(signedIn.program.version).includes('2.16.1') && signedIn.status === 'ready', signedIn)
+}
+{
+  // Antigravity's isolated account runs its status probe under private HOME/USERPROFILE.
+  const env = { HOME: 'C:/acc/antigravity-2', USERPROFILE: 'C:/acc/antigravity-2', AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1' }
+  const agent = { id: 'antigravity-2', template: 'antigravity', command: 'agy', args: ['acp'], env }
+  const seen = []
+  const out = await runAgentCheck(agent, {
+    resolve: () => '/fake/agy',
+    run: async (argv, opts) => {
+      seen.push({ argv, env: opts.env })
+      if (argv.join(' ') === 'agy login --status') return { code: 1, stdout: '', stderr: 'Error: not signed in', timedOut: false, error: null }
+      return { code: 0, stdout: '1.5.29\n', stderr: '', timedOut: false, error: null }
+    },
+    probe: async () => ({ ok: false, connected: false, error: 'Login required' }),
+  })
+  check('Antigravity status probe carries the isolated account environment',
+    seen.some((call) => call.argv.join(' ') === 'agy login --status'
+      && call.env.HOME === 'C:/acc/antigravity-2' && call.env.USERPROFILE === 'C:/acc/antigravity-2'
+      && call.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE === '1'), seen)
+  check('an unsigned isolated Antigravity account is needs-login', out.login.state === 'no' && out.status === 'needs-login', out)
+}
+{
+  // Login terminals must inherit the provider's isolated environment.
+  const calls = []
+  const spawnImpl = (command, args, options) => {
+    calls.push({ command, args, options })
+    const child = new EventEmitter()
+    child.unref = () => {}
+    setImmediate(() => child.emit('spawn'))
+    return child
+  }
+  const overrides = { CODEX_HOME: 'C:/acc/codex-acp' }
+  const win = await openLoginTerminal('codex login', {
+    platform: 'win32', spawnImpl, env: { ComSpec: 'cmd.exe', HOME: '/default' }, envOverrides: overrides,
+  })
+  check('Windows login passes account environment to the new terminal',
+    win.ok === true && calls[0].options.env.CODEX_HOME === 'C:/acc/codex-acp'
+    && calls[0].options.env.HOME === '/default' && !calls[0].args.join(' ').includes('CODEX_HOME'), calls[0])
+  const linux = await openLoginTerminal('codex login', {
+    platform: 'linux', spawnImpl, env: { HOME: '/default' },
+    envOverrides: { HOME: '/home/a b/antigravity-2', AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1', 'BAD-KEY': 'x' },
+  })
+  const linuxArgs = calls[1].args.join(' ')
+  check('POSIX login exports account environment inside the terminal command',
+    linux.ok === true && calls[1].options.env.HOME === '/home/a b/antigravity-2'
+    && linuxArgs.includes("env HOME='/home/a b/antigravity-2' AGY_CLI_FORCE_FILE_TOKEN_STORAGE='1' codex login")
+    && !linuxArgs.includes('BAD-KEY'), calls[1])
 }
 
 console.log(`agent-check: ${checks} checks passed`)

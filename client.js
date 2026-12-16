@@ -123,6 +123,7 @@ window.__ModuleLoader__.load({
       'providers.install': 'Install guide',
       'providers.installCommand': 'Install: {command}',
       'providers.loginRun': 'Run {command} in a terminal, then press Check.',
+      'providers.loginRunIsolated': 'Press Sign-in to run {command} in a terminal with this account’s isolated environment, then press Check.',
       'providers.loginUnavailable': 'No login command is known for this agent. Sign in in a terminal, then press Check.',
       'providers.loginOpened': 'A terminal was opened: {command}. Finish signing in there, then press Check.',
       'providers.loginFailed': 'Could not open a terminal. Run {command} yourself, then press Check.',
@@ -137,14 +138,20 @@ window.__ModuleLoader__.load({
       'providers.account.default': 'CLI default account',
       'providers.account.profile': 'isolated profile {value}',
       'providers.account.configDir': 'isolated config folder {value}',
+      'providers.account.home': 'isolated home {value}',
       'providers.account.shared': 'shared CLI default account',
       'providers.accountHint.profile': 'One provider is one account. The first MiniMax Code route uses the CLI default profile; adding MiniMax Code again creates its own --profile and sign-in. Each account can be renamed or deleted separately; its --profile option stays editable in Arguments below.',
       'providers.accountHint.configDir': 'One provider is one account. The first Qoder route uses the default CLI config; adding Qoder again creates its own --config-dir and sign-in. Each account can be renamed or deleted separately; its --config-dir option stays editable in Arguments below.',
+      'providers.accountHint.home': 'One provider is one account. Adding Antigravity again creates its own HOME/USERPROFILE and forces file-token storage, so you can sign in with another Google account. Those variables and AGY_CLI_FORCE_FILE_TOKEN_STORAGE stay editable in Environment below.',
+      'providers.accountHint.codexAcp': 'One provider is one account. Each Codex ACP provider has its own CODEX_HOME and sign-in, so several Codex accounts can run side by side. Its CODEX_HOME stays editable in Environment below; press Sign-in to run codex login for this account.',
       'providers.accountHint.shared': 'This template has no built-in account isolation; adding it again shares the CLI default account unless its own profile/config arguments or environment variables are set.',
+      'providers.codexMultiHint': 'The built-in Codex card is one native route with one CODEX_HOME. To use another Codex account at the same time, add a Codex ACP provider: it gets its own CODEX_HOME, provider card and sign-in.',
+      'providers.addCodexAccount': 'Add another Codex account',
       'providers.template.codex.description': 'Use the native Codex CLI route already managed above.',
+      'providers.template.codex-acp.description': 'Codex through its ACP adapter. Each Codex ACP provider gets its own CODEX_HOME and sign-in, so you can run several Codex accounts side by side.',
       'providers.template.claude-code.description': 'Claude Code through its ACP adapter; uses the Claude account you signed in with.',
       'providers.template.claude-code.loginHint': 'Use an ANTHROPIC_API_KEY in Environment, or sign in with the Claude Code CLI (claude auth login).',
-      'providers.template.antigravity.description': 'Google Antigravity CLI over ACP.',
+      'providers.template.antigravity.description': 'Google Antigravity CLI over ACP. Adding it again creates an isolated home for another Google account.',
       'providers.template.kimi-code.description': 'Kimi Code CLI over ACP.',
       'providers.template.minimax-code.description': 'MiniMax Code CLI over ACP (mcode acp).',
       'providers.template.grok-build.description': 'Grok Build CLI over its stdio agent protocol.',
@@ -331,6 +338,7 @@ window.__ModuleLoader__.load({
       'providers.install': '安装说明',
       'providers.installCommand': '安装：{command}',
       'providers.loginRun': '在终端运行 {command}，完成后点「检测」。',
+      'providers.loginRunIsolated': '点「登录」会在此账号的独立环境里运行 {command}，完成后点「检测」。',
       'providers.loginUnavailable': '该 Agent 没有已知登录命令，请在终端手动登录后再点「检测」。',
       'providers.loginOpened': '已打开终端：{command}。登录完成后点「检测」。',
       'providers.loginFailed': '无法自动打开终端，请手动运行 {command}，完成后点「检测」。',
@@ -345,14 +353,20 @@ window.__ModuleLoader__.load({
       'providers.account.default': 'CLI 默认账号',
       'providers.account.profile': '独立档案 {value}',
       'providers.account.configDir': '独立配置目录 {value}',
+      'providers.account.home': '独立主目录 {value}',
       'providers.account.shared': '共用 CLI 默认账号',
       'providers.accountHint.profile': '一个提供方就是一个账号。第一个 MiniMax Code 路由使用 CLI 默认档案；再次添加 MiniMax Code 会自动生成独立 --profile 和独立登录。每个账号都可单独重命名或删除；账号的 --profile 参数在下方「启动参数」里，仍可修改。',
       'providers.accountHint.configDir': '一个提供方就是一个账号。第一个 Qoder 路由使用 CLI 默认配置；再次添加 Qoder 会自动生成独立 --config-dir 和独立登录。每个账号都可单独重命名或删除；账号的 --config-dir 参数在下方「启动参数」里，仍可修改。',
+      'providers.accountHint.home': '一个提供方就是一个账号。再次添加 Antigravity 会自动生成独立 HOME/USERPROFILE，并强制使用文件保存 token，这样就可以登录另一个 Google 账号。这些变量和 AGY_CLI_FORCE_FILE_TOKEN_STORAGE 都在下方「环境变量」里，仍可修改。',
+      'providers.accountHint.codexAcp': '一个提供方就是一个账号。每个 Codex ACP 提供方都有独立 CODEX_HOME 和独立登录，可同时运行多个 Codex 账号。CODEX_HOME 在下方「环境变量」里仍可修改；点「登录」会在该账号自己的主目录里执行 codex login。',
       'providers.accountHint.shared': '该模板暂未内置账号隔离；再次添加仍共用 CLI 默认账号，除非手动填写它自己的档案/配置参数或环境变量。',
+      'providers.codexMultiHint': '内置 Codex 卡片是一个原生路由，只对应一套 CODEX_HOME。如需同时使用另一个 Codex 账号，请添加 Codex ACP 提供方：它会获得独立 CODEX_HOME、独立提供方卡片和独立登录。',
+      'providers.addCodexAccount': '添加另一个 Codex 账号',
       'providers.template.codex.description': '使用上方已管理的原生 Codex CLI 路由。',
+      'providers.template.codex-acp.description': '通过 ACP 适配器运行 Codex。每个 Codex ACP 提供方都有独立 CODEX_HOME 和独立登录，可同时运行多个 Codex 账号。',
       'providers.template.claude-code.description': '通过 ACP 适配器运行 Claude Code，沿用已登录的 Claude 账号。',
       'providers.template.claude-code.loginHint': '可在环境变量里设置 ANTHROPIC_API_KEY，或先在已安装 Claude Code CLI 的机器上运行 claude auth login。',
-      'providers.template.antigravity.description': '通过 ACP 运行 Google Antigravity CLI。',
+      'providers.template.antigravity.description': '通过 ACP 运行 Google Antigravity CLI；再次添加会创建独立主目录，用于登录另一个 Google 账号。',
       'providers.template.kimi-code.description': '通过 ACP 运行 Kimi Code CLI。',
       'providers.template.minimax-code.description': '通过 ACP 运行 MiniMax Code CLI（mcode acp）。',
       'providers.template.grok-build.description': '通过 stdio agent 协议运行 Grok Build CLI。',
@@ -2020,9 +2034,10 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           return
         }
         const existing = draft.some((agent) => agentMatchesTemplate(agent, template))
-        const isolated = Boolean(template.account) && existing
+        const isolated = Boolean(template.account) && (existing || template.account.alwaysIsolated === true)
         const id = uniqueAgentId(template.id, draft)
         let args = [...(template.args ?? [])]
+        const env = {}
         if (isolated && template.account.kind === 'profile') {
           args = [...args, template.account.option, id]
         } else if (isolated && template.account.kind === 'config-dir') {
@@ -2031,6 +2046,14 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/'
             args = [template.account.option, `${root}${separator}${id}`, ...args]
           }
+        } else if (isolated && template.account.kind === 'isolated-home') {
+          const root = typeof providers?.agentAccountsDir === 'string' ? providers.agentAccountsDir.replace(/[\\/]+$/, '') : ''
+          if (root.length > 0) {
+            const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/'
+            const home = `${root}${separator}${id}`
+            for (const key of template.account.homeEnvKeys ?? []) env[key] = home
+            Object.assign(env, template.account.extraEnv ?? {})
+          }
         }
         const next = {
           ...blankAgent(),
@@ -2038,6 +2061,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           name: existing ? nextAccountName(template, draft) : template.name,
           command: template.command ?? '',
           args,
+          env,
           template: template.id,
         }
         mark(() => setDraft((rows) => [...rows, next]))
@@ -2066,7 +2090,13 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       }
       // Parses the same account options as lib/acp/agent-check.mjs accountSelectionOf.
       const accountSelectionOf = (agent, template) => {
-        const option = template?.account?.option
+        const spec = template?.account
+        if (spec?.kind === 'isolated-home') {
+          const env = agent?.env && typeof agent.env === 'object' ? agent.env : {}
+          const key = (spec.homeEnvKeys ?? []).find((entry) => typeof env[entry] === 'string' && env[entry].trim().length > 0)
+          return key ? { kind: spec.kind, envKey: key, value: env[key].trim() } : null
+        }
+        const option = spec?.option
         if (typeof option !== 'string' || option.length === 0) return null
         const args = Array.isArray(agent?.args) ? agent.args.map((value) => String(value)) : []
         for (let index = 0; index < args.length; index++) {
@@ -2095,6 +2125,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         if (base.length === 0) return ''
         const selection = accountSelectionOf(agent, template)
         if (!selection) return base
+        if (template.account.kind === 'isolated-home') return base
         const quoted = quoteAccountArg(selection.value)
         if (template.account.kind === 'profile') return `${base} ${selection.option} ${quoted}`
         if (template.account.kind === 'config-dir') {
@@ -2837,11 +2868,21 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         h('div', { className: 'dshbb-mcpList', 'data-mcp-list': 'true' }, orderedMcpGroups.map((group, index) => mcpGroup(group, index))))
 
       const codexPane = h('div', { className: 'dshbb-group', 'data-provider-pane': nativeId },
-        card('status', t('providers.status'), h('div', { className: 'dshbb-statusRow' },
-          h('span', { className: 'dshbb-chip' }, codexVersion ?? t('providers.versionUnknown')),
-          h('span', { className: 'dshbb-chip', 'data-tone': codexAuthenticated ? 'ok' : 'warn' },
-            codexAuthenticated ? t('providers.authenticated') : t('providers.anonymous')),
-          h('span', { className: 'dshbb-path' }, codexStatus?.status?.home ?? ''))),
+        card('status', t('providers.status'), h('div', { className: 'dshbb-group' },
+          h('div', { className: 'dshbb-statusRow' },
+            h('span', { className: 'dshbb-chip' }, codexVersion ?? t('providers.versionUnknown')),
+            h('span', { className: 'dshbb-chip', 'data-tone': codexAuthenticated ? 'ok' : 'warn' },
+              codexAuthenticated ? t('providers.authenticated') : t('providers.anonymous')),
+            h('span', { className: 'dshbb-path' }, codexStatus?.status?.home ?? '')),
+          h('p', { className: 'dshbb-hint', 'data-codex-multi-hint': 'true' }, t('providers.codexMultiHint')),
+          h('div', { className: 'dshbb-agentActions' },
+            button(t('providers.addCodexAccount'), 'secondary', {
+              'data-size': 'small',
+              'data-codex-add-account': 'true',
+              disabled: saving,
+              title: t('providers.codexMultiHint'),
+              onClick: () => addAgentFromTemplate('codex-acp'),
+            })))),
         card('basics', t('providers.basics'), h('div', { className: 'dshbb-grid' },
           textField(t('providers.displayName'), codex.displayName, (value) => updateCodex({ displayName: value })),
           h('label', { className: 'dshbb-toggle' },
@@ -2888,17 +2929,26 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               ? (accountSelection
                 ? t('providers.account.configDir', { value: accountSelection.value })
                 : t('providers.account.default'))
-              : t('providers.account.shared')
+              : template?.account?.kind === 'isolated-home'
+                ? (accountSelection
+                  ? t('providers.account.home', { value: accountSelection.value })
+                  : t('providers.account.default'))
+                : t('providers.account.shared')
           const accountHint = template?.account?.kind === 'profile'
             ? t('providers.accountHint.profile')
             : template?.account?.kind === 'config-dir'
               ? t('providers.accountHint.configDir')
-              : t('providers.accountHint.shared')
+              : template?.account?.kind === 'isolated-home'
+                ? t(template.account.hint === 'codex-acp'
+                  ? 'providers.accountHint.codexAcp'
+                  : 'providers.accountHint.home')
+                : t('providers.accountHint.shared')
           const effectiveLogin = template ? effectiveLoginCommand(agent, template) : ''
+          const isolatedLogin = template?.account?.kind === 'isolated-home' && Boolean(accountSelection)
           const templateLoginHint = template?.id === 'claude-code'
             ? t('providers.template.claude-code.loginHint')
             : effectiveLogin
-              ? t('providers.loginRun', { command: effectiveLogin })
+              ? t(isolatedLogin ? 'providers.loginRunIsolated' : 'providers.loginRun', { command: effectiveLogin })
               : template?.loginHint || t('providers.loginUnavailable')
           const loginStateLabel = check?.login?.state === 'yes'
             ? t('providers.loginYes')
@@ -2950,7 +3000,10 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               }, `${t('providers.account')}: ${accountLabel}`),
               h('p', { className: 'dshbb-hint', 'data-agent-account-hint': 'true' }, accountHint),
               template.installCommand ? h('code', { className: 'dshbb-code' }, t('providers.installCommand', { command: template.installCommand })) : null,
-              template.loginCommand ? h('p', { className: 'dshbb-hint' }, t('providers.loginRun', { command: effectiveLogin })) : null,
+              template.loginCommand ? h('p', { className: 'dshbb-hint' },
+                isolatedLogin
+                  ? t('providers.loginRunIsolated', { command: effectiveLogin })
+                  : t('providers.loginRun', { command: effectiveLogin })) : null,
               template?.id === 'claude-code' ? h('p', { className: 'dshbb-hint' }, templateLoginHint) : null)
             : null,
             card('status', t('providers.status'), h('div', { className: 'dshbb-agentStatus' },

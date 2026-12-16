@@ -1479,6 +1479,7 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     agents: [
       { id: 'minimax-code', name: 'MiniMax Code', command: 'mcode', args: ['acp'], env: {}, models: [], enabled: true },
       { id: 'qoder-cn', name: 'Qoder CLI CN', command: 'qoderclicn', args: ['--acp'], env: {}, models: [], enabled: true },
+      { id: 'antigravity', name: 'Google Antigravity', command: 'agy', args: ['acp'], env: {}, models: [], enabled: true },
     ],
   }
   const providersPayload = {
@@ -1504,9 +1505,38 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     render(settings.component, props)
     await tick()
     let page = render(settings.component, props)
-    findBy(page, (node) => node.props?.['data-provider-row'] === 'minimax-code').props.onClick()
+
+    // Native Codex itself stays one route; its card offers adding a Codex ACP
+    // provider, each of which gets its own CODEX_HOME and sign-in.
+    assert.match(textOf(page), /one native route with one CODEX_HOME/)
+    const addCodex = findBy(page, (node) => node.props?.['data-codex-add-account'] === 'true')
+    assert.ok(addCodex, 'the native Codex card offers adding another Codex account')
+    addCodex.props.onClick()
     let pane = render(settings.component, props)
+    assert.equal(findBy(pane, (node) => node.props?.['data-provider-pane'])?.props['data-provider-pane'], 'codex-acp')
     let account = findBy(pane, (node) => node.props?.['data-agent-account'] !== undefined)
+    assert.equal(account?.props['data-agent-account'], 'isolated-home')
+    assert.equal(account?.props['data-agent-account-value'], 'C:/fake/backend-bridge/accounts/codex-acp')
+    assert.match(textOf(pane), /isolated home C:\/fake\/backend-bridge\/accounts\/codex-acp/)
+    assert.match(textOf(pane), /CODEX_HOME and sign-in/, 'the card explains the isolated Codex home')
+    assert.match(textOf(pane), /Press Sign-in to run codex login in a terminal with this account’s isolated environment/)
+    assert.ok(findBy(pane, (node) => node.props?.value === 'Codex ACP'))
+    assert.ok(findBy(pane, (node) => node.props?.value === 'codex-acp'))
+    findBy(pane, (node) => node.props?.['data-section-toggle'] === 'env:codex-acp').props.onClick()
+    pane = render(settings.component, props)
+    assert.ok(findBy(pane, (node) => node.type === 'textarea'
+      && node.props?.value === 'CODEX_HOME=C:/fake/backend-bridge/accounts/codex-acp'),
+    'the generated CODEX_HOME is editable in Environment')
+    findBy(pane, (node) => node.props?.['data-agent-add-account'] === 'codex-acp').props.onClick()
+    pane = render(settings.component, props)
+    assert.equal(findBy(pane, (node) => node.props?.['data-provider-pane'])?.props['data-provider-pane'], 'codex-acp-2')
+    account = findBy(pane, (node) => node.props?.['data-agent-account'] !== undefined)
+    assert.equal(account?.props['data-agent-account-value'], 'C:/fake/backend-bridge/accounts/codex-acp-2')
+    assert.ok(findBy(pane, (node) => node.props?.value === 'Codex ACP 2'))
+
+    findBy(page, (node) => node.props?.['data-provider-row'] === 'minimax-code').props.onClick()
+    pane = render(settings.component, props)
+    account = findBy(pane, (node) => node.props?.['data-agent-account'] !== undefined)
     assert.equal(account?.props['data-agent-account'], 'profile')
     assert.equal(account?.props['data-agent-account-value'], 'default')
     assert.match(textOf(pane), /CLI default account/, 'the first MiniMax provider uses the CLI default account')
@@ -1546,19 +1576,47 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
       'login hint targets the generated config folder')
     assert.ok(findBy(pane, (node) => node.props?.value === 'Qoder CLI CN 2'))
 
+    // Antigravity: first route keeps the default home; another account gets a
+    // private HOME/USERPROFILE and forced file-token storage.
+    findBy(pane, (node) => node.props?.['data-provider-row'] === 'antigravity').props.onClick()
+    pane = render(settings.component, props)
+    account = findBy(pane, (node) => node.props?.['data-agent-account'] !== undefined)
+    assert.equal(account?.props['data-agent-account'], 'isolated-home')
+    assert.equal(account?.props['data-agent-account-value'], 'default')
+    assert.match(textOf(pane), /CLI default account/)
+    findBy(pane, (node) => node.props?.['data-agent-add-account'] === 'antigravity').props.onClick()
+    pane = render(settings.component, props)
+    assert.equal(findBy(pane, (node) => node.props?.['data-provider-pane'])?.props['data-provider-pane'], 'antigravity-2')
+    account = findBy(pane, (node) => node.props?.['data-agent-account'] !== undefined)
+    assert.equal(account?.props['data-agent-account'], 'isolated-home')
+    assert.equal(account?.props['data-agent-account-value'], 'C:/fake/backend-bridge/accounts/antigravity-2')
+    assert.match(textOf(pane), /isolated home C:\/fake\/backend-bridge\/accounts\/antigravity-2/)
+    assert.match(textOf(pane), /HOME\/USERPROFILE and forces file-token storage/)
+    assert.match(textOf(pane), /Press Sign-in to run agy login in a terminal with this account’s isolated environment/)
+    assert.ok(findBy(pane, (node) => node.props?.value === 'Google Antigravity 2'))
+    findBy(pane, (node) => node.props?.['data-section-toggle'] === 'env:antigravity-2').props.onClick()
+    pane = render(settings.component, props)
+    assert.ok(findBy(pane, (node) => node.type === 'textarea'
+      && node.props?.value === [
+        'HOME=C:/fake/backend-bridge/accounts/antigravity-2',
+        'USERPROFILE=C:/fake/backend-bridge/accounts/antigravity-2',
+        'AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1',
+      ].join('\n')),
+    'the isolated environment is editable in Environment')
+
     // Templates without CLI account isolation keep sharing the default account
     // and say so instead of silently pretending to isolate.
-    findBy(pane, (node) => node.props?.['data-agent-template'] === 'true').props.onChange({ target: { value: 'antigravity' } })
+    findBy(pane, (node) => node.props?.['data-agent-template'] === 'true').props.onChange({ target: { value: 'kimi-code' } })
     pane = render(settings.component, props)
     account = findBy(pane, (node) => node.props?.['data-agent-account'] !== undefined)
     assert.equal(account?.props['data-agent-account'], 'shared')
     assert.equal(findBy(pane, (node) => node.props?.['data-agent-add-account']), undefined,
       'shared-account templates do not advertise a separate account button')
     assert.match(textOf(pane), /shared CLI default account/)
-    findBy(pane, (node) => node.props?.['data-agent-template'] === 'true').props.onChange({ target: { value: 'antigravity' } })
+    findBy(pane, (node) => node.props?.['data-agent-template'] === 'true').props.onChange({ target: { value: 'kimi-code' } })
     pane = render(settings.component, props)
-    assert.equal(findBy(pane, (node) => node.props?.['data-provider-pane'])?.props['data-provider-pane'], 'antigravity-2')
-    assert.ok(findBy(pane, (node) => node.props?.value === 'Google Antigravity 2'))
+    assert.equal(findBy(pane, (node) => node.props?.['data-provider-pane'])?.props['data-provider-pane'], 'kimi-code-2')
+    assert.ok(findBy(pane, (node) => node.props?.value === 'Kimi Code 2'))
     assert.equal(findBy(pane, (node) => node.props?.['data-agent-account'] !== undefined)?.props['data-agent-account'], 'shared')
 
     const before = formMutations.length
@@ -1573,6 +1631,10 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     const miniDefault = saved.find((agent) => agent.id === 'minimax-code')
     const qoder2 = saved.find((agent) => agent.id === 'qoder-cn-2')
     const agy2 = saved.find((agent) => agent.id === 'antigravity-2')
+    const codexFirst = saved.find((agent) => agent.id === 'codex-acp')
+    const codexSecond = saved.find((agent) => agent.id === 'codex-acp-2')
+    const agyDefault = saved.find((agent) => agent.id === 'antigravity')
+    const kimiShared = saved.find((agent) => agent.id === 'kimi-code-2')
     assert.deepEqual(miniDefault?.args, ['acp'], 'the first account keeps the default profile')
     assert.deepEqual(mini2?.args, ['acp', '--profile', 'minimax-code-2'])
     assert.equal(mini2?.template, 'minimax-code')
@@ -1581,8 +1643,23 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     assert.deepEqual(qoder2?.args, ['--config-dir', 'C:/fake/backend-bridge/accounts/qoder-cn-2', '--acp'])
     assert.equal(qoder2?.template, 'qoder-cn')
     assert.equal(qoder2?.name, 'Qoder CLI CN 2')
-    assert.deepEqual(agy2?.args, ['acp'], 'a shared-account template has no isolation arguments')
+    assert.equal(codexFirst?.template, 'codex-acp')
+    assert.equal(codexFirst?.name, 'Codex ACP')
+    assert.deepEqual(codexFirst?.args, [])
+    assert.deepEqual(codexFirst?.env, { CODEX_HOME: 'C:/fake/backend-bridge/accounts/codex-acp' })
+    assert.equal(codexSecond?.name, 'Codex ACP 2')
+    assert.deepEqual(codexSecond?.env, { CODEX_HOME: 'C:/fake/backend-bridge/accounts/codex-acp-2' })
+    assert.deepEqual(agyDefault?.env, {}, 'the default Antigravity route keeps the CLI default home')
     assert.equal(agy2?.template, 'antigravity')
+    assert.deepEqual(agy2?.args, ['acp'], 'Antigravity isolation lives in the environment, not in args')
+    assert.deepEqual(agy2?.env, {
+      HOME: 'C:/fake/backend-bridge/accounts/antigravity-2',
+      USERPROFILE: 'C:/fake/backend-bridge/accounts/antigravity-2',
+      AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1',
+    })
+    assert.equal(kimiShared?.template, 'kimi-code')
+    assert.deepEqual(kimiShared?.env, {}, 'a shared-account template has no isolation environment')
+    assert.deepEqual(kimiShared?.args, ['acp'])
   } finally {
     mutationDeferred = null
     globalThis.window = previousWindow
@@ -1590,4 +1667,3 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
 }
 
 console.log('client: ok')
-

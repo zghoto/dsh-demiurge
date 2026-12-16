@@ -1393,8 +1393,9 @@ profile 在 2026-12-13 被转成 `@deepseek-ai/dsh-mcp-manager/server` 行，旧
     `~/.minimax`；再次添加模板生成 `--profile <provider-id>`，使用 `~/.minimax-<id>`。
   - Qoder CLI / CN：`{ kind: 'config-dir', option: '--config-dir' }`。首个路由沿用 CLI
     默认配置；再次添加模板生成独立配置目录 `<agentAccountsDir>/<provider-id>`。
-  - 没有账号隔离参数的模板（Claude Code、Antigravity、Kimi Code、Grok Build）不伪造
-    隔离：重复添加仍共用 CLI 默认账号，模板卡片明确提示可手动填写 CLI 自己的参数/环境变量。
+  - 没有账号隔离参数的模板（0.10 时为 Claude Code、Antigravity、Kimi Code、Grok Build；
+    Antigravity 已在 0.11 加入独立主目录）不伪造隔离：重复添加仍共用 CLI 默认账号，模板卡片
+    明确提示可手动填写 CLI 自己的参数/环境变量。
   - 原生 Codex 仍是单一路由（单个 `CODEX_HOME`），不支持多账号 provider。
 - 设置页与行为：
   - 添加模板时若已有同模板 Agent：生成不重复的 id/名称（如 `minimax-code-2` /
@@ -1423,3 +1424,55 @@ profile 在 2026-12-13 被转成 `@deepseek-ai/dsh-mcp-manager/server` 行，旧
   `--config-dir ... status --output json` 自动建目录并返回 `logged_in: false`，
   `--config-dir ... --acp` 可作为 ACP 参数启动。未实际创建/登录第二个线上账号
   （避免替用户完成 OAuth 登录）。
+
+## 0.11.0 · Codex ACP 与 Antigravity 多账号
+
+- 新增模板 `codex-acp`（ACP 类型，`codex-acp` 命令）：官方
+  `@agentclientprotocol/codex-acp@2.16.1`，已在本机全局安装（`npm install -g
+  @agentclientprotocol/codex-acp`，同时安装其依赖 `@openai/codex@0.178.0`）。
+  - 每个 Codex ACP provider 永远隔离：自动生成 `env.CODEX_HOME =
+    <agentAccountsDir>/<provider-id>`，独立 ACP 路由、卡片、检测状态和模型列表；
+    原生 Codex 卡片仍是单一路由（默认 `~/.codex`），不新增原生 adapter 实例。
+  - 原生 Codex 卡片新增说明和「添加另一个 Codex 账号」按钮，直接添加 Codex ACP
+    provider；模板菜单也可选 Codex ACP（中文/英文文案同步）。
+  - 登录：`loginCommandFor` 返回 `codex login`；登录终端通过 `env` 获得该账号的
+    `CODEX_HOME`（Windows 进程环境继承，POSIX 额外在终端命令前 `env KEY='v'` 导出），
+    宿主登录路由在打开终端前为 `isolated-home` 账号创建主目录（0700）。
+  - 状态：模板新增 `statusCommand: ['codex','login','status']`，`runAgentCheck` 在
+    agent 自己的环境下执行，经 `loginStateFromStatusRun` 解析（`Logged in using
+    ChatGPT` → 已登录；`Authentication required`/`Not logged in` → 未登录）；ACP 探测
+    仍走真实 `codex-acp` 握手。
+- Antigravity 模板加入 `account: { kind:'isolated-home', homeEnvKeys:['HOME','USERPROFILE'],
+  extraEnv:{AGY_CLI_FORCE_FILE_TOKEN_STORAGE:'1'} }`：
+  - 首个路由沿用默认 CLI 主目录和现有登录；再次添加（模板菜单或卡片按钮）生成
+    `HOME`/`USERPROFILE` 指向 `<agentAccountsDir>/<provider-id>`，并强制文件 token
+    存储，避免 Windows 凭据管理器/系统 keyring 共用默认账号；登录、状态检测和 ACP
+    会话都带这份环境。
+  - 账号选择显示为「独立主目录 <path>」，提示说明环境变量可在「环境变量」中编辑。
+- 客户端：
+  - `accountSelectionOf` 支持 `isolated-home`（从 `HOME`/`USERPROFILE`/`CODEX_HOME`
+    读取，区分默认与独立）；`addAgentFromTemplate` 支持 `alwaysIsolated`（Codex ACP
+    首次也隔离）和环境生成；`nextAccountName` 支持 `Codex ACP 2` 等名称。
+  - 模板卡片账户标签/提示覆盖 `isolated-home`（Antigravity 与 Codex ACP 各自说明）；
+    登录提示为 `Press Sign-in to run <cmd> in a terminal with this account’s isolated
+    environment`；原生 Codex 卡片显示多账号说明与添加按钮。
+  - 共用默认账号的模板现为 Claude Code、Kimi Code、Grok Build；测试改用 `kimi-code`
+    验证重复添加仍共用账号。
+- 配置/测试：
+  - `/providers` 仍返回 `agentAccountsDir`；其语义扩展到 Qoder 配置目录、
+    Antigravity 独立 HOME 和 Codex ACP `CODEX_HOME`。
+  - `test-agent-check.mjs` 96 项：新增 Codex ACP/Antigravity 模板元数据、`isolated-home`
+    选择解析、签名区分、`codex login status` 环境与状态、Antigravity 状态探测环境、
+    Windows/POSIX 登录环境传递（含引号/非法 key 过滤）。`test-client.mjs` 新增原生
+    Codex 按钮生成 `codex-acp`/`codex-acp-2`、CODEX_HOME 生成与可编辑、Antigravity
+    默认账号与独立 `antigravity-2` 环境、保存断言；`test-host.mjs` 校验新模板和隔离
+    元数据。
+- 本机真实 CLI 验证（未完成任何新账号 OAuth 登录）：
+  - 原生 Codex（默认 `~/.codex`）通过真实 `codex-acp` 探测：已登录、53 个模型、
+    `ready`；`codex login status` 返回 `Logged in using ChatGPT`。
+  - 临时空 `CODEX_HOME`：`codex login status` 为未登录，真实 ACP 探测返回
+    `Authentication required`，归类 `needs-login`；空主目录状态探测不创建目录，登录
+    路由会预先创建。
+  - Antigravity 默认环境：`agy login --status` 已登录（用户现有账号）、ACP 版本 1.5.29；
+    临时私有 `HOME`/`USERPROFILE` + `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`：
+    `agy login --status` 报未登录，归类 `needs-login`；未在该环境执行真实 OAuth 授权。
