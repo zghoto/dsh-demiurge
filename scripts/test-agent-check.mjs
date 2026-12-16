@@ -2,7 +2,7 @@
 // with injected command/probe fakes, so nothing is installed or billed.
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -16,7 +16,11 @@ import {
   openLoginTerminal,
   checkAgentInput,
   loginCommandFor,
+  agentSignatureOf,
+  probeMinimaxOAuth,
+  loginStateFromStatusRun,
 } from '../lib/acp/agent-check.mjs'
+import { MAX_AGENT_CHECKS, readAgentChecks, writeAgentCheck } from '../lib/acp/check-store.mjs'
 
 let checks = 0
 const check = (label, condition, detail) => {
@@ -89,11 +93,14 @@ const runner = (handler) => async (argv, opts) => {
 {
   const seen = []
   const agent = { id: 'minimax-code', template: 'minimax-code', command: 'mcode', args: ['acp'], env: {} }
+  const emptyHome = mkdtempSync(join(tmpdir(), 'demiurge-check-empty-home-'))
   const checkResult = await runAgentCheck(agent, {
     resolve: () => '/fake/mcode',
     run: runner((argv) => { seen.push(argv); return { stdout: 'MiniMax Code 1.2.3\n' } }),
     probe: async (_agent, opts) => ({ ok: true, connected: true, models: 3, testRequested: opts.test }),
+    homeDir: emptyHome,
   })
+  rmSync(emptyHome, { recursive: true, force: true })
   check('program version is read from --version', seen.length === 1 && seen[0].join(' ') === 'mcode --version' && checkResult.program.version === 'MiniMax Code 1.2.3', { seen, version: checkResult.program.version })
   check('successful handshake is ready', checkResult.status === 'ready' && checkResult.probe.ok === true && checkResult.probe.models === 3, checkResult)
   check('unknown login state stays unknown', checkResult.login.state === 'unknown')
@@ -201,6 +208,130 @@ check('deriveAgentStatus is pure', deriveAgentStatus(null) === 'untested' && der
   check('terminal launch failures are reported', failed.ok === false && /no terminal/.test(failed.error), failed)
   const empty = await openLoginTerminal('', { spawnImpl })
   check('empty login command is rejected', empty.ok === false)
+}
+
+
+// ── check signatures and persisted store ──────────────────────────────────
+check('check signatures normalise trim and environment order',
+  agentSignatureOf({ template: '', command: ' mcode ', args: ['acp'], env: { B: '2', A: '1' } })
+  === agentSignatureOf({ template: null, command: 'mcode', args: ['acp'], env: { A: '1', B: '2' } }))
+check('check signatures change with each launch field',
+  agentSignatureOf({ command: 'mcode' }) !== agentSignatureOf({ command: 'mcode', template: 'minimax-code' })
+  && agentSignatureOf({ command: 'mcode', args: ['acp'] }) !== agentSignatureOf({ command: 'mcode', args: [] })
+  && agentSignatureOf({ command: 'mcode', env: { A: '1' } }) !== agentSignatureOf({ command: 'mcode', env: { A: '2' } }))
+{
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-check-store-'))
+  try {
+    const file = join(dir, 'nested', 'agent-checks.json')
+    check('a missing check store reads as empty', Object.keys(readAgentChecks(file)).length === 0)
+    check('a check is stored and read back', writeAgentCheck(file, 'sig-a', { status: 'ready', at: 't1' })
+      && readAgentChecks(file)['sig-a']?.status === 'ready')
+    writeAgentCheck(file, 'sig-a', { status: 'needs-login', at: 't2' })
+    writeAgentCheck(file, 'sig-b', { status: 'not-installed', at: 't3' })
+    const read = readAgentChecks(file)
+    check('the latest result replaces the same signature', read['sig-a']?.status === 'needs-login' && read['sig-b']?.status === 'not-installed', read)
+    for (let index = 0; index < MAX_AGENT_CHECKS + 4; index++) {
+      writeAgentCheck(file, `many-${index}`, { status: 'ready', at: String(index) })
+    }
+    const capped = readAgentChecks(file)
+    check('the store keeps at most MAX_AGENT_CHECKS entries',
+      Object.keys(capped).length === MAX_AGENT_CHECKS && !('sig-a' in capped) && `many-${MAX_AGENT_CHECKS + 3}` in capped,
+      Object.keys(capped).length)
+    writeFileSync(file, '{ broken json', 'utf8')
+    check('a corrupt store reads as empty instead of failing', Object.keys(readAgentChecks(file)).length === 0)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+// ── sign-in status: Qoder's JSON status command ───────────────────────────
+{
+  const seen = []
+  const agent = { id: 'qoder-cn', template: 'qoder-cn', command: 'qoderclicn', args: ['--acp'], env: {} }
+  const qoderRun = (statusJson, statusCode = 0) => runner((argv) => {
+    seen.push(argv)
+    if (argv.includes('status')) return { code: statusCode, stdout: statusJson, stderr: '' }
+    return { code: 0, stdout: '1.1.113\n', stderr: '' }
+  })
+  const signedIn = await runAgentCheck(agent, {
+    resolve: () => '/fake/qoderclicn',
+    run: qoderRun('{"logged_in":true,"username":"alice","version":"1.1.113"}'),
+    probe: async () => ({ ok: true, connected: true, models: 15 }),
+  })
+  check('Qoder status JSON reports who is signed in',
+    signedIn.login.state === 'yes' && signedIn.login.detail === 'Signed in as alice' && signedIn.status === 'ready', signedIn)
+  check('Qoder status command uses the JSON output flag',
+    seen.some((argv) => argv.join(' ') === 'qoderclicn status --output json'), seen)
+  check('Qoder templates use the status JSON probe',
+    AGENT_TEMPLATES.filter((entry) => entry.id.startsWith('qoder-')).every((entry) => entry.statusArgs?.join(' ') === 'status --output json'))
+
+  const signedOut = await runAgentCheck(agent, {
+    resolve: () => '/fake/qoderclicn',
+    run: qoderRun('{"logged_in":false,"version":"1.1.113"}'),
+    probe: async () => ({ ok: true, connected: true, models: 15 }),
+  })
+  check('Qoder status JSON logged_in:false requires sign-in even when the ACP handshake works',
+    signedOut.login.state === 'no' && signedOut.login.detail === 'not signed in' && signedOut.status === 'needs-login', signedOut)
+}
+check('JSON status also understands authenticated/username shapes',
+  loginStateFromStatusRun({ code: 0, stdout: '{"authenticated":true,"username":"bob"}', stderr: '' }).state === 'yes'
+  && loginStateFromStatusRun({ code: 0, stdout: '{"authenticated":true,"username":"bob"}', stderr: '' }).detail === 'Signed in as bob'
+  && loginStateFromStatusRun({ code: 0, stdout: '{"logged_in":false,"message":"token expired"}', stderr: '' }).detail === 'token expired')
+check('text status commands fall back to exit codes',
+  loginStateFromStatusRun({ code: 0, stdout: 'Signed in as x\n', stderr: '' }).state === 'yes'
+  && loginStateFromStatusRun({ code: 1, stdout: '', stderr: 'not signed in\n' }).state === 'no'
+  && loginStateFromStatusRun({ code: null, stdout: '', stderr: '', error: 'timed out after 10ms' }).state === 'unknown')
+
+// ── sign-in status: MiniMax's OAuth store ──────────────────────────────────
+{
+  const home = mkdtempSync(join(tmpdir(), 'demiurge-minimax-home-'))
+  const writeState = (dataDir, region, state, buildEnv = 'prod') => {
+    const dir = join(home, dataDir, 'auth', buildEnv, region, 'mcode-public')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'auth-state.json'), JSON.stringify({ schemaVersion: 2, storeKind: 'file', clientId: 'mcode-public', buildEnv, region, ...state }))
+  }
+  const writeRegion = (dataDir, region) => {
+    const dir = join(home, dataDir, 'preferences')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'mcode-region.json'), JSON.stringify({ version: 1, regions: { prod: region } }))
+  }
+  try {
+    const agent = { id: 'minimax-code', template: 'minimax-code', command: 'mcode', args: ['acp'], env: {} }
+    check('MiniMax template uses the OAuth state probe',
+      AGENT_TEMPLATES.find((entry) => entry.id === 'minimax-code')?.loginProbe === 'minimax-oauth')
+    check('no MiniMax auth state means unknown', probeMinimaxOAuth(agent, { homeDir: home }).state === 'unknown')
+    writeState('.minimax', 'cn', { status: 'authenticated', expiresAtMs: Date.now() + 3_600_000 })
+    writeRegion('.minimax', 'cn')
+    const signedIn = await runAgentCheck(agent, {
+      resolve: () => '/fake/mcode',
+      run: runner(() => ({ code: 0, stdout: '0.8.6\n' })),
+      probe: async () => ({ ok: true, connected: true, models: 5 }),
+      homeDir: home,
+    })
+    check('MiniMax authenticated auth-state reports signed in',
+      signedIn.login.state === 'yes' && /MiniMax OAuth/.test(signedIn.login.detail) && signedIn.status === 'ready', signedIn)
+    check('MiniMax direct probe reads the default profile', probeMinimaxOAuth(agent, { homeDir: home }).state === 'yes')
+
+    writeState('.minimax-work', 'en', { status: 'authenticated', expiresAtMs: Date.now() + 3_600_000 })
+    writeRegion('.minimax-work', 'en')
+    const profileAgent = { ...agent, args: ['acp', '--profile', 'work'] }
+    check('MiniMax --profile selects ~/.minimax-<name>', probeMinimaxOAuth(profileAgent, { homeDir: home }).state === 'yes')
+    check('MiniMax --profile=<name> also selects its own store',
+      probeMinimaxOAuth({ ...agent, args: ['acp', '--profile=work'] }, { homeDir: home }).state === 'yes')
+
+    writeState('.minimax', 'cn', { status: 'authenticated', expiresAtMs: Date.now() - 1_000 })
+    check('an expired MiniMax OAuth session needs sign-in',
+      probeMinimaxOAuth(agent, { homeDir: home }).state === 'no'
+      && /expired/.test(probeMinimaxOAuth(agent, { homeDir: home }).detail))
+    writeState('.minimax', 'cn', { status: 'anonymous' })
+    check('an anonymous MiniMax auth-state is signed out',
+      probeMinimaxOAuth(agent, { homeDir: home }).state === 'no')
+    writeState('.minimax', 'cn', { status: 'authorizing' })
+    check('an in-progress MiniMax auth-state stays unknown',
+      probeMinimaxOAuth(agent, { homeDir: home }).state === 'unknown')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
 }
 
 console.log(`agent-check: ${checks} checks passed`)

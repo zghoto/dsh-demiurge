@@ -1357,3 +1357,30 @@ profile 在 2026-12-13 被转成 `@deepseek-ai/dsh-mcp-manager/server` 行，旧
   返回可用与 1 个模型；未发送试跑提示词。MiniMax Code 的程序/版本检测通过（无登录状态
   探测）。其余第三方 CLI 未实机检测/试跑（避免消耗额度或打开终端）；各模板安装链接
   来自公开文档，Claude Code ACP 包与命令行行为以实际安装版本为准。
+
+## 0.9.1 · 检测状态持久化与 MiniMax / Qoder 登录探测
+
+- 真实登录探测补充：
+  - MiniMax Code 的 `mcode login` 没有状态参数，改为读取其 OAuth 状态文件
+    `~/.minimax/auth/<buildEnv>/<region>/mcode-public/auth-state.json`（遵守命令行的
+    `--profile <name>` → `~/.minimax-<name>`，默认 `~/.minimax`；有区域偏好文件时优先
+    该区域），`authenticated` 且未过期为已登录；不读取 token 文件。
+  - Qoder CLI / CN 模板增加 `statusArgs: ['status', '--output', 'json']`；解析
+    `logged_in` 布尔值与 `username`（已登录时显示 `Signed in as <username>`），非 JSON
+    输出退回退出码 0/1 判定。实测 `qoderclicn status -o json` 已登录/未登录均退出 0，
+    靠 `logged_in` 区分。
+- 检测结果持久化：新增 `lib/acp/check-store.mjs`，按 Agent 命令行签名
+  （`template`、trim 后 `command`、`args`、排序后的 `env`，设置页与后端同一规范化）
+  存入 `$DSH_HOME/backend-bridge/agent-checks.json`（最多 100 条，临时文件原子替换，
+  读写失败不影响检测）。`agent-detect` 成功后写入并返回 `signature`；
+  `GET /api/backend-bridge/providers` 返回 `agentChecks` 映射；设置页打开时合并到状态
+  表（本次会话新结果优先），关闭设置页或重启 DSH 后仍显示最近一次「可用 / 待登录 /
+  检测未通过 / 未安装」，修改命令/参数/环境/模板后签名改变回到待检测。
+  `agentChecksPath` 可覆盖文件位置。
+- 页面登录详情：`login.state` 为已登录或未登录时都显示 `login.detail`（例如账号名或
+  MiniMax OAuth 说明）。
+- 测试：`test-agent-check.mjs` 增加签名规范化、Qoder JSON / 文本退出码解析、MiniMax
+  OAuth 状态文件（默认、`--profile`、过期、匿名、进行中）、检测存储读写/覆盖/上限/
+  损坏容错；`test-host.mjs` 覆盖 `/providers` 的 `agentChecks` 与检测后持久化；
+  `test-client.mjs` 覆盖清空组件状态后重新打开仍从 `agentChecks` 恢复「可用」与已登录
+  详情。

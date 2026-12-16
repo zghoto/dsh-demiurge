@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { AGENT_TEMPLATES } from '../lib/acp/templates.mjs'
+import { agentSignatureOf } from '../lib/acp/agent-check.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 let entry
@@ -1289,15 +1290,17 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
   const detectCalls = []
   const loginCalls = []
   let detectQueue = []
-  const providersPayload = { nativeProviderId: 'codex-native', providers: [], agentTemplates: AGENT_TEMPLATES }
+  const providersPayload = { nativeProviderId: 'codex-native', providers: [], agentTemplates: AGENT_TEMPLATES, agentChecks: {} }
   const previousWindow = globalThis.window
   globalThis.window = {
     fetch: async (url, init) => {
       const text = String(url)
       if (text.includes('/api/backend-bridge/providers')) return { ok: true, json: async () => providersPayload }
       if (text.includes('/agent-detect')) {
-        detectCalls.push(JSON.parse(init.body))
-        return { ok: true, json: async () => ({ ok: true, check: detectQueue.shift() }) }
+        const body = JSON.parse(init.body)
+        detectCalls.push(body)
+        const check = detectQueue.shift()
+        return { ok: true, json: async () => ({ ok: true, check, signature: agentSignatureOf(body.agent) }) }
       }
       if (text.includes('/agent-login')) {
         loginCalls.push(JSON.parse(init.body))
@@ -1425,6 +1428,25 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     const addedAgent = saved.find((agent) => agent.id === 'antigravity')
     assert.ok(addedAgent && addedAgent.command === 'agy' && addedAgent.args?.[0] === 'acp' && addedAgent.template === 'antigravity',
       'the template-prefilled fields are saved and stay editable')
+
+    // Closing and reopening the settings page throws away React state; the
+    // providers route's stored checks must put the last result back under the
+    // same signature the page computes.
+    const savedSignature = agentSignatureOf({ command: 'mcode', args: ['acp'], env: {}, template: null })
+    providersPayload.agentChecks = {
+      [savedSignature]: { ...baseCheck, status: 'ready', login: { state: 'yes', detail: 'Signed in with MiniMax OAuth' } },
+    }
+    stateSlots.length = 0
+    render(settings.component, props)
+    await tick()
+    let reopened = render(settings.component, props)
+    findBy(reopened, (node) => node.props?.['data-provider-row'] === 'acp-one').props.onClick()
+    reopened = render(settings.component, props)
+    assert.equal(findBy(reopened, (node) => node.props?.['data-agent-status'])?.props['data-agent-status'], 'ready',
+      'a stored check under the same signature restores Ready after reopening the page')
+    assert.equal(findBy(reopened, (node) => node.props?.['data-agent-login-state'])?.props['data-agent-login-state'], 'yes')
+    assert.match(textOf(reopened), /Signed in with MiniMax OAuth/)
+    assert.match(textOf(reopened), /mcode 1\.2\.3/)
   } finally {
     mutationDeferred = null
     globalThis.window = previousWindow

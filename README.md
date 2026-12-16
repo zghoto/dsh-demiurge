@@ -83,14 +83,20 @@ plugin adds are the ones the host does not have:
   and **Test run** buttons and shows one of five states: Not installed, Not
   checked, Sign-in required, Check failed, or Ready. Check resolves the
   executable on PATH, reads its version, runs the template's sign-in status
-  probe where one exists (for example `agy login --status`), and opens a
-  throwaway ACP session in a temporary working directory without sending a
-  prompt. Test run sends one tiny prompt through the configured agent to verify
-  the account and model; it may consume a small amount of quota. Sign-in opens
-  the template's login command in a terminal and leaves the credentials with
-  the vendor CLI. The browser sends the staged fields, so unsaved edits are what
-  gets checked. Results are kept per command line and go back to Not checked
-  when command, arguments or environment change.
+  probe where one exists, and opens a throwaway ACP session in a temporary
+  working directory without sending a prompt. Probes include Antigravity's
+  `agy login --status`, Qoder's `status --output json` (reads `logged_in` and
+  the username), and MiniMax Code's OAuth state file under
+  `~/.minimax/auth/prod/<region>/mcode-public/auth-state.json` (honouring
+  `--profile`, since `mcode login` has no status flag). Test run sends one tiny
+  prompt through the configured agent to verify the account and model; it may
+  consume a small amount of quota. Sign-in opens the template's login command
+  in a terminal and leaves the credentials with the vendor CLI. The browser
+  sends the staged fields, so unsaved edits are what gets checked. Results are
+  stored per command line in `$DSH_HOME/backend-bridge/agent-checks.json`, so
+  closing and reopening the settings page or restarting DSH restores the last
+  checked state; editing command, arguments or environment goes back to Not
+  checked.
 - **Enable switch** — ACP agents have an Enabled checkbox. Turning it off keeps
   the agent and its settings but unregisters its model route on the next save;
   turning it back on restores the route without re-entering anything.
@@ -258,7 +264,12 @@ worth knowing:
   (`{ agent, action: 'detect' | 'test' }`) and sign-in terminal launch as
   `POST /api/backend-bridge/agent-login` (`{ agent }`). Both accept the staged
   agent fields from the settings page; detection never registers a route or
-  writes into the project directory.
+  writes into the project directory. `GET /api/backend-bridge/providers`
+  returns the stored checks as `agentChecks` keyed by the agent's command-line
+  signature.
+- `agentChecksPath` — where the last readiness check per agent signature is
+  stored so it survives closing the settings page and restarting DSH; `null`
+  uses `$DSH_HOME/backend-bridge/agent-checks.json`.
 
   Qoder publishes two packages at the same version with separate accounts:
   `@qoder-ai/qodercli` (international) and `@qodercn-ai/qoderclicn` (China, phone

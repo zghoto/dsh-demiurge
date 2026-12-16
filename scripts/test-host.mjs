@@ -184,10 +184,13 @@ const run = (adapter) => collect(adapter.stream({
     get(name) { return this[name] },
     effect,
   }
+  const hostCheckDir = mkdtempSync(join(tmpdir(), 'bridge-host-routes-'))
+  const agentChecksPath = join(hostCheckDir, 'agent-checks.json')
   apply(ctx, {
     providerId: 'codex-native',
     modelDisabled: { 'qoder-cn': ['model-x'] },
     modelOrder: { 'qoder-cn': ['model-b', 'model-a'] },
+    agentChecksPath,
   })
   const route = routes.get('/api/backend-bridge/quota')
   check('the quota route uses the authenticated connection fetch pipeline', route?.methods?.length === 1
@@ -230,6 +233,9 @@ const run = (adapter) => collect(adapter.stream({
     providersPayload?.agentTemplates?.find((template) => template.id === 'codex')?.kind === 'native'
     && providersPayload?.agentTemplates?.find((template) => template.id === 'minimax-code')?.kind === 'acp',
     providersPayload?.agentTemplates)
+  check('the providers payload carries the persisted check map',
+    providersPayload?.agentChecks && typeof providersPayload.agentChecks === 'object'
+    && Object.keys(providersPayload.agentChecks).length === 0, providersPayload?.agentChecks)
   const detectRoute = routes.get('/api/backend-bridge/agent-detect')
   check('the optional detect route is a buffered POST',
     detectRoute?.methods?.[0] === 'POST' && detectRoute?.requestBody === 'buffered', [...routes.keys()])
@@ -244,7 +250,13 @@ const run = (adapter) => collect(adapter.stream({
   const missingCheck = await detectMissing.json()
   check('detect reports a missing program without starting an ACP session',
     detectMissing.status === 200 && missingCheck?.check?.status === 'not-installed'
-    && missingCheck?.check?.program?.found === false, missingCheck)
+    && missingCheck?.check?.program?.found === false && typeof missingCheck?.signature === 'string', missingCheck)
+  const providersAfterCheck = await (await providersRoute.fetch(
+    new Request('http://host/api/backend-bridge/providers'))).json()
+  check('a check is stored under its signature for the next settings open',
+    providersAfterCheck?.agentChecks?.[missingCheck.signature]?.status === 'not-installed'
+    && providersAfterCheck.agentChecks[missingCheck.signature].at === missingCheck.check.at,
+    providersAfterCheck?.agentChecks)
   const loginRoute = routes.get('/api/backend-bridge/agent-login')
   check('the login route is a buffered POST',
     loginRoute?.methods?.[0] === 'POST' && loginRoute?.requestBody === 'buffered', [...routes.keys()])
@@ -271,6 +283,7 @@ const run = (adapter) => collect(adapter.stream({
     && modelState?.disabled?.['qoder-cn']?.[0] === 'model-x'
     && modelState?.order?.['qoder-cn']?.[0] === 'model-b'
     && modelState?.order?.['qoder-cn']?.[1] === 'model-a', modelState)
+  rmSync(hostCheckDir, { recursive: true, force: true })
 }
 
 // The Host moved the model catalog from `sessionController.modelCatalog()` to

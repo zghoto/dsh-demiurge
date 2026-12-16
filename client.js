@@ -1792,6 +1792,11 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             if (!cancelled && payload) {
               setProviders(payload)
               if (Array.isArray(payload.agentTemplates)) setAgentTemplates(payload.agentTemplates)
+              // Last stored check per command line; results from this session
+              // win if a request is already in flight or newer.
+              if (payload.agentChecks && typeof payload.agentChecks === 'object' && !Array.isArray(payload.agentChecks)) {
+                setAgentChecks((current) => ({ ...payload.agentChecks, ...current }))
+              }
             }
           } catch {
             // The pane still edits config when the status read fails.
@@ -1974,11 +1979,15 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       // Readiness state is keyed by the command line it was measured for: an
       // edit to command/args/env goes back to "not checked" instead of showing a
       // stale result for a different executable.
+      // Must match `agentSignatureOf` in lib/acp/agent-check.mjs: stored check
+      // results are filed under this exact string.
       const agentSignature = (agent) => JSON.stringify({
-        template: agent?.template ?? null,
-        command: agent?.command ?? '',
-        args: Array.isArray(agent?.args) ? agent.args : [],
-        env: Object.entries(agent?.env ?? {}).sort(([a], [b]) => a.localeCompare(b)),
+        template: typeof agent?.template === 'string' && agent.template.length > 0 ? agent.template : null,
+        command: typeof agent?.command === 'string' ? agent.command.trim() : '',
+        args: Array.isArray(agent?.args) ? agent.args.map((value) => String(value)) : [],
+        env: Object.entries(agent?.env ?? {})
+          .filter(([key, value]) => typeof key === 'string' && typeof value === 'string')
+          .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),
       })
       const templateOf = (agent) => {
         if (typeof agent?.template === 'string') {
@@ -2039,7 +2048,12 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           })
           const payload = await response.json().catch(() => ({}))
           if (!response.ok || !payload?.check) throw new Error(payload?.error || `HTTP ${response.status}`)
-          setAgentChecks((current) => ({ ...current, [signature]: payload.check }))
+          const storedSignature = typeof payload.signature === 'string' ? payload.signature : signature
+          setAgentChecks((current) => {
+            const next = { ...current, [storedSignature]: payload.check }
+            if (signature !== storedSignature) next[signature] = payload.check
+            return next
+          })
         } catch (error) {
           setAgentNotices((current) => ({
             ...current,
@@ -2773,7 +2787,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             } else {
               if (check.program?.error) statusDetails.push(check.program.error)
               if (Number.isInteger(check.probe?.models)) statusDetails.push(t('providers.probeModels', { count: check.probe.models }))
-              if (check.login?.state === 'no' && check.login.detail) statusDetails.push(`${t('providers.signIn')}: ${check.login.detail}`)
+              if (check.login?.state !== 'unknown' && check.login?.detail) statusDetails.push(check.login.detail)
               if (check.test?.state === 'passed') {
                 statusDetails.push(check.test.reply
                   ? t('providers.testPassed', { reply: check.test.reply })
