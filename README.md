@@ -72,6 +72,28 @@ plugin adds are the ones the host does not have:
   own fields. The environment card is collapsible and starts closed, so the
   model list is not pushed off the page. Everything is written through one
   revision-fenced settings mutation.
+- **Agent templates** — the Add provider control is a template menu: Codex
+  (selects the built-in native route), Claude Code (via the
+  `claude-code-acp` adapter), Google Antigravity, Kimi Code, MiniMax Code, Grok
+  Build, Qoder CLI and Qoder CLI CN. Choosing one prefills the name, command,
+  arguments and template hints; every field stays editable, and a custom blank
+  ACP agent is still one click away. Existing agents created before templates
+  existed match their template by command line for hints.
+- **Readiness checks** — each ACP agent's status card has **Check**, **Sign in**
+  and **Test run** buttons and shows one of five states: Not installed, Not
+  checked, Sign-in required, Check failed, or Ready. Check resolves the
+  executable on PATH, reads its version, runs the template's sign-in status
+  probe where one exists (for example `agy login --status`), and opens a
+  throwaway ACP session in a temporary working directory without sending a
+  prompt. Test run sends one tiny prompt through the configured agent to verify
+  the account and model; it may consume a small amount of quota. Sign-in opens
+  the template's login command in a terminal and leaves the credentials with
+  the vendor CLI. The browser sends the staged fields, so unsaved edits are what
+  gets checked. Results are kept per command line and go back to Not checked
+  when command, arguments or environment change.
+- **Enable switch** — ACP agents have an Enabled checkbox. Turning it off keeps
+  the agent and its settings but unregisters its model route on the next save;
+  turning it back on restores the route without re-entering anything.
 - **Executable agents** — add any ACP-compatible executable on the plugin's own
   row in the settings dialog's navigation; it becomes a normal provider/model
   route. Everything the composer shows comes from the agent's own `session/new`:
@@ -221,10 +243,22 @@ worth knowing:
 - `acpIdleShutdownMs` — how long an ACP executable session stays resident after
   its last turn. `0` keeps it until the plugin unloads.
 - `agents` — ACP executable entries (`id`, `name`, `command`, `args`, `env`,
-  `models`). Edit this list under Settings → Executable agents. `models` is only
-  a fallback: an agent that advertises models in its `session/new` response wins.
+  `models`, `enabled`, `template`). Edit this list under Settings → Executable
+  agents. `models` is only a fallback: an agent that advertises models in its
+  `session/new` response wins. `enabled: false` keeps the entry configured but
+  skips registering it as a route. `template` is the common-agent template that
+  prefilled the row; it is only used to show install/sign-in hints and choose
+  the sign-in command, and the actual command line always wins for launching.
+  The Add provider menu offers Codex (native route), Claude Code, Google
+  Antigravity, Kimi Code, MiniMax Code, Grok Build, Qoder CLI and Qoder CLI CN.
   Shipped defaults: MiniMax Code (`mcode acp`), Qoder CLI (`qodercli --acp`) and
   Qoder CLI CN (`qoderclicn --acp`).
+
+  The readiness check is exposed as `POST /api/backend-bridge/agent-detect`
+  (`{ agent, action: 'detect' | 'test' }`) and sign-in terminal launch as
+  `POST /api/backend-bridge/agent-login` (`{ agent }`). Both accept the staged
+  agent fields from the settings page; detection never registers a route or
+  writes into the project directory.
 
   Qoder publishes two packages at the same version with separate accounts:
   `@qoder-ai/qodercli` (international) and `@qodercn-ai/qoderclicn` (China, phone
@@ -258,6 +292,7 @@ npm test             # every suite; spends no Codex quota
 npm run test:mapper   # replays scripts/fixtures/*.jsonl through the mapper
 npm run test:approval # approval mapping, grants, and idle-timeout regression
 npm run test:host     # host routes, process lifetime, heap guard
+npm run test:agent-check # agent templates, readiness checks, login launcher
 npm run test:mcp      # every agent's MCP config format, round trip, conflicts
 npm run test:host-monitor # heap and event-loop sampling contract
 npm run test:acp      # ACP executable adapter, settings registration, permissions

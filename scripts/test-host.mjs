@@ -216,6 +216,45 @@ const run = (adapter) => collect(adapter.stream({
   check('the native provider id is reported for exclusion from the DSH host group',
     agentsPayload?.nativeProviderId === 'codex-native', agentsPayload)
 
+  // Common agent templates and optional readiness checks are served beside
+  // the provider list; detecting a missing binary needs no ACP runtime.
+  const providersRoute = routes.get('/api/backend-bridge/providers')
+  check('the providers route is registered as a buffered GET',
+    providersRoute?.methods?.[0] === 'GET' && providersRoute?.requestBody === 'buffered', providersRoute)
+  const providersPayload = await (await providersRoute.fetch(new Request('http://host/api/backend-bridge/providers'))).json()
+  check('the providers payload carries installable agent templates',
+    ['codex', 'claude-code', 'antigravity', 'kimi-code', 'minimax-code', 'grok-build'].every((id) =>
+      providersPayload?.agentTemplates?.some((template) => template.id === id)),
+    providersPayload?.agentTemplates?.map((template) => template.id))
+  check('the Codex template is the native route, not an ACP row',
+    providersPayload?.agentTemplates?.find((template) => template.id === 'codex')?.kind === 'native'
+    && providersPayload?.agentTemplates?.find((template) => template.id === 'minimax-code')?.kind === 'acp',
+    providersPayload?.agentTemplates)
+  const detectRoute = routes.get('/api/backend-bridge/agent-detect')
+  check('the optional detect route is a buffered POST',
+    detectRoute?.methods?.[0] === 'POST' && detectRoute?.requestBody === 'buffered', [...routes.keys()])
+  const detectBad = await detectRoute.fetch(new Request('http://host/api/backend-bridge/agent-detect', {
+    method: 'POST', body: JSON.stringify({ agent: { id: 'x', command: '' } }),
+  }))
+  check('detect rejects an incomplete agent payload', detectBad.status === 400, detectBad.status)
+  const detectMissing = await detectRoute.fetch(new Request('http://host/api/backend-bridge/agent-detect', {
+    method: 'POST',
+    body: JSON.stringify({ agent: { id: 'missing', name: 'Missing', command: 'demiurge-no-such-executable-xyz', args: [], env: {}, template: null }, action: 'detect' }),
+  }))
+  const missingCheck = await detectMissing.json()
+  check('detect reports a missing program without starting an ACP session',
+    detectMissing.status === 200 && missingCheck?.check?.status === 'not-installed'
+    && missingCheck?.check?.program?.found === false, missingCheck)
+  const loginRoute = routes.get('/api/backend-bridge/agent-login')
+  check('the login route is a buffered POST',
+    loginRoute?.methods?.[0] === 'POST' && loginRoute?.requestBody === 'buffered', [...routes.keys()])
+  const loginNone = await loginRoute.fetch(new Request('http://host/api/backend-bridge/agent-login', {
+    method: 'POST', body: JSON.stringify({ agent: { id: 'custom', command: 'my-agent', args: [], env: {} } }),
+  }))
+  const loginNonePayload = await loginNone.json()
+  check('login refuses a custom agent with no known login command',
+    loginNone.status === 400 && /no login command/.test(String(loginNonePayload?.error)), loginNonePayload)
+
   // Tool mirroring is gone; MCP configuration sync takes its place.
   check('no host tool list is served any more', !routes.has('/api/backend-bridge/host-tools'),
     [...routes.keys()])

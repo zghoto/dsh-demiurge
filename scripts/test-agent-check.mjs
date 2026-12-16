@@ -1,0 +1,206 @@
+// Agent templates, readiness checks, and the login launcher: pure unit tests
+// with injected command/probe fakes, so nothing is installed or billed.
+import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  AGENT_TEMPLATES,
+  templateForAgent,
+  deriveAgentStatus,
+  runAgentCheck,
+  isLoginError,
+  resolveProgram,
+  runCommand,
+  openLoginTerminal,
+  checkAgentInput,
+  loginCommandFor,
+} from '../lib/acp/agent-check.mjs'
+
+let checks = 0
+const check = (label, condition, detail) => {
+  checks++
+  if (!condition) throw new Error(`FAIL ${label}${detail === undefined ? '' : ` -> ${JSON.stringify(detail)}`}`)
+}
+const ok = (label, fn) => Promise.resolve().then(fn).then(() => { checks++; }, (error) => { throw new Error(`FAIL ${label}: ${error.stack ?? error}`) })
+
+// ── template catalog ───────────────────────────────────────────────────────
+for (const id of ['codex', 'claude-code', 'antigravity', 'kimi-code', 'minimax-code', 'grok-build', 'qoder-cli', 'qoder-cn']) {
+  check(`catalog has ${id}`, AGENT_TEMPLATES.some((entry) => entry.id === id))
+}
+const minimax = AGENT_TEMPLATES.find((entry) => entry.id === 'minimax-code')
+check('templates carry command and args', minimax.command === 'mcode' && minimax.args.join(' ') === 'acp', minimax)
+check('MiniMax template carries install and login hints', typeof minimax.installUrl === 'string' && typeof minimax.loginCommand === 'string')
+check('templates stay immutable', Object.isFrozen(minimax) && Object.isFrozen(minimax.args))
+check('explicit template wins', templateForAgent({ template: 'antigravity', command: 'whatever', args: [] })?.id === 'antigravity')
+check('pre-template configs match by command line',
+  templateForAgent({ command: 'mcode', args: ['acp'] })?.id === 'minimax-code')
+check('pre-template configs with an absolute command path still match',
+  templateForAgent({ command: 'C:\\Program Files\\MiniMax\\mcode.cmd', args: ['acp'] })?.id === 'minimax-code')
+check('edited commands fall back to no template',
+  templateForAgent({ command: 'mcode', args: ['--other'] }) === null)
+check('explicit template survives command edits',
+  templateForAgent({ template: 'minimax-code', command: 'mcode-custom', args: ['x'] })?.id === 'minimax-code')
+check('native Codex template is marked native',
+  AGENT_TEMPLATES.find((entry) => entry.id === 'codex')?.kind === 'native')
+check('login command comes from the template',
+  loginCommandFor({ template: 'minimax-code', command: 'mcode' }) === 'mcode login')
+check('custom agents have no login command', loginCommandFor({ command: 'my-agent', args: [] }) === null)
+
+// ── input validation ───────────────────────────────────────────────────────
+check('invalid agent payloads are rejected', checkAgentInput(null) === null && checkAgentInput({ id: 'x', command: '' }) === null && checkAgentInput({ id: '', command: 'x' }) === null)
+{
+  const parsed = checkAgentInput({ id: ' x ', name: 'X', command: ' mcode ', args: ['acp', 7], env: { A: '1', B: 2 }, template: 'minimax-code' })
+  check('payload validation trims and keeps string fields',
+    parsed.id === 'x' && parsed.command === 'mcode' && parsed.args.length === 1 && parsed.env.A === '1' && !('B' in parsed.env) && parsed.template === 'minimax-code', parsed)
+}
+
+// ── login error classification ─────────────────────────────────────────────
+check('auth errors are recognised',
+  ['Please log in first', 'Authentication required', 'HTTP 401 Unauthorized', 'not logged in', '请先登录'].every(isLoginError))
+check('ordinary failures are not auth errors', !isLoginError('handshake exploded') && !isLoginError('timed out'))
+
+// ── program resolution ─────────────────────────────────────────────────────
+{
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-check-path-'))
+  try {
+    writeFileSync(join(dir, 'fake-agent.cmd'), '@echo off\r\n')
+    const found = resolveProgram('fake-agent', { PATH: dir, PATHEXT: '.CMD' }, { platform: 'win32' })
+    check('Windows PATH/PATHEXT lookup finds a .cmd shim', typeof found === 'string' && found.toLowerCase().endsWith('fake-agent.cmd'), found)
+    check('missing commands resolve to null', resolveProgram('definitely-not-there', { PATH: dir }, { platform: 'win32' }) === null)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+// ── runCommand ─────────────────────────────────────────────────────────────
+await ok('runCommand collects output from a real child', async () => {
+  const out = await runCommand([process.execPath, '-e', "process.stdout.write('hello')"], { timeoutMs: 5_000 })
+  check('real child stdout', out.code === 0 && out.stdout === 'hello', out)
+  check('real child no error', out.error === null && out.timedOut === false, out)
+})
+
+// ── check results and status mapping ───────────────────────────────────────
+const runner = (handler) => async (argv, opts) => {
+  const result = await handler(argv, opts)
+  return { code: 0, stdout: '', stderr: '', timedOut: false, error: null, ...result }
+}
+{
+  const seen = []
+  const agent = { id: 'minimax-code', template: 'minimax-code', command: 'mcode', args: ['acp'], env: {} }
+  const checkResult = await runAgentCheck(agent, {
+    resolve: () => '/fake/mcode',
+    run: runner((argv) => { seen.push(argv); return { stdout: 'MiniMax Code 1.2.3\n' } }),
+    probe: async (_agent, opts) => ({ ok: true, connected: true, models: 3, testRequested: opts.test }),
+  })
+  check('program version is read from --version', seen.length === 1 && seen[0].join(' ') === 'mcode --version' && checkResult.program.version === 'MiniMax Code 1.2.3', { seen, version: checkResult.program.version })
+  check('successful handshake is ready', checkResult.status === 'ready' && checkResult.probe.ok === true && checkResult.probe.models === 3, checkResult)
+  check('unknown login state stays unknown', checkResult.login.state === 'unknown')
+}
+{
+  const seen = []
+  const agent = { id: 'agy', template: 'antigravity', command: 'agy', args: ['acp'], env: {} }
+  const checkResult = await runAgentCheck(agent, {
+    resolve: () => '/fake/agy',
+    run: runner((argv) => {
+      seen.push(argv)
+      if (argv.includes('--status')) return { code: 1, stdout: '', stderr: 'not signed in\n' }
+      return { stdout: 'agy 0.4.2\n' }
+    }),
+    probe: async () => ({ ok: true, connected: true, models: 2 }),
+  })
+  check('template statusArgs are used for sign-in state', seen.some((argv) => argv.join(' ') === 'agy login --status'), seen)
+  check('exit 1 from login status means needs-login', checkResult.login.state === 'no' && checkResult.status === 'needs-login', checkResult)
+  check('statusArgs do not replace the version read', seen[0].join(' ') === 'agy --version', seen)
+}
+{
+  const agent = { id: 'x', command: '/fake/x', args: [], env: {} }
+  const missing = await runAgentCheck(agent, { resolve: () => null, probe: async () => { throw new Error('should not run') } })
+  check('missing program short-circuits the probe', missing.status === 'not-installed' && missing.program.found === false && missing.probe === null, missing)
+}
+{
+  const agent = { id: 'x', command: '/fake/x', args: [], env: {} }
+  const failed = await runAgentCheck(agent, {
+    resolve: () => '/fake/x',
+    run: runner(() => ({ stdout: 'x 1.0\n' })),
+    probe: async () => ({ ok: false, connected: false, error: 'handshake exploded' }),
+  })
+  check('non-auth handshake failure is failed', failed.status === 'failed' && failed.login.state === 'unknown' && failed.probe.error === 'handshake exploded', failed)
+}
+{
+  const agent = { id: 'x', command: '/fake/x', args: [], env: {} }
+  const auth = await runAgentCheck(agent, {
+    resolve: () => '/fake/x',
+    run: runner(() => ({ stdout: 'x 1.0\n' })),
+    probe: async () => ({ ok: false, connected: false, error: 'Please log in first' }),
+  })
+  check('auth handshake failure becomes needs-login', auth.status === 'needs-login' && auth.login.state === 'no', auth)
+}
+
+// ── test run ───────────────────────────────────────────────────────────────
+{
+  let calledWith = null
+  const agent = { id: 'x', command: '/fake/x', args: [], env: {} }
+  const passed = await runAgentCheck(agent, {
+    test: true,
+    resolve: () => '/fake/x',
+    run: runner(() => ({ stdout: 'x 1.0\n' })),
+    probe: async (_agent, opts) => { calledWith = opts.test; return { ok: true, connected: true, models: 1, reply: 'ok', stopReason: 'end_turn', durationMs: 42 } },
+  })
+  check('test action forwards test:true to the probe', calledWith === true)
+  check('passed test is ready and keeps the reply', passed.status === 'ready' && passed.test.state === 'passed' && passed.test.reply === 'ok' && passed.test.durationMs === 42, passed)
+}
+{
+  const failed = await runAgentCheck({ id: 'x', command: '/fake/x', args: [], env: {} }, {
+    test: true,
+    resolve: () => '/fake/x',
+    run: runner(() => ({ stdout: 'x 1.0\n' })),
+    probe: async () => ({ ok: false, connected: true, error: 'Authentication required: no API key' }),
+  })
+  check('test auth failure is needs-login',
+    failed.status === 'needs-login' && failed.test.state === 'failed' && failed.test.loginRequired === true, failed)
+}
+{
+  const failed = await runAgentCheck({ id: 'x', command: '/fake/x', args: [], env: {} }, {
+    test: true,
+    resolve: () => '/fake/x',
+    run: runner(() => ({ stdout: 'x 1.0\n' })),
+    probe: async () => ({ ok: false, connected: true, error: 'model not supported' }),
+  })
+  check('test model failure is failed', failed.status === 'failed' && failed.test.loginRequired === false, failed)
+}
+{
+  const noProbe = await runAgentCheck({ id: 'x', command: '/fake/x', args: [], env: {} }, {
+    test: true,
+    resolve: () => '/fake/x',
+    run: runner(() => ({ stdout: 'x 1.0\n' })),
+  })
+  check('test without an ACP runtime fails readably', noProbe.status === 'failed' && /unavailable/.test(noProbe.test.error), noProbe)
+}
+check('deriveAgentStatus is pure', deriveAgentStatus(null) === 'untested' && deriveAgentStatus({ program: { found: false } }) === 'not-installed')
+
+// ── login launcher ─────────────────────────────────────────────────────────
+{
+  const calls = []
+  const spawnImpl = (command, args, options) => {
+    calls.push({ command, args, options })
+    const child = new EventEmitter()
+    child.unref = () => {}
+    setImmediate(() => child.emit('spawn'))
+    return child
+  }
+  const win = await openLoginTerminal('mcode login', { platform: 'win32', spawnImpl, env: { ComSpec: 'cmd.exe' } })
+  check('Windows login opens cmd with the template login command',
+    win.ok === true && calls[0].command === 'cmd.exe' && calls[0].args.join(' ').includes('mcode login'), calls[0])
+  const mac = await openLoginTerminal('agy login', { platform: 'darwin', spawnImpl })
+  check('macOS login uses Terminal via osascript',
+    mac.ok === true && calls[1].command === 'osascript' && calls[1].args.join(' ').includes('agy login'), calls[1])
+  const failSpawn = () => { const child = new EventEmitter(); child.unref = () => {}; setImmediate(() => child.emit('error', new Error('no terminal'))); return child }
+  const failed = await openLoginTerminal('mcode login', { platform: 'linux', spawnImpl: failSpawn })
+  check('terminal launch failures are reported', failed.ok === false && /no terminal/.test(failed.error), failed)
+  const empty = await openLoginTerminal('', { spawnImpl })
+  check('empty login command is rejected', empty.ok === false)
+}
+
+console.log(`agent-check: ${checks} checks passed`)

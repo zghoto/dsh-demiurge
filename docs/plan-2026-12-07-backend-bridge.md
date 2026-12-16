@@ -1327,3 +1327,33 @@ profile 在 2026-12-13 被转成 `@deepseek-ai/dsh-mcp-manager/server` 行，旧
   未列出的服务器按后端顺序排在末尾。MCP 页有改动时头部出现「保存」按钮，不必切回
   智能体提供方页。
 - `scripts/test-client.mjs`：首尾箭头禁用、下移交换、保存写入 `mcpOrder`。
+
+## 0.9.0 · Agent 模板、检测/登录/试跑与启停开关
+
+- 模板目录 `lib/acp/templates.mjs`：Codex（原生路由）、Claude Code（`claude-code-acp`）、
+  Google Antigravity、Kimi Code、MiniMax Code、Grok Build、Qoder CLI / CN。新建提供方
+  入口改为模板选择器；选择 ACP 模板会预填名称、命令、参数并记录 `template`，字段仍可
+  编辑；Codex 模板只恢复/选中原生路由；仍可新建自定义空 Agent。旧配置里没有
+  `template` 的 Agent 按命令行匹配模板以显示提示。
+- 后端可选检测 `lib/acp/agent-check.mjs`：`resolveProgram` 按 PATH/PATHEXT 查找程序，
+  `runCommand` 读取版本；模板带 `statusArgs` 时（如 `agy login --status`）读取退出码
+  判断登录状态，其余模板登录状态为未知；`AcpAdapter.checkAgent` 在临时目录开启一次
+  ACP 握手，`test` 模式再发送一条最小提示词并收集回复/错误，超时清理子进程与临时
+  目录。认证类错误归类为登录问题。
+- 路由：`GET /api/backend-bridge/providers` 追加 `agentTemplates`；新增
+  `POST /api/backend-bridge/agent-detect`（`{ agent, action: 'detect' | 'test' }`）与
+  `POST /api/backend-bridge/agent-login`（按模板登录命令打开终端）。两者接收设置页
+  草稿字段并校验，不需要先保存。
+- 设置页：ACP Agent 的状态卡显示五态（待检测 / 未安装 / 待登录 / 检测未通过 / 可用），
+  提供「检测」「登录」「试跑」按钮；状态按命令行签名缓存，修改命令/参数/环境后回到
+  待检测。基础卡片新增启停开关，写入 Agent 的 `enabled`；后端原本已有 `enabled !==
+  false` 过滤，保存后即注销/恢复路由，配置不删除。模板区显示说明、安装链接/命令与
+  登录命令提示。中英文文案同步补齐。
+- 测试：新增 `scripts/test-agent-check.mjs`（模板目录、输入校验、PATH 查找、版本/登录
+  状态、握手/试跑成功与失败、终端启动参数），`test-host.mjs` 覆盖模板清单、检测路由
+  缺程序结果与无登录命令拒绝，`test-acp.mjs` 覆盖 `checkAgent` 握手/试跑/启动失败，
+  `test-client.mjs` 覆盖模板预填、五态显示、登录提示、启停开关保存。
+- 实测：本机 Antigravity CLI 的只读检测（版本、`login --status` 与 ACP 握手）通过，
+  返回可用与 1 个模型；未发送试跑提示词。MiniMax Code 的程序/版本检测通过（无登录状态
+  探测）。其余第三方 CLI 未实机检测/试跑（避免消耗额度或打开终端）；各模板安装链接
+  来自公开文档，Claude Code ACP 包与命令行行为以实际安装版本为准。

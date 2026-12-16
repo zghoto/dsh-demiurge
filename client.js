@@ -93,6 +93,54 @@ window.__ModuleLoader__.load({
       'providers.launchArgsHint': 'Extra arguments passed to codex app-server, one per line.',
       'providers.envHint': 'Extra environment for the child process, one KEY=VALUE per line.',
       'providers.modelsHint': 'Only a fallback: an agent that advertises models in session/new wins.',
+      'providers.enabled': 'Enabled',
+      'providers.enabledHint': 'Disabled agents stay configured but are not registered as routes.',
+      'providers.status.untested': 'Not checked',
+      'providers.status.notInstalled': 'Not installed',
+      'providers.status.needsLogin': 'Sign-in required',
+      'providers.status.failed': 'Check failed',
+      'providers.status.ready': 'Ready',
+      'providers.status.disabled': 'Disabled',
+      'providers.detect': 'Check',
+      'providers.detecting': 'Checking…',
+      'providers.testRun': 'Test run',
+      'providers.testing': 'Testing…',
+      'providers.login': 'Sign in',
+      'providers.openingLogin': 'Opening…',
+      'providers.checkError': 'Check failed: {error}',
+      'providers.version': 'Version',
+      'providers.signIn': 'Sign-in',
+      'providers.loginYes': 'signed in',
+      'providers.loginNo': 'not signed in',
+      'providers.loginUnknown': 'could not be determined',
+      'providers.probeModels': '{count} models reported',
+      'providers.testPassed': 'The model replied: {reply}',
+      'providers.testPassedEmpty': 'The model answered.',
+      'providers.testFailed': 'Test run failed: {error}',
+      'providers.lastChecked': 'Checked {time}',
+      'providers.template': 'Template',
+      'providers.templateHint': 'Prefilled from the {name} template. Command and arguments stay editable.',
+      'providers.install': 'Install guide',
+      'providers.installCommand': 'Install: {command}',
+      'providers.loginRun': 'Run {command} in a terminal, then press Check.',
+      'providers.loginUnavailable': 'No login command is known for this agent. Sign in in a terminal, then press Check.',
+      'providers.loginOpened': 'A terminal was opened: {command}. Finish signing in there, then press Check.',
+      'providers.loginFailed': 'Could not open a terminal. Run {command} yourself, then press Check.',
+      'providers.loginErrorMessage': 'Sign-in failed: {error}',
+      'providers.detectHint': 'Checks the executable, its version, and whether an ACP session can be opened; sends no prompt.',
+      'providers.testHint': 'Sends one tiny prompt through the configured model; it may consume a small amount of quota.',
+      'providers.addFromTemplate': 'Add from template…',
+      'providers.customAgent': 'Custom ACP agent',
+      'providers.nativeTemplate': 'native route',
+      'providers.template.codex.description': 'Use the native Codex CLI route already managed above.',
+      'providers.template.claude-code.description': 'Claude Code through its ACP adapter; uses the Claude account you signed in with.',
+      'providers.template.claude-code.loginHint': 'Use an ANTHROPIC_API_KEY in Environment, or sign in with the Claude Code CLI (claude auth login).',
+      'providers.template.antigravity.description': 'Google Antigravity CLI over ACP.',
+      'providers.template.kimi-code.description': 'Kimi Code CLI over ACP.',
+      'providers.template.minimax-code.description': 'MiniMax Code CLI over ACP (mcode acp).',
+      'providers.template.grok-build.description': 'Grok Build CLI over its stdio agent protocol.',
+      'providers.template.qoder-cli.description': 'Qoder international CLI over ACP. Sign in once or set QODER_PERSONAL_ACCESS_TOKEN in the environment.',
+      'providers.template.qoder-cn.description': 'Qoder China CLI over ACP. Sign in once or set QODER_PERSONAL_ACCESS_TOKEN in the environment.',
       'models.title': 'Models',
       'models.hint': 'Values come from the agent itself; a field you fill in overrides it.',
       'models.fetch': 'Fetch model list',
@@ -244,6 +292,54 @@ window.__ModuleLoader__.load({
       'providers.launchArgsHint': '额外传给 codex app-server 的参数，每行一个。',
       'providers.envHint': '子进程的额外环境变量，每行 KEY=VALUE。',
       'providers.modelsHint': '仅作回退：agent 在 session/new 里自报的模型优先。',
+      'providers.enabled': '启用',
+      'providers.enabledHint': '停用后保留配置，但不再注册为路由。',
+      'providers.status.untested': '待检测',
+      'providers.status.notInstalled': '未安装',
+      'providers.status.needsLogin': '待登录',
+      'providers.status.failed': '检测未通过',
+      'providers.status.ready': '可用',
+      'providers.status.disabled': '已停用',
+      'providers.detect': '检测',
+      'providers.detecting': '检测中…',
+      'providers.testRun': '试跑',
+      'providers.testing': '试跑中…',
+      'providers.login': '登录',
+      'providers.openingLogin': '打开中…',
+      'providers.checkError': '检测失败：{error}',
+      'providers.version': '版本',
+      'providers.signIn': '登录状态',
+      'providers.loginYes': '已登录',
+      'providers.loginNo': '未登录',
+      'providers.loginUnknown': '无法判断',
+      'providers.probeModels': '上报 {count} 个模型',
+      'providers.testPassed': '模型回复：{reply}',
+      'providers.testPassedEmpty': '模型已响应。',
+      'providers.testFailed': '试跑失败：{error}',
+      'providers.lastChecked': '检测于 {time}',
+      'providers.template': '模板',
+      'providers.templateHint': '由「{name}」模板预填，命令和参数仍可修改。',
+      'providers.install': '安装说明',
+      'providers.installCommand': '安装：{command}',
+      'providers.loginRun': '在终端运行 {command}，完成后点「检测」。',
+      'providers.loginUnavailable': '该 Agent 没有已知登录命令，请在终端手动登录后再点「检测」。',
+      'providers.loginOpened': '已打开终端：{command}。登录完成后点「检测」。',
+      'providers.loginFailed': '无法自动打开终端，请手动运行 {command}，完成后点「检测」。',
+      'providers.loginErrorMessage': '登录失败：{error}',
+      'providers.detectHint': '检查可执行文件、版本，以及能否建立 ACP 会话；不发送提示词。',
+      'providers.testHint': '通过当前模型发送一条最小提示词；会消耗少量额度。',
+      'providers.addFromTemplate': '从模板新建…',
+      'providers.customAgent': '自定义 ACP Agent',
+      'providers.nativeTemplate': '原生路由',
+      'providers.template.codex.description': '使用上方已管理的原生 Codex CLI 路由。',
+      'providers.template.claude-code.description': '通过 ACP 适配器运行 Claude Code，沿用已登录的 Claude 账号。',
+      'providers.template.claude-code.loginHint': '可在环境变量里设置 ANTHROPIC_API_KEY，或先在已安装 Claude Code CLI 的机器上运行 claude auth login。',
+      'providers.template.antigravity.description': '通过 ACP 运行 Google Antigravity CLI。',
+      'providers.template.kimi-code.description': '通过 ACP 运行 Kimi Code CLI。',
+      'providers.template.minimax-code.description': '通过 ACP 运行 MiniMax Code CLI（mcode acp）。',
+      'providers.template.grok-build.description': '通过 stdio agent 协议运行 Grok Build CLI。',
+      'providers.template.qoder-cli.description': '通过 ACP 运行 Qoder 国际版 CLI；先登录一次，或在环境变量里设置 QODER_PERSONAL_ACCESS_TOKEN。',
+      'providers.template.qoder-cn.description': '通过 ACP 运行 Qoder 中国版 CLI；先登录一次，或在环境变量里设置 QODER_PERSONAL_ACCESS_TOKEN。',
       'models.title': '模型',
       'models.hint': '数值来自 agent 自己；你填了才覆盖，留空即跟随官方。',
       'models.fetch': '获取模型列表',
@@ -361,6 +457,14 @@ button.dshbb-cardHead{cursor:pointer}
 textarea.dshbb-input{height:auto;padding:6px 10px;resize:vertical}
 select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%2381858C' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-position:right 12px center;background-repeat:no-repeat;background-size:12px 12px}
 .dshbb-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dshbb-templateSelect{width:auto;max-width:260px;align-self:center}
+.dshbb-agentStatus{display:flex;flex-direction:column;gap:10px}
+.dshbb-agentActions{display:flex;gap:6px;flex-wrap:wrap}
+.dshbb-agentTemplate{display:flex;flex-direction:column;gap:4px;padding:10px 14px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
+.dshbb-agentTemplateHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dshbb-link{font-size:12px;line-height:18px;color:var(--dsw-alias-state-business-primary);text-decoration:underline}
+.dshbb-code{font-family:var(--ds-font-family-code,monospace);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.dshbb-agentDetails{display:flex;flex-direction:column;gap:4px}
 .dshbb-checkbox{width:16px;height:16px;accent-color:var(--dsw-alias-state-business-primary);cursor:pointer}
 .dshbb-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:36px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);font:inherit;font-size:14px;line-height:22px;cursor:pointer}
 .dshbb-button:disabled{opacity:.4;cursor:default}
@@ -1592,6 +1696,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       env: {},
       models: [],
       enabled: true,
+      template: null,
     })
     const textLines = (value) => Array.isArray(value) ? value.join('\n') : ''
     const parseLines = (text) => String(text).split('\n').map((line) => line.trim()).filter(Boolean)
@@ -1638,6 +1743,10 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const [saving, setSaving] = useState(false)
       const [status, setStatus] = useState('')
       const [providers, setProviders] = useState(null)
+      const [agentTemplates, setAgentTemplates] = useState([])
+      const [agentChecks, setAgentChecks] = useState({})
+      const [agentBusy, setAgentBusy] = useState({})
+      const [agentNotices, setAgentNotices] = useState({})
       const accepted = snapshot.value?.agents
       // providerId -> { status, route, at, cached }. One entry per route, so a
       // list is read once and survives switching to another route and back.
@@ -1680,7 +1789,10 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             const response = await window.fetch('/api/backend-bridge/providers', { cache: 'no-store', credentials: 'same-origin' })
             if (!response.ok) return
             const payload = await response.json()
-            if (!cancelled && payload) setProviders(payload)
+            if (!cancelled && payload) {
+              setProviders(payload)
+              if (Array.isArray(payload.agentTemplates)) setAgentTemplates(payload.agentTemplates)
+            }
           } catch {
             // The pane still edits config when the status read fails.
           }
@@ -1821,6 +1933,159 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const restoreCodex = () => {
         mark(() => setCodex((row) => ({ ...row, enabled: true })))
         setSelected(nativeId)
+      }
+
+      // Agent templates only stage a starting point; every field stays editable.
+      const uniqueAgentId = (base, rows) => {
+        let id = base
+        let suffix = 2
+        while (rows.some((row) => row.id === id)) id = `${base}-${suffix++}`
+        return id
+      }
+      const addAgentFromTemplate = (templateId) => {
+        if (!templateId) return
+        if (templateId === '__custom__') {
+          const id = uniqueAgentId('custom-agent', draft)
+          const next = { ...blankAgent(), id }
+          mark(() => setDraft((rows) => [...rows, next]))
+          setSelected(id)
+          return
+        }
+        const template = agentTemplates.find((entry) => entry.id === templateId)
+        if (!template) return
+        if (template.kind === 'native') {
+          if (codex.enabled) setSelected(nativeId)
+          else restoreCodex()
+          return
+        }
+        const id = uniqueAgentId(template.id, draft)
+        const next = {
+          ...blankAgent(),
+          id,
+          name: template.name,
+          command: template.command ?? '',
+          args: [...(template.args ?? [])],
+          template: template.id,
+        }
+        mark(() => setDraft((rows) => [...rows, next]))
+        setSelected(id)
+      }
+
+      // Readiness state is keyed by the command line it was measured for: an
+      // edit to command/args/env goes back to "not checked" instead of showing a
+      // stale result for a different executable.
+      const agentSignature = (agent) => JSON.stringify({
+        template: agent?.template ?? null,
+        command: agent?.command ?? '',
+        args: Array.isArray(agent?.args) ? agent.args : [],
+        env: Object.entries(agent?.env ?? {}).sort(([a], [b]) => a.localeCompare(b)),
+      })
+      const templateOf = (agent) => {
+        if (typeof agent?.template === 'string') {
+          const exact = agentTemplates.find((entry) => entry.id === agent.template)
+          if (exact) return exact
+        }
+        const base = typeof agent?.command === 'string' ? agent.command.split(/[\\/]/).pop() : undefined
+        const stem = typeof base === 'string' ? base.replace(/\.(?:exe|cmd|bat|com)$/i, '') : undefined
+        return agentTemplates.find((entry) => entry.kind === 'acp'
+          && (entry.command === agent?.command || entry.command === base || entry.command === stem)
+          && JSON.stringify(entry.args ?? []) === JSON.stringify(agent?.args ?? [])) ?? null
+      }
+      const checkOf = (agent) => agentChecks[agentSignature(agent)]
+      const AGENT_STATUS_I18N = {
+        untested: 'untested',
+        'not-installed': 'notInstalled',
+        'needs-login': 'needsLogin',
+        failed: 'failed',
+        ready: 'ready',
+        disabled: 'disabled',
+      }
+      const agentStatusKey = (agent, check = checkOf(agent)) => {
+        if (agent?.enabled === false) return 'disabled'
+        if (!check) return 'untested'
+        if (check.program && check.program.found === false) return 'not-installed'
+        if (check.login?.state === 'no') return 'needs-login'
+        if (check.test) {
+          if (check.test.loginRequired) return 'needs-login'
+          return check.test.state === 'passed' ? 'ready' : 'failed'
+        }
+        if (check.probe) {
+          if (!check.probe.ok && check.login?.state === 'no') return 'needs-login'
+          return check.probe.ok ? 'ready' : 'failed'
+        }
+        return check.login?.state === 'yes' ? 'ready' : 'untested'
+      }
+      const agentStatusLabel = (key) => t(`providers.status.${AGENT_STATUS_I18N[key] ?? 'untested'}`)
+      const agentStatusTone = (key) => key === 'ready' ? 'ok' : key === 'needs-login' || key === 'failed' || key === 'not-installed' ? 'warn' : undefined
+      const checkPayloadOf = (agent) => ({
+        id: agent.id,
+        name: agent.name,
+        command: agent.command,
+        args: Array.isArray(agent.args) ? agent.args : [],
+        env: agent.env && typeof agent.env === 'object' ? agent.env : {},
+        template: agent.template ?? null,
+      })
+      const runAgentCheck = async (agent, action) => {
+        const signature = agentSignature(agent)
+        if (agentBusy[signature]) return
+        setAgentBusy((current) => ({ ...current, [signature]: action }))
+        setAgentNotices((current) => ({ ...current, [signature]: '' }))
+        try {
+          const response = await window.fetch('/api/backend-bridge/agent-detect', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ agent: checkPayloadOf(agent), action }),
+          })
+          const payload = await response.json().catch(() => ({}))
+          if (!response.ok || !payload?.check) throw new Error(payload?.error || `HTTP ${response.status}`)
+          setAgentChecks((current) => ({ ...current, [signature]: payload.check }))
+        } catch (error) {
+          setAgentNotices((current) => ({
+            ...current,
+            [signature]: t('providers.checkError', { error: String(error?.message ?? error) }),
+          }))
+        } finally {
+          setAgentBusy((current) => {
+            const next = { ...current }
+            delete next[signature]
+            return next
+          })
+        }
+      }
+      const runAgentLogin = async (agent) => {
+        const signature = agentSignature(agent)
+        if (agentBusy[signature]) return
+        setAgentBusy((current) => ({ ...current, [signature]: 'login' }))
+        setAgentNotices((current) => ({ ...current, [signature]: '' }))
+        try {
+          const response = await window.fetch('/api/backend-bridge/agent-login', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ agent: checkPayloadOf(agent) }),
+          })
+          const payload = await response.json().catch(() => ({}))
+          if (!response.ok || payload?.ok === false) {
+            if (payload?.command) throw new Error(t('providers.loginFailed', { command: payload.command }))
+            throw new Error(payload?.error ? String(payload.error) : `HTTP ${response.status}`)
+          }
+          setAgentNotices((current) => ({
+            ...current,
+            [signature]: t('providers.loginOpened', { command: payload.command ?? '' }),
+          }))
+        } catch (error) {
+          setAgentNotices((current) => ({
+            ...current,
+            [signature]: String(error?.message ?? error),
+          }))
+        } finally {
+          setAgentBusy((current) => {
+            const next = { ...current }
+            delete next[signature]
+            return next
+          })
+        }
       }
 
       // The per-model editor: numbers the agent reports are only defaults, and a
@@ -2128,16 +2393,15 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const codexStatus = providerStatus(nativeId)
       const codexVersion = codexStatus?.status?.version
       const codexAuthenticated = codexStatus?.status?.authenticated === true
-      const subtitleOf = (id, agent) => {
+      const subtitleOf = (id) => {
         if (id === nativeId) {
           return [
             codexVersion ?? t('providers.versionUnknown'),
             codexAuthenticated ? t('providers.authenticated') : t('providers.anonymous'),
           ].filter(Boolean).join(' · ')
         }
-        const live = providerStatus(id)
-        const routable = live?.status?.routable ?? false
-        return routable ? t('providers.registered') : t('providers.notRegistered')
+        const agent = draft.find((entry) => entry.id === id)
+        return agentStatusLabel(agent ? agentStatusKey(agent) : 'untested')
       }
 
       const rows = [
@@ -2162,7 +2426,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               onClick: () => setSelected(row.id),
             },
             h('span', { className: 'dshbb-itemName' }, row.name),
-            h('span', { className: 'dshbb-itemMeta' }, subtitleOf(row.id, row))),
+            h('span', { className: 'dshbb-itemMeta' }, subtitleOf(row.id))),
             // Every route this plugin owns is deletable from its own card. The
             // Codex route is an external CLI too, so it carries the same cross.
             row.kind === 'acp'
@@ -2196,16 +2460,18 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             onClick: restoreCodex,
           })
           : null,
-        button(t('providers.add'), 'secondary', {
-          'data-size': 'small',
+        h('select', {
+          className: 'dshbb-input dshbb-templateSelect',
+          'data-agent-template': 'true',
+          'aria-label': t('providers.addFromTemplate'),
+          value: '',
           disabled: saving,
-          style: { alignSelf: 'center' },
-          onClick: () => {
-            const next = blankAgent()
-            mark(() => setDraft((current) => [...current, next]))
-            setSelected(next.id)
-          },
-        }))
+          onChange: (event) => addAgentFromTemplate(event.target.value),
+        },
+          h('option', { value: '' }, t('providers.add')),
+          agentTemplates.map((template) => h('option', { key: template.id, value: template.id },
+            template.kind === 'native' ? `${template.name} · ${t('providers.nativeTemplate')}` : template.name)),
+          h('option', { value: '__custom__' }, t('providers.customAgent'))))
 
       // A titled card. `summary` makes it collapsible and starts it closed, which
       // is what keeps the environment block from pushing the models off-screen.
@@ -2479,12 +2745,117 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         ? h('p', { className: 'dshbb-hint' }, t('providers.select'))
         : (() => {
           const agent = draft[agentIndex]
+          const template = templateOf(agent)
+          const signature = agentSignature(agent)
+          const check = checkOf(agent)
+          const statusKey = agentStatusKey(agent, check)
+          const busy = agentBusy[signature] ?? ''
+          const notice = agentNotices[signature] ?? ''
+          const templateKey = template ? `providers.template.${template.id}.description` : ''
+          const localizedTemplate = templateKey ? t(templateKey) : ''
+          const templateDescription = localizedTemplate === templateKey
+            ? (template?.description ?? '')
+            : localizedTemplate
+          const templateLoginHint = template?.id === 'claude-code'
+            ? t('providers.template.claude-code.loginHint')
+            : template?.loginCommand
+              ? t('providers.loginRun', { command: template.loginCommand })
+              : template?.loginHint || t('providers.loginUnavailable')
+          const loginStateLabel = check?.login?.state === 'yes'
+            ? t('providers.loginYes')
+            : check?.login?.state === 'no'
+              ? t('providers.loginNo')
+              : t('providers.loginUnknown')
+          const statusDetails = []
+          if (check) {
+            if (check.program?.found === false) {
+              if (check.program.error) statusDetails.push(check.program.error)
+            } else {
+              if (check.program?.error) statusDetails.push(check.program.error)
+              if (Number.isInteger(check.probe?.models)) statusDetails.push(t('providers.probeModels', { count: check.probe.models }))
+              if (check.login?.state === 'no' && check.login.detail) statusDetails.push(`${t('providers.signIn')}: ${check.login.detail}`)
+              if (check.test?.state === 'passed') {
+                statusDetails.push(check.test.reply
+                  ? t('providers.testPassed', { reply: check.test.reply })
+                  : t('providers.testPassedEmpty'))
+              }
+              if (check.test?.state === 'failed') statusDetails.push(t('providers.testFailed', { error: check.test.error ?? '' }))
+            }
+          }
           return h('div', { className: 'dshbb-group', 'data-provider-pane': agent.id },
-            card('status', t('providers.status'), h('div', { className: 'dshbb-statusRow' },
-              h('span', { className: 'dshbb-chip' }, subtitleOf(agent.id, agent)))),
+            template ? h('div', { className: 'dshbb-agentTemplate', 'data-agent-template-info': template.id },
+              h('div', { className: 'dshbb-agentTemplateHead' },
+                h('span', { className: 'dshbb-chip' }, `${t('providers.template')}: ${template.name}`),
+                template.installUrl
+                  ? h('a', {
+                    className: 'dshbb-link',
+                    href: template.installUrl,
+                    target: '_blank',
+                    rel: 'noopener noreferrer',
+                  }, t('providers.install'))
+                  : null),
+              templateDescription ? h('p', { className: 'dshbb-hint' }, templateDescription) : null,
+              template.installCommand ? h('code', { className: 'dshbb-code' }, t('providers.installCommand', { command: template.installCommand })) : null,
+              template.loginCommand ? h('p', { className: 'dshbb-hint' }, t('providers.loginRun', { command: template.loginCommand })) : null,
+              template?.id === 'claude-code' ? h('p', { className: 'dshbb-hint' }, templateLoginHint) : null)
+            : null,
+            card('status', t('providers.status'), h('div', { className: 'dshbb-agentStatus' },
+              h('div', { className: 'dshbb-statusRow' },
+                h('span', {
+                  className: 'dshbb-chip',
+                  'data-agent-status': statusKey,
+                  'data-tone': agentStatusTone(statusKey),
+                }, agentStatusLabel(statusKey)),
+                check?.program?.found && check.program.version
+                  ? h('span', { className: 'dshbb-chip', 'data-agent-version': 'true' }, `${t('providers.version')} ${check.program.version}`)
+                  : null,
+                check ? h('span', { className: 'dshbb-chip', 'data-agent-login-state': check.login?.state ?? 'unknown' },
+                  `${t('providers.signIn')}: ${loginStateLabel}`) : null,
+                check?.at ? h('span', { className: 'dshbb-hint' }, t('providers.lastChecked', { time: formatTime(check.at) })) : null),
+              h('div', { className: 'dshbb-agentActions' },
+                button(busy === 'detect' ? t('providers.detecting') : t('providers.detect'), 'secondary', {
+                  'data-size': 'small',
+                  'data-agent-detect': agent.id,
+                  disabled: saving || Boolean(busy),
+                  title: t('providers.detectHint'),
+                  onClick: () => { void runAgentCheck(agent, 'detect') },
+                }),
+                button(busy === 'login' ? t('providers.openingLogin') : t('providers.login'), 'secondary', {
+                  'data-size': 'small',
+                  'data-agent-login': agent.id,
+                  disabled: saving || Boolean(busy) || !template?.loginCommand,
+                  title: templateLoginHint,
+                  onClick: () => { void runAgentLogin(agent) },
+                }),
+                button(busy === 'test' ? t('providers.testing') : t('providers.testRun'), 'secondary', {
+                  'data-size': 'small',
+                  'data-agent-test': agent.id,
+                  disabled: saving || Boolean(busy),
+                  title: t('providers.testHint'),
+                  onClick: () => { void runAgentCheck(agent, 'test') },
+                })),
+              notice ? h('p', { className: 'dshbb-hint', role: 'status', 'data-agent-notice': 'true' }, notice) : null,
+              statusDetails.length > 0
+                ? h('div', { className: 'dshbb-agentDetails' },
+                  statusDetails.map((line, index) => h('p', {
+                    key: String(index), className: 'dshbb-hint', 'data-agent-detail': 'true',
+                  }, line)))
+                : null)),
             card('basics', t('providers.basics'), h('div', { className: 'dshbb-grid' },
               textField(t('settings.name'), agent.name, (value) => updateAgent(agentIndex, { name: value })),
-              textField(t('settings.id'), agent.id, (value) => updateAgent(agentIndex, { id: value })))),
+              textField(t('settings.id'), agent.id, (value) => updateAgent(agentIndex, { id: value })),
+              h('label', { className: 'dshbb-toggle', style: { gridColumn: '1 / -1' } },
+                h('span', { className: 'dshbb-field' },
+                  h('span', { className: 'dshbb-label' }, t('providers.enabled')),
+                  h('span', { className: 'dshbb-hint' }, t('providers.enabledHint'))),
+                h('input', {
+                  type: 'checkbox',
+                  className: 'dshbb-checkbox',
+                  'data-agent-enabled': agent.id,
+                  checked: agent.enabled !== false,
+                  disabled: saving,
+                  onChange: (event) => updateAgent(agentIndex, { enabled: event.target.checked }),
+                })))),
             card(`env:${agent.id}`, t('providers.environment'), h('div', { className: 'dshbb-group' },
               textField(t('settings.command'), agent.command, (value) => updateAgent(agentIndex, { command: value }), t('providers.binHint')),
               areaField(t('settings.args'), textLines(agent.args), (value) => updateAgent(agentIndex, { args: parseLines(value) }), 2),

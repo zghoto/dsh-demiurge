@@ -1405,4 +1405,29 @@ const messages = (...texts) => texts.map((text, index) => ({
   rmSync(dir, { recursive: true, force: true })
 }
 
+// Readiness probe used by the settings page: one throwaway ACP session; with
+// `test` it sends one tiny prompt and returns what the model answered.
+{
+  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-check-'))
+  const { adapter, agent } = makeAdapter(dir)
+  const detected = await adapter.checkAgent(agent)
+  assert.equal(detected.ok, true)
+  assert.equal(detected.connected, true)
+  assert.ok(detected.models >= 1, 'a handshake reports how many models the agent advertises')
+  assert.equal(detected.reply, null, 'a plain check sends no prompt')
+  const tested = await adapter.checkAgent(agent, { test: true })
+  assert.equal(tested.ok, true)
+  assert.equal(tested.reply, 'hello from acp')
+  assert.equal(tested.stopReason, 'end_turn')
+  assert.ok(Number.isFinite(tested.durationMs))
+  const broken = makeAdapter(dir, { adapter: { spawn: () => { throw new Error('spawn missing-agent ENOENT') } } }).adapter
+  const missing = await broken.checkAgent({ ...agent, command: 'missing-agent', args: [] })
+  assert.equal(missing.ok, false)
+  assert.equal(missing.connected, false)
+  assert.match(missing.error, /ENOENT/)
+  await broken.dispose()
+  await adapter.dispose()
+  rmSync(dir, { recursive: true, force: true })
+}
+
 console.log('acp: ok')

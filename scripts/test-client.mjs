@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
+import { AGENT_TEMPLATES } from '../lib/acp/templates.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 let entry
@@ -1268,6 +1269,164 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
       'a deactivated native model is not offered either')
     stop()
   } finally {
+    globalThis.window = previousWindow
+  }
+}
+
+
+// Agent templates, readiness checks and the enable switch on the MCP-era
+// settings page: the staged fields are sent by the browser, not the saved copy.
+{
+  stateSlots.length = 0
+  const settings = registrations.find((item) => item.options.name === 'settings.section'
+    && item.options.id === 'backend-bridge')
+  const props = { form, t }
+  formSnapshot.status = 'ready'
+  formSnapshot.value = {
+    ...formSnapshot.value,
+    agents: [{ id: 'acp-one', name: 'ACP One', command: 'mcode', args: ['acp'], env: {}, models: [], enabled: true }],
+  }
+  const detectCalls = []
+  const loginCalls = []
+  let detectQueue = []
+  const providersPayload = { nativeProviderId: 'codex-native', providers: [], agentTemplates: AGENT_TEMPLATES }
+  const previousWindow = globalThis.window
+  globalThis.window = {
+    fetch: async (url, init) => {
+      const text = String(url)
+      if (text.includes('/api/backend-bridge/providers')) return { ok: true, json: async () => providersPayload }
+      if (text.includes('/agent-detect')) {
+        detectCalls.push(JSON.parse(init.body))
+        return { ok: true, json: async () => ({ ok: true, check: detectQueue.shift() }) }
+      }
+      if (text.includes('/agent-login')) {
+        loginCalls.push(JSON.parse(init.body))
+        return { ok: true, json: async () => ({ ok: true, command: 'mcode login' }) }
+      }
+      if (text.includes('/api/backend-bridge/mcp')) {
+        return { ok: true, json: async () => ({ targets: [], servers: [], inject: { targets: {}, selected: {} } }) }
+      }
+      if (text.includes('/agents')) return { ok: true, json: async () => agentsPayload }
+      return { ok: true, json: async () => quotaPayload }
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
+  const at = '2026-12-16T03:00:00.000Z'
+  const baseCheck = {
+    at, agentId: 'acp-one', template: 'minimax-code',
+    program: { found: true, version: 'mcode 1.2.3', command: 'mcode', resolved: '/fake/mcode', error: null },
+    login: { state: 'unknown', detail: '' }, probe: { ok: true, connected: true, models: 2, error: null }, test: null,
+  }
+  try {
+    render(settings.component, props)
+    await tick()
+    let page = render(settings.component, props)
+    findBy(page, (node) => node.props?.['data-provider-row'] === 'acp-one').props.onClick()
+    let agentPage = render(settings.component, props)
+
+    // Pre-template agents still match a template by their command line.
+    const templateInfo = findBy(agentPage, (node) => node.props?.['data-agent-template-info'] !== undefined)
+    assert.equal(templateInfo?.props['data-agent-template-info'], 'minimax-code',
+      'an existing mcode acp agent gets the MiniMax template hints')
+    assert.match(textOf(agentPage), /mcode login/)
+    assert.match(textOf(agentPage), /npm install -g @minimax-ai\/code/)
+
+    // Template picker lists the catalog, including the native Codex route.
+    const picker = findBy(agentPage, (node) => node.props?.['data-agent-template'] === 'true')
+    assert.ok(picker, 'the add control is a template picker')
+    const options = picker.props.children.flat(Infinity)
+    assert.ok(options.some((option) => option.props?.value === 'antigravity' && textOf(option) === 'Google Antigravity'),
+      'ACP templates are offered by name')
+    assert.ok(options.some((option) => option.props?.value === 'codex' && textOf(option).includes('native route')),
+      'the native Codex template is marked as the built-in route')
+    assert.ok(options.some((option) => option.props?.value === '__custom__'), 'a blank custom agent is still possible')
+
+    picker.props.onChange({ target: { value: 'antigravity' } })
+    let added = render(settings.component, props)
+    assert.ok(findBy(added, (node) => node.props?.['data-provider-row'] === 'antigravity'),
+      'choosing a template adds a prefilled agent')
+    assert.equal(findBy(added, (node) => node.props?.['data-provider-pane'] === 'antigravity')?.props?.['data-provider-pane'],
+      'antigravity', 'and selects its detail pane')
+    const templateField = findBy(added, (node) => node.props?.['data-agent-template-info'] === 'antigravity')
+    assert.ok(templateField, 'the new agent carries its template hints')
+
+    findBy(added, (node) => node.props?.['data-provider-row'] === 'acp-one').props.onClick()
+    let pane = render(settings.component, props)
+    assert.equal(findBy(pane, (node) => node.props?.['data-agent-status'])?.props['data-agent-status'], 'untested',
+      'before a check the status is Not checked')
+    assert.equal(findBy(pane, (node) => node.props?.['data-agent-enabled'] === 'acp-one')?.props.checked, true,
+      'ACP agents have an enable switch')
+
+    detectQueue = [{ ...baseCheck, status: 'ready' }]
+    findBy(pane, (node) => node.props?.['data-agent-detect'] === 'acp-one').props.onClick()
+    await tick()
+    pane = render(settings.component, props)
+    assert.equal(findBy(pane, (node) => node.props?.['data-agent-status'])?.props['data-agent-status'], 'ready',
+      'a successful check marks the agent Ready')
+    assert.match(textOf(pane), /mcode 1\.2\.3/)
+    assert.match(textOf(pane), /2 models reported/)
+    assert.equal(detectCalls.at(-1)?.action, 'detect')
+    assert.equal(detectCalls.at(-1)?.agent.command, 'mcode', 'the check uses the staged configuration')
+
+    detectQueue = [{ ...baseCheck, status: 'ready', test: { state: 'passed', reply: 'ok', error: null, loginRequired: false, durationMs: 12 } }]
+    findBy(pane, (node) => node.props?.['data-agent-test'] === 'acp-one').props.onClick()
+    await tick()
+    pane = render(settings.component, props)
+    assert.equal(detectCalls.at(-1)?.action, 'test', 'the test button sends action=test')
+    assert.match(textOf(pane), /The model replied: ok/)
+
+    detectQueue = [{ ...baseCheck, status: 'needs-login', login: { state: 'no', detail: 'not signed in' }, test: { state: 'failed', reply: null, error: 'Please log in first', loginRequired: true, durationMs: 5 } }]
+    findBy(pane, (node) => node.props?.['data-agent-test'] === 'acp-one').props.onClick()
+    await tick()
+    pane = render(settings.component, props)
+    assert.equal(findBy(pane, (node) => node.props?.['data-agent-login-state'])?.props['data-agent-login-state'], 'no')
+    assert.equal(findBy(pane, (node) => node.props?.['data-agent-status'])?.props['data-agent-status'], 'needs-login',
+      'an auth failure is shown as sign-in required')
+
+    detectQueue = [{ ...baseCheck, status: 'failed', test: { state: 'failed', reply: null, error: 'model not supported', loginRequired: false, durationMs: 3 } }]
+    findBy(pane, (node) => node.props?.['data-agent-test'] === 'acp-one').props.onClick()
+    await tick()
+    pane = render(settings.component, props)
+    assert.equal(findBy(pane, (node) => node.props?.['data-agent-status'])?.props['data-agent-status'], 'failed')
+    assert.match(textOf(pane), /Test run failed: model not supported/)
+
+    detectQueue = [{ ...baseCheck, status: 'not-installed', program: { found: false, version: null, command: 'nope', resolved: null, error: 'mcode was not found on PATH' }, probe: null }]
+    findBy(pane, (node) => node.props?.['data-agent-detect'] === 'acp-one').props.onClick()
+    await tick()
+    pane = render(settings.component, props)
+    assert.equal(findBy(pane, (node) => node.props?.['data-agent-status'])?.props['data-agent-status'], 'not-installed',
+      'a missing executable is shown as Not installed')
+    assert.match(textOf(pane), /mcode was not found on PATH/)
+
+    findBy(pane, (node) => node.props?.['data-agent-login'] === 'acp-one').props.onClick()
+    await tick()
+    pane = render(settings.component, props)
+    assert.equal(loginCalls.at(-1)?.agent.command, 'mcode')
+    assert.match(textOf(pane), /A terminal was opened: mcode login/)
+
+    // Disabling keeps the row and its configuration; saving writes enabled:false.
+    findBy(pane, (node) => node.props?.['data-agent-enabled'] === 'acp-one').props.onChange({ target: { checked: false } })
+    pane = render(settings.component, props)
+    assert.equal(findBy(pane, (node) => node.props?.['data-agent-enabled'] === 'acp-one').props.checked, false)
+    assert.equal(findBy(pane, (node) => node.props?.['data-agent-status'])?.props['data-agent-status'], 'disabled',
+      'a disabled agent reports Disabled')
+    assert.match(textOf(findBy(pane, (node) => node.props?.['data-provider-row'] === 'acp-one')), /Disabled/)
+    const before = formMutations.length
+    mutationDeferred = Promise.resolve(true)
+    findBy(pane, (node) => node.type === 'button' && textOf(node) === 'Save').props.onClick()
+    await tick()
+    mutationDeferred = null
+    const ops = formMutations[before]?.ops ?? []
+    const saved = ops.find((op) => op.path[0] === 'agents')?.value ?? []
+    assert.equal(saved.find((agent) => agent.id === 'acp-one')?.enabled, false,
+      'saving writes the enable switch into the agent config')
+    const addedAgent = saved.find((agent) => agent.id === 'antigravity')
+    assert.ok(addedAgent && addedAgent.command === 'agy' && addedAgent.args?.[0] === 'acp' && addedAgent.template === 'antigravity',
+      'the template-prefilled fields are saved and stay editable')
+  } finally {
+    mutationDeferred = null
     globalThis.window = previousWindow
   }
 }
