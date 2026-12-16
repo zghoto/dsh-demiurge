@@ -1,10 +1,10 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-backend-bridge',
+  id: 'dsh-demiurge',
   factory(require) {
     const React = require('react')
     const h = React.createElement
     const { useSyncExternalStore, useState, useEffect, useRef } = React
-    const NS = 'dsh-backend-bridge'
+    const NS = 'dsh-demiurge'
     const en = {
       'quota.title': 'Account usage',
       'quota.used': '{percent}% left',
@@ -312,7 +312,7 @@ window.__ModuleLoader__.load({
     // tokens (same type scale, 32px controls, card stroke/fill, button fills),
     // so it reads as a native page instead of a plugin's own look. Hover and
     // focus states cannot be expressed inline, hence one stylesheet.
-    const STYLE_ID = 'dsh-backend-bridge-settings'
+    const STYLE_ID = 'dsh-demiurge-settings'
     const STYLE = `.dshbb-section{max-width:940px;width:100%;display:flex;flex-direction:column;gap:14px;padding-bottom:24px;color:var(--dsw-alias-label-primary)}
 .dshbb-section--mcp{max-width:none}
 .dshbb-header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -2557,7 +2557,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     return {
       inject: ['slots', 'locale', 'configForms', 'remote', 'modelDirectories'],
       apply(ctx) {
-        const form = ctx.configForms.get('backend-bridge')
+        const form = ctx.configForms.get('demiurge')
         ctx.effect(() => ctx.locale.register(NS, { en, zh }))
         // Seats are independent: report a rejected one instead of taking the
         // others down with it (the Host disposes every registration when apply

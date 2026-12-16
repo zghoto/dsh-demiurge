@@ -1,4 +1,4 @@
-// Mapper contract test: replay the recorded Stage 0 frames and assert the host
+// Mapper contract test: replay capture-shaped fixtures and assert the host
 // invariants the chunk stream must satisfy. Costs no Codex quota.
 //
 //   node scripts/test-mapper.mjs
@@ -16,8 +16,8 @@ import { dirname, join } from 'node:path'
 import { CodexMapper, toTokenUsage, sumTokenUsage, classifyTurnError, stableJson } from '../lib/codex/mapper.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
-// Probes live in the repo's docs/, two levels above this package.
-const probes = join(here, '..', '..', 'docs', 'probes')
+// Self-contained capture-shaped fixtures live beside this test.
+const probes = join(here, 'fixtures')
 
 let failures = 0
 const check = (label, condition, detail) => {
@@ -153,7 +153,7 @@ const replay = (frames) => {
   return { chunks, diagnostics, mapper }
 }
 
-// ── recorded captures ──────────────────────────────────────────────────────
+// ── fixture replays ────────────────────────────────────────────────────────
 
 for (const name of ['01-ephemeral-thread.jsonl', '02-inject-and-tools.jsonl']) {
   const turns = turnsOf(readFrames(name))
@@ -172,7 +172,7 @@ for (const name of ['01-ephemeral-thread.jsonl', '02-inject-and-tools.jsonl']) {
   })
 }
 
-// ── the specific facts the captures prove ──────────────────────────────────
+// ── the specific facts the fixtures prove ──────────────────────────────────
 
 {
   const frames = readFrames('02-inject-and-tools.jsonl')

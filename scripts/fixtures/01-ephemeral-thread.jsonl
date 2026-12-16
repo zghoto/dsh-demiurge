@@ -1,0 +1,6 @@
+{"t": "notification", "method": "turn/started", "params": {"threadId": "thr_01", "turn": {"id": "turn_01", "status": "inProgress", "items": []}}}
+{"t": "notification", "method": "item/started", "params": {"threadId": "thr_01", "turnId": "turn_01", "item": {"type": "agentMessage", "id": "msg_01", "text": "", "phase": "final_answer"}}}
+{"t": "notification", "method": "item/agentMessage/delta", "params": {"threadId": "thr_01", "turnId": "turn_01", "itemId": "msg_01", "delta": "READ"}}
+{"t": "notification", "method": "item/agentMessage/delta", "params": {"threadId": "thr_01", "turnId": "turn_01", "itemId": "msg_01", "delta": "Y"}}
+{"t": "notification", "method": "item/completed", "params": {"threadId": "thr_01", "turnId": "turn_01", "item": {"type": "agentMessage", "id": "msg_01", "text": "READY", "phase": "final_answer"}}}
+{"t": "notification", "method": "turn/completed", "params": {"threadId": "thr_01", "turn": {"id": "turn_01", "status": "completed", "items": []}}}

@@ -1,5 +1,5 @@
 {
-  "name": "dsh-backend-bridge",
+  "name": "dsh-demiurge",
   "version": "0.8.2",
   "description": "One conversation across providers for DeepSeek Harness: a native Codex CLI route, in-conversation route switching, and budgeted delegation to one-shot backends.",
   "author": "zht0727",

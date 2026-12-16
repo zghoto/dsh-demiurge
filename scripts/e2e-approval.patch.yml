@@ -1,8 +1,8 @@
 # Isolated end-to-end overlay for the native CLI approval path. The headless
 # profile has no human answerer, so a real request must be recorded and then
 # fail closed; the desktop profile uses the same code with a live answerer.
-- id: backend-bridge
-  name: dsh-backend-bridge
+- id: demiurge
+  name: dsh-demiurge
   config:
     sandbox: read-only
     approvalPolicy: on-request

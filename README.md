@@ -1,4 +1,4 @@
-# dsh-backend-bridge
+# dsh-demiurge
 
 One conversation across providers for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness).
 
@@ -92,7 +92,7 @@ plugin adds are the ones the host does not have:
 ## Install
 
 ```sh
-dsh plugin --profile desktop add /absolute/path/to/dsh-backend-bridge
+dsh plugin --profile desktop add /absolute/path/to/dsh-demiurge
 ```
 
 Then restart the profile. `codex` must be on `PATH`, or set `codexBin`.
@@ -255,7 +255,7 @@ worth knowing:
 
 ```sh
 npm test             # every suite; spends no Codex quota
-npm run test:mapper   # replays docs/probes/*.jsonl through the mapper
+npm run test:mapper   # replays scripts/fixtures/*.jsonl through the mapper
 npm run test:approval # approval mapping, grants, and idle-timeout regression
 npm run test:host     # host routes, process lifetime, heap guard
 npm run test:mcp      # every agent's MCP config format, round trip, conflicts
@@ -272,7 +272,7 @@ account.
 An end-to-end check against a real Codex, in an isolated profile:
 
 ```sh
-dsh plugin --profile headless add /absolute/path/to/dsh-backend-bridge
+dsh plugin --profile headless add /absolute/path/to/dsh-demiurge
 dsh --profile headless --patch scripts/e2e-codex-native.patch.yml "say READY"
 ```
 

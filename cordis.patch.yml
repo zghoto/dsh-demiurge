@@ -1,7 +1,7 @@
-# dsh-backend-bridge: one conversation across providers.
+# dsh-demiurge: one conversation across providers.
 - insert:
-    - id: backend-bridge
-      name: dsh-backend-bridge
+    - id: demiurge
+      name: dsh-demiurge
       config:
         # Provider route this plugin registers for the native Codex CLI.
         providerId: codex-native

@@ -71,7 +71,7 @@ globalThis.document = {
 }
 
 await import(pathToFileURL(join(here, '..', 'client.js')).href)
-assert.equal(entry.id, 'dsh-backend-bridge')
+assert.equal(entry.id, 'dsh-demiurge')
 
 const registrations = []
 const locales = []
@@ -126,7 +126,7 @@ entry.factory((name) => {
   return React
 }).apply(ctx)
 const en = locales[0].value.en
-assert.deepEqual(formNamespaces, ['backend-bridge'])
+assert.deepEqual(formNamespaces, ['demiurge'])
 const t = (key, vars = {}) => String(en[key] ?? key).replace(/\{(\w+)\}/g, (_match, name) => String(vars[name] ?? ''))
 const textOf = (node) => {
   if (node === null || node === undefined || typeof node === 'boolean') return ''
@@ -1045,7 +1045,7 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
       const stale = { textContent: '.dshbb-mcpGroup{display:flex;flex-direction:column;gap:10px}' }
       const previousHead = globalThis.document.head
       globalThis.document.head = {
-        querySelector: (selector) => selector === 'style[data-plugin="dsh-backend-bridge-settings"]' ? stale : null,
+        querySelector: (selector) => selector === 'style[data-plugin="dsh-demiurge-settings"]' ? stale : null,
       }
       try {
         render(settings.component, props)
