@@ -132,6 +132,15 @@ window.__ModuleLoader__.load({
       'providers.addFromTemplate': 'Add from template…',
       'providers.customAgent': 'Custom ACP agent',
       'providers.nativeTemplate': 'native route',
+      'providers.account': 'Account',
+      'providers.addAccount': 'Add another account',
+      'providers.account.default': 'CLI default account',
+      'providers.account.profile': 'isolated profile {value}',
+      'providers.account.configDir': 'isolated config folder {value}',
+      'providers.account.shared': 'shared CLI default account',
+      'providers.accountHint.profile': 'One provider is one account. The first MiniMax Code route uses the CLI default profile; adding MiniMax Code again creates its own --profile and sign-in. Each account can be renamed or deleted separately; its --profile option stays editable in Arguments below.',
+      'providers.accountHint.configDir': 'One provider is one account. The first Qoder route uses the default CLI config; adding Qoder again creates its own --config-dir and sign-in. Each account can be renamed or deleted separately; its --config-dir option stays editable in Arguments below.',
+      'providers.accountHint.shared': 'This template has no built-in account isolation; adding it again shares the CLI default account unless its own profile/config arguments or environment variables are set.',
       'providers.template.codex.description': 'Use the native Codex CLI route already managed above.',
       'providers.template.claude-code.description': 'Claude Code through its ACP adapter; uses the Claude account you signed in with.',
       'providers.template.claude-code.loginHint': 'Use an ANTHROPIC_API_KEY in Environment, or sign in with the Claude Code CLI (claude auth login).',
@@ -331,6 +340,15 @@ window.__ModuleLoader__.load({
       'providers.addFromTemplate': '从模板新建…',
       'providers.customAgent': '自定义 ACP Agent',
       'providers.nativeTemplate': '原生路由',
+      'providers.account': '账号',
+      'providers.addAccount': '添加另一个账号',
+      'providers.account.default': 'CLI 默认账号',
+      'providers.account.profile': '独立档案 {value}',
+      'providers.account.configDir': '独立配置目录 {value}',
+      'providers.account.shared': '共用 CLI 默认账号',
+      'providers.accountHint.profile': '一个提供方就是一个账号。第一个 MiniMax Code 路由使用 CLI 默认档案；再次添加 MiniMax Code 会自动生成独立 --profile 和独立登录。每个账号都可单独重命名或删除；账号的 --profile 参数在下方「启动参数」里，仍可修改。',
+      'providers.accountHint.configDir': '一个提供方就是一个账号。第一个 Qoder 路由使用 CLI 默认配置；再次添加 Qoder 会自动生成独立 --config-dir 和独立登录。每个账号都可单独重命名或删除；账号的 --config-dir 参数在下方「启动参数」里，仍可修改。',
+      'providers.accountHint.shared': '该模板暂未内置账号隔离；再次添加仍共用 CLI 默认账号，除非手动填写它自己的档案/配置参数或环境变量。',
       'providers.template.codex.description': '使用上方已管理的原生 Codex CLI 路由。',
       'providers.template.claude-code.description': '通过 ACP 适配器运行 Claude Code，沿用已登录的 Claude 账号。',
       'providers.template.claude-code.loginHint': '可在环境变量里设置 ANTHROPIC_API_KEY，或先在已安装 Claude Code CLI 的机器上运行 claude auth login。',
@@ -1947,6 +1965,44 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         while (rows.some((row) => row.id === id)) id = `${base}-${suffix++}`
         return id
       }
+      const stripAccountArgs = (args, option) => {
+        if (!Array.isArray(args) || typeof option !== 'string' || option.length === 0) return Array.isArray(args) ? args : []
+        const result = []
+        for (let index = 0; index < args.length; index++) {
+          const arg = args[index]
+          if (arg === option) { index += 1; continue }
+          if (typeof arg === 'string' && arg.startsWith(`${option}=`)) continue
+          result.push(arg)
+        }
+        return result
+      }
+      const sameArgList = (left, right) => Array.isArray(left) && Array.isArray(right)
+        && left.length === right.length && left.every((value, index) => value === right[index])
+      // Mirrors templateForAgent in lib/acp/templates.mjs: an old agent can add
+      // its template's account option and still get the right hints and login.
+      const agentMatchesTemplate = (agent, template) => {
+        if (!agent || !template || template.kind !== 'acp') return false
+        if (typeof agent.template === 'string' && agent.template.length > 0
+          && agentTemplates.some((entry) => entry.id === agent.template)) {
+          return agent.template === template.id
+        }
+        const command = typeof agent.command === 'string' ? agent.command : ''
+        const base = command.split(/[\\/]/).pop() ?? ''
+        const stem = base.replace(/\.(?:exe|cmd|bat|com)$/i, '')
+        if (!(template.command === command || template.command === base || template.command === stem)) return false
+        const args = Array.isArray(agent.args) ? agent.args : []
+        if (sameArgList(template.args ?? [], args)) return true
+        return Boolean(template.account?.option) && sameArgList(template.args ?? [], stripAccountArgs(args, template.account.option))
+      }
+      // One provider is one account. The first template instance uses the CLI
+      // default account; every later instance gets its own isolated profile or
+      // config folder, so sign-in and detection stay separate.
+      const nextAccountName = (template, rows) => {
+        const names = new Set(rows.filter((agent) => agentMatchesTemplate(agent, template)).map((agent) => agent.name))
+        let number = 2
+        while (names.has(`${template.name} ${number}`)) number += 1
+        return `${template.name} ${number}`
+      }
       const addAgentFromTemplate = (templateId) => {
         if (!templateId) return
         if (templateId === '__custom__') {
@@ -1963,13 +2019,25 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           else restoreCodex()
           return
         }
+        const existing = draft.some((agent) => agentMatchesTemplate(agent, template))
+        const isolated = Boolean(template.account) && existing
         const id = uniqueAgentId(template.id, draft)
+        let args = [...(template.args ?? [])]
+        if (isolated && template.account.kind === 'profile') {
+          args = [...args, template.account.option, id]
+        } else if (isolated && template.account.kind === 'config-dir') {
+          const root = typeof providers?.agentAccountsDir === 'string' ? providers.agentAccountsDir.replace(/[\\/]+$/, '') : ''
+          if (root.length > 0) {
+            const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/'
+            args = [template.account.option, `${root}${separator}${id}`, ...args]
+          }
+        }
         const next = {
           ...blankAgent(),
           id,
-          name: template.name,
+          name: existing ? nextAccountName(template, draft) : template.name,
           command: template.command ?? '',
-          args: [...(template.args ?? [])],
+          args,
           template: template.id,
         }
         mark(() => setDraft((rows) => [...rows, next]))
@@ -1990,15 +2058,50 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),
       })
       const templateOf = (agent) => {
-        if (typeof agent?.template === 'string') {
+        if (typeof agent?.template === 'string' && agent.template.length > 0) {
           const exact = agentTemplates.find((entry) => entry.id === agent.template)
           if (exact) return exact
         }
-        const base = typeof agent?.command === 'string' ? agent.command.split(/[\\/]/).pop() : undefined
-        const stem = typeof base === 'string' ? base.replace(/\.(?:exe|cmd|bat|com)$/i, '') : undefined
-        return agentTemplates.find((entry) => entry.kind === 'acp'
-          && (entry.command === agent?.command || entry.command === base || entry.command === stem)
-          && JSON.stringify(entry.args ?? []) === JSON.stringify(agent?.args ?? [])) ?? null
+        return agentTemplates.find((entry) => agentMatchesTemplate(agent, entry)) ?? null
+      }
+      // Parses the same account options as lib/acp/agent-check.mjs accountSelectionOf.
+      const accountSelectionOf = (agent, template) => {
+        const option = template?.account?.option
+        if (typeof option !== 'string' || option.length === 0) return null
+        const args = Array.isArray(agent?.args) ? agent.args.map((value) => String(value)) : []
+        for (let index = 0; index < args.length; index++) {
+          const arg = args[index]
+          if (arg === option) {
+            const value = args[index + 1]
+            if (typeof value === 'string' && value.trim().length > 0 && !value.trim().startsWith('-')) {
+              return { kind: template.account.kind, option, value: value.trim() }
+            }
+            return null
+          }
+          if (arg.startsWith(`${option}=`)) {
+            const value = arg.slice(option.length + 1).trim()
+            if (value.length > 0 && !value.startsWith('-')) return { kind: template.account.kind, option, value }
+          }
+        }
+        return null
+      }
+      const quoteAccountArg = (value) => {
+        const text = String(value).replace(/"/g, '')
+        return /\s/.test(text) ? `"${text}"` : text
+      }
+      // Display only: the Host builds the authoritative login command.
+      const effectiveLoginCommand = (agent, template) => {
+        const base = typeof template?.loginCommand === 'string' ? template.loginCommand : ''
+        if (base.length === 0) return ''
+        const selection = accountSelectionOf(agent, template)
+        if (!selection) return base
+        const quoted = quoteAccountArg(selection.value)
+        if (template.account.kind === 'profile') return `${base} ${selection.option} ${quoted}`
+        if (template.account.kind === 'config-dir') {
+          const match = /^(\S+)([\s\S]*)$/.exec(base)
+          if (match) return `${match[1]} ${selection.option} ${quoted}${match[2] ?? ''}`
+        }
+        return base
       }
       const checkOf = (agent) => agentChecks[agentSignature(agent)]
       const AGENT_STATUS_I18N = {
@@ -2483,8 +2586,14 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           onChange: (event) => addAgentFromTemplate(event.target.value),
         },
           h('option', { value: '' }, t('providers.add')),
-          agentTemplates.map((template) => h('option', { key: template.id, value: template.id },
-            template.kind === 'native' ? `${template.name} · ${t('providers.nativeTemplate')}` : template.name)),
+          agentTemplates.map((template) => {
+            const existing = template.kind === 'acp' && template.account
+              && draft.some((agent) => agentMatchesTemplate(agent, template))
+            return h('option', { key: template.id, value: template.id },
+              template.kind === 'native'
+                ? `${template.name} · ${t('providers.nativeTemplate')}`
+                : `${template.name}${existing ? ` · ${t('providers.addAccount')}` : ''}`)
+          }),
           h('option', { value: '__custom__' }, t('providers.customAgent'))))
 
       // A titled card. `summary` makes it collapsible and starts it closed, which
@@ -2770,10 +2879,26 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           const templateDescription = localizedTemplate === templateKey
             ? (template?.description ?? '')
             : localizedTemplate
+          const accountSelection = template ? accountSelectionOf(agent, template) : null
+          const accountLabel = template?.account?.kind === 'profile'
+            ? (accountSelection
+              ? t('providers.account.profile', { value: accountSelection.value })
+              : t('providers.account.default'))
+            : template?.account?.kind === 'config-dir'
+              ? (accountSelection
+                ? t('providers.account.configDir', { value: accountSelection.value })
+                : t('providers.account.default'))
+              : t('providers.account.shared')
+          const accountHint = template?.account?.kind === 'profile'
+            ? t('providers.accountHint.profile')
+            : template?.account?.kind === 'config-dir'
+              ? t('providers.accountHint.configDir')
+              : t('providers.accountHint.shared')
+          const effectiveLogin = template ? effectiveLoginCommand(agent, template) : ''
           const templateLoginHint = template?.id === 'claude-code'
             ? t('providers.template.claude-code.loginHint')
-            : template?.loginCommand
-              ? t('providers.loginRun', { command: template.loginCommand })
+            : effectiveLogin
+              ? t('providers.loginRun', { command: effectiveLogin })
               : template?.loginHint || t('providers.loginUnavailable')
           const loginStateLabel = check?.login?.state === 'yes'
             ? t('providers.loginYes')
@@ -2807,10 +2932,25 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                     target: '_blank',
                     rel: 'noopener noreferrer',
                   }, t('providers.install'))
+                  : null,
+                template.account
+                  ? button(t('providers.addAccount'), 'secondary', {
+                    'data-size': 'small',
+                    'data-agent-add-account': template.id,
+                    disabled: saving,
+                    title: accountHint,
+                    onClick: () => addAgentFromTemplate(template.id),
+                  })
                   : null),
               templateDescription ? h('p', { className: 'dshbb-hint' }, templateDescription) : null,
+              h('p', {
+                className: 'dshbb-hint',
+                'data-agent-account': template.account?.kind ?? 'shared',
+                'data-agent-account-value': accountSelection?.value ?? 'default',
+              }, `${t('providers.account')}: ${accountLabel}`),
+              h('p', { className: 'dshbb-hint', 'data-agent-account-hint': 'true' }, accountHint),
               template.installCommand ? h('code', { className: 'dshbb-code' }, t('providers.installCommand', { command: template.installCommand })) : null,
-              template.loginCommand ? h('p', { className: 'dshbb-hint' }, t('providers.loginRun', { command: template.loginCommand })) : null,
+              template.loginCommand ? h('p', { className: 'dshbb-hint' }, t('providers.loginRun', { command: effectiveLogin })) : null,
               template?.id === 'claude-code' ? h('p', { className: 'dshbb-hint' }, templateLoginHint) : null)
             : null,
             card('status', t('providers.status'), h('div', { className: 'dshbb-agentStatus' },

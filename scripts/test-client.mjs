@@ -1290,7 +1290,10 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
   const detectCalls = []
   const loginCalls = []
   let detectQueue = []
-  const providersPayload = { nativeProviderId: 'codex-native', providers: [], agentTemplates: AGENT_TEMPLATES, agentChecks: {} }
+  const providersPayload = {
+    nativeProviderId: 'codex-native', providers: [], agentTemplates: AGENT_TEMPLATES,
+    agentChecks: {}, agentAccountsDir: 'C:/fake/backend-bridge/accounts',
+  }
   const previousWindow = globalThis.window
   globalThis.window = {
     fetch: async (url, init) => {
@@ -1335,6 +1338,12 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
       'an existing mcode acp agent gets the MiniMax template hints')
     assert.match(textOf(agentPage), /mcode login/)
     assert.match(textOf(agentPage), /npm install -g @minimax-ai\/code/)
+    const defaultAccountLine = findBy(agentPage, (node) => node.props?.['data-agent-account'] !== undefined)
+    assert.equal(defaultAccountLine?.props['data-agent-account'], 'profile')
+    assert.equal(defaultAccountLine?.props['data-agent-account-value'], 'default')
+    assert.match(textOf(agentPage), /CLI default account/)
+    assert.ok(findBy(agentPage, (node) => node.props?.['data-agent-add-account'] === 'minimax-code'),
+      'an account-capable template offers adding another account')
 
     // Template picker lists the catalog, including the native Codex route.
     const picker = findBy(agentPage, (node) => node.props?.['data-agent-template'] === 'true')
@@ -1342,6 +1351,8 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     const options = picker.props.children.flat(Infinity)
     assert.ok(options.some((option) => option.props?.value === 'antigravity' && textOf(option) === 'Google Antigravity'),
       'ACP templates are offered by name')
+    assert.match(textOf(options.find((option) => option.props?.value === 'minimax-code')),
+      /MiniMax Code · Add another account/, 'a template already in use offers adding another account')
     assert.ok(options.some((option) => option.props?.value === 'codex' && textOf(option).includes('native route')),
       'the native Codex template is marked as the built-in route')
     assert.ok(options.some((option) => option.props?.value === '__custom__'), 'a blank custom agent is still possible')
@@ -1447,6 +1458,131 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     assert.equal(findBy(reopened, (node) => node.props?.['data-agent-login-state'])?.props['data-agent-login-state'], 'yes')
     assert.match(textOf(reopened), /Signed in with MiniMax OAuth/)
     assert.match(textOf(reopened), /mcode 1\.2\.3/)
+  } finally {
+    mutationDeferred = null
+    globalThis.window = previousWindow
+  }
+}
+
+
+// Accounts: one provider is one account. Adding MiniMax Code or Qoder again
+// creates an isolated CLI profile/config folder; templates without isolation
+// stay shared and say so.
+{
+  stateSlots.length = 0
+  const settings = registrations.find((item) => item.options.name === 'settings.section'
+    && item.options.id === 'backend-bridge')
+  const props = { form, t }
+  formSnapshot.status = 'ready'
+  formSnapshot.value = {
+    ...formSnapshot.value,
+    agents: [
+      { id: 'minimax-code', name: 'MiniMax Code', command: 'mcode', args: ['acp'], env: {}, models: [], enabled: true },
+      { id: 'qoder-cn', name: 'Qoder CLI CN', command: 'qoderclicn', args: ['--acp'], env: {}, models: [], enabled: true },
+    ],
+  }
+  const providersPayload = {
+    nativeProviderId: 'codex-native', providers: [], agentTemplates: AGENT_TEMPLATES,
+    agentChecks: {}, agentAccountsDir: 'C:/fake/backend-bridge/accounts',
+  }
+  const previousWindow = globalThis.window
+  globalThis.window = {
+    fetch: async (url) => {
+      const text = String(url)
+      if (text.includes('/api/backend-bridge/providers')) return { ok: true, json: async () => providersPayload }
+      if (text.includes('/api/backend-bridge/mcp')) {
+        return { ok: true, json: async () => ({ targets: [], servers: [], inject: { targets: {}, selected: {} } }) }
+      }
+      if (text.includes('/agents')) return { ok: true, json: async () => agentsPayload }
+      return { ok: true, json: async () => quotaPayload }
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
+  try {
+    render(settings.component, props)
+    await tick()
+    let page = render(settings.component, props)
+    findBy(page, (node) => node.props?.['data-provider-row'] === 'minimax-code').props.onClick()
+    let pane = render(settings.component, props)
+    let account = findBy(pane, (node) => node.props?.['data-agent-account'] !== undefined)
+    assert.equal(account?.props['data-agent-account'], 'profile')
+    assert.equal(account?.props['data-agent-account-value'], 'default')
+    assert.match(textOf(pane), /CLI default account/, 'the first MiniMax provider uses the CLI default account')
+
+    // Add another account from the template card: unique id, name and --profile.
+    findBy(pane, (node) => node.props?.['data-agent-add-account'] === 'minimax-code').props.onClick()
+    pane = render(settings.component, props)
+    assert.equal(findBy(pane, (node) => node.props?.['data-provider-pane'])?.props['data-provider-pane'], 'minimax-code-2')
+    account = findBy(pane, (node) => node.props?.['data-agent-account'] !== undefined)
+    assert.equal(account?.props['data-agent-account'], 'profile')
+    assert.equal(account?.props['data-agent-account-value'], 'minimax-code-2')
+    assert.match(textOf(pane), /isolated profile minimax-code-2/)
+    assert.match(textOf(pane), /mcode login --profile minimax-code-2/, 'login hint targets the new account profile')
+    assert.ok(findBy(pane, (node) => node.props?.value === 'MiniMax Code 2'), 'the new provider gets a distinct account name')
+    assert.ok(findBy(pane, (node) => node.props?.value === 'minimax-code-2'), 'and a distinct provider id')
+
+    findBy(pane, (node) => node.props?.['data-agent-add-account'] === 'minimax-code').props.onClick()
+    pane = render(settings.component, props)
+    account = findBy(pane, (node) => node.props?.['data-agent-account'] !== undefined)
+    assert.equal(account?.props['data-agent-account-value'], 'minimax-code-3')
+    assert.ok(findBy(pane, (node) => node.props?.value === 'MiniMax Code 3'))
+
+    // Qoder uses a generated config folder under the host-provided root.
+    findBy(pane, (node) => node.props?.['data-provider-row'] === 'qoder-cn').props.onClick()
+    pane = render(settings.component, props)
+    account = findBy(pane, (node) => node.props?.['data-agent-account'] !== undefined)
+    assert.equal(account?.props['data-agent-account'], 'config-dir')
+    assert.equal(account?.props['data-agent-account-value'], 'default')
+    findBy(pane, (node) => node.props?.['data-agent-add-account'] === 'qoder-cn').props.onClick()
+    pane = render(settings.component, props)
+    assert.equal(findBy(pane, (node) => node.props?.['data-provider-pane'])?.props['data-provider-pane'], 'qoder-cn-2')
+    account = findBy(pane, (node) => node.props?.['data-agent-account'] !== undefined)
+    assert.equal(account?.props['data-agent-account'], 'config-dir')
+    assert.equal(account?.props['data-agent-account-value'], 'C:/fake/backend-bridge/accounts/qoder-cn-2')
+    assert.match(textOf(pane), /isolated config folder C:\/fake\/backend-bridge\/accounts\/qoder-cn-2/)
+    assert.match(textOf(pane), /qoderclicn --config-dir C:\/fake\/backend-bridge\/accounts\/qoder-cn-2/,
+      'login hint targets the generated config folder')
+    assert.ok(findBy(pane, (node) => node.props?.value === 'Qoder CLI CN 2'))
+
+    // Templates without CLI account isolation keep sharing the default account
+    // and say so instead of silently pretending to isolate.
+    findBy(pane, (node) => node.props?.['data-agent-template'] === 'true').props.onChange({ target: { value: 'antigravity' } })
+    pane = render(settings.component, props)
+    account = findBy(pane, (node) => node.props?.['data-agent-account'] !== undefined)
+    assert.equal(account?.props['data-agent-account'], 'shared')
+    assert.equal(findBy(pane, (node) => node.props?.['data-agent-add-account']), undefined,
+      'shared-account templates do not advertise a separate account button')
+    assert.match(textOf(pane), /shared CLI default account/)
+    findBy(pane, (node) => node.props?.['data-agent-template'] === 'true').props.onChange({ target: { value: 'antigravity' } })
+    pane = render(settings.component, props)
+    assert.equal(findBy(pane, (node) => node.props?.['data-provider-pane'])?.props['data-provider-pane'], 'antigravity-2')
+    assert.ok(findBy(pane, (node) => node.props?.value === 'Google Antigravity 2'))
+    assert.equal(findBy(pane, (node) => node.props?.['data-agent-account'] !== undefined)?.props['data-agent-account'], 'shared')
+
+    const before = formMutations.length
+    mutationDeferred = Promise.resolve(true)
+    findBy(pane, (node) => node.type === 'button' && textOf(node) === 'Save').props.onClick()
+    await tick()
+    mutationDeferred = null
+    const ops = formMutations[before]?.ops ?? []
+    const saved = ops.find((op) => op.path[0] === 'agents')?.value ?? []
+    const mini2 = saved.find((agent) => agent.id === 'minimax-code-2')
+    const mini3 = saved.find((agent) => agent.id === 'minimax-code-3')
+    const miniDefault = saved.find((agent) => agent.id === 'minimax-code')
+    const qoder2 = saved.find((agent) => agent.id === 'qoder-cn-2')
+    const agy2 = saved.find((agent) => agent.id === 'antigravity-2')
+    assert.deepEqual(miniDefault?.args, ['acp'], 'the first account keeps the default profile')
+    assert.deepEqual(mini2?.args, ['acp', '--profile', 'minimax-code-2'])
+    assert.equal(mini2?.template, 'minimax-code')
+    assert.equal(mini2?.name, 'MiniMax Code 2')
+    assert.deepEqual(mini3?.args, ['acp', '--profile', 'minimax-code-3'])
+    assert.deepEqual(qoder2?.args, ['--config-dir', 'C:/fake/backend-bridge/accounts/qoder-cn-2', '--acp'])
+    assert.equal(qoder2?.template, 'qoder-cn')
+    assert.equal(qoder2?.name, 'Qoder CLI CN 2')
+    assert.deepEqual(agy2?.args, ['acp'], 'a shared-account template has no isolation arguments')
+    assert.equal(agy2?.template, 'antigravity')
   } finally {
     mutationDeferred = null
     globalThis.window = previousWindow

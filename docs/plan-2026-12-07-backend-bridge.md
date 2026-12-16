@@ -1384,3 +1384,42 @@ profile 在 2026-12-13 被转成 `@deepseek-ai/dsh-mcp-manager/server` 行，旧
   损坏容错；`test-host.mjs` 覆盖 `/providers` 的 `agentChecks` 与检测后持久化；
   `test-client.mjs` 覆盖清空组件状态后重新打开仍从 `agentChecks` 恢复「可用」与已登录
   详情。
+
+
+## 0.10.0 · 每个账号一个 provider（MiniMax / Qoder 多账号）
+
+- 模板 `account` 元数据：
+  - MiniMax Code：`{ kind: 'profile', option: '--profile' }`。首个路由沿用 CLI 默认档案
+    `~/.minimax`；再次添加模板生成 `--profile <provider-id>`，使用 `~/.minimax-<id>`。
+  - Qoder CLI / CN：`{ kind: 'config-dir', option: '--config-dir' }`。首个路由沿用 CLI
+    默认配置；再次添加模板生成独立配置目录 `<agentAccountsDir>/<provider-id>`。
+  - 没有账号隔离参数的模板（Claude Code、Antigravity、Kimi Code、Grok Build）不伪造
+    隔离：重复添加仍共用 CLI 默认账号，模板卡片明确提示可手动填写 CLI 自己的参数/环境变量。
+  - 原生 Codex 仍是单一路由（单个 `CODEX_HOME`），不支持多账号 provider。
+- 设置页与行为：
+  - 添加模板时若已有同模板 Agent：生成不重复的 id/名称（如 `minimax-code-2` /
+    `MiniMax Code 2`、`qoder-cn-2` / `Qoder CLI CN 2`）及隔离参数；首个账号仍用默认。
+  - 模板卡片显示当前账号绑定（默认账号 / 独立 profile / 独立配置目录 / 共用默认账号）
+    与说明，并提供「添加另一个账号」按钮；模板下拉项在已有同模板账号时显示
+    `· 添加另一个账号`。账号参数位于「启动参数」中，仍可编辑；手动改 `--profile` /
+    `--config-dir` 后账号显示、登录命令、检测与持久化签名随之更新。
+  - 后端 `accountSelectionOf` 解析账号参数；`loginCommandFor` 生成账号级登录命令
+    （MiniMax：`mcode login --profile <name>`；Qoder：`qoderclicn --config-dir <dir>`，
+    含空格路径按平台引号保护）；Qoder 状态检测也带上 `--config-dir`，不会误查默认账号。
+  - MiniMax OAuth 状态读取按 `--profile`（默认或 `--profile=<name>`）选择档案目录；
+    `templateForAgent` 匹配时剥离模板账号参数，旧配置手动加 profile 后仍能匹配模板。
+  - `providers` 响应新增 `agentAccountsDir`；`Config` 新增同名配置项（默认
+    `$DSH_HOME/backend-bridge/accounts`）。
+  - 每个账号是独立的 provider 卡片/路由，检测结果按含账号参数的签名保存，互不覆盖；
+    登录、名称、ID、启停与模型列表各自独立。
+- 测试：`test-agent-check.mjs` 增加到 85 项，覆盖账号选项解析/模板回退匹配/登录命令
+  与平台引号/MiniMax 与 Qoder 隔离状态探测/签名区分；`test-host.mjs` 校验模板 `account`
+  元数据与 `agentAccountsDir`；`test-client.mjs` 验证默认账号显示、再次添加生成
+  `minimax-code-2`/`minimax-code-3`、Qoder 生成 `--config-dir` 账号、登录提示使用账号参数、
+  无隔离模板提示共用默认账号、保存参数正确。
+- 实测：本机默认账号 MiniMax / Qoder CN 检测保持可用；MiniMax 用临时空 profile 做真实
+  ACP 检测，返回 `Authentication required: Run mcode login and try again.`，归类为待登录
+  （临时 profile 目录已清理）；Qoder 新建不存在配置目录时
+  `--config-dir ... status --output json` 自动建目录并返回 `logged_in: false`，
+  `--config-dir ... --acp` 可作为 ACP 参数启动。未实际创建/登录第二个线上账号
+  （避免替用户完成 OAuth 登录）。

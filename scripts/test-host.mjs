@@ -186,11 +186,13 @@ const run = (adapter) => collect(adapter.stream({
   }
   const hostCheckDir = mkdtempSync(join(tmpdir(), 'bridge-host-routes-'))
   const agentChecksPath = join(hostCheckDir, 'agent-checks.json')
+  const agentAccountsDir = join(hostCheckDir, 'accounts')
   apply(ctx, {
     providerId: 'codex-native',
     modelDisabled: { 'qoder-cn': ['model-x'] },
     modelOrder: { 'qoder-cn': ['model-b', 'model-a'] },
     agentChecksPath,
+    agentAccountsDir,
   })
   const route = routes.get('/api/backend-bridge/quota')
   check('the quota route uses the authenticated connection fetch pipeline', route?.methods?.length === 1
@@ -233,6 +235,11 @@ const run = (adapter) => collect(adapter.stream({
     providersPayload?.agentTemplates?.find((template) => template.id === 'codex')?.kind === 'native'
     && providersPayload?.agentTemplates?.find((template) => template.id === 'minimax-code')?.kind === 'acp',
     providersPayload?.agentTemplates)
+  check('account-capable templates declare isolation and the host exposes the account root',
+    providersPayload?.agentTemplates?.find((template) => template.id === 'minimax-code')?.account?.kind === 'profile'
+    && providersPayload?.agentTemplates?.find((template) => template.id === 'qoder-cn')?.account?.kind === 'config-dir'
+    && providersPayload?.agentAccountsDir === agentAccountsDir,
+    { accountsDir: providersPayload?.agentAccountsDir, expected: agentAccountsDir })
   check('the providers payload carries the persisted check map',
     providersPayload?.agentChecks && typeof providersPayload.agentChecks === 'object'
     && Object.keys(providersPayload.agentChecks).length === 0, providersPayload?.agentChecks)

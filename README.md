@@ -79,6 +79,27 @@ plugin adds are the ones the host does not have:
   arguments and template hints; every field stays editable, and a custom blank
   ACP agent is still one click away. Existing agents created before templates
   existed match their template by command line for hints.
+- **Multiple accounts per agent** — one provider is one account. For templates
+  whose CLI isolates accounts, adding the same template again (from the Add
+  provider menu or **Add another account** in the template card) creates a new
+  provider with its own isolated sign-in:
+  - **MiniMax Code** — the first route uses the CLI default profile (`~/.minimax`);
+    every later route gets its own `--profile <provider-id>` (`~/.minimax-<id>`).
+    Sign-in opens `mcode login --profile <id>`, and status reads that profile's
+    OAuth store.
+  - **Qoder CLI / Qoder CLI CN** — the first route uses the default CLI config
+    (`~/.qoder` / `~/.qoder-cn`); every later route gets its own
+    `--config-dir <agentAccountsDir>/<provider-id>` folder. Sign-in, status and
+    the ACP session all use that folder.
+
+  Each account keeps an independent name, id, environment, enabled switch,
+  check result and model list, and can be renamed or deleted without touching
+  the others. The account option is ordinary argument text and stays editable.
+  Templates without built-in CLI account isolation (Claude Code, Google
+  Antigravity, Kimi Code, Grok Build) still share the CLI default account when
+  added again; the template card says so, and you can add that CLI's own
+  profile/config arguments or environment variables manually. The native Codex
+  route remains one built-in route (single `CODEX_HOME`).
 - **Readiness checks** — each ACP agent's status card has **Check**, **Sign in**
   and **Test run** buttons and shows one of five states: Not installed, Not
   checked, Sign-in required, Check failed, or Ready. Check resolves the
@@ -259,6 +280,16 @@ worth knowing:
   Antigravity, Kimi Code, MiniMax Code, Grok Build, Qoder CLI and Qoder CLI CN.
   Shipped defaults: MiniMax Code (`mcode acp`), Qoder CLI (`qodercli --acp`) and
   Qoder CLI CN (`qoderclicn --acp`).
+
+  For multi-account templates, account isolation is stored directly in `args`:
+  MiniMax routes append `--profile <name>` (probed through
+  `~/.minimax-<name>`); Qoder routes prepend `--config-dir <folder>`.
+  `GET /api/backend-bridge/providers` returns the account folder root as
+  `agentAccountsDir` for the settings page. Login and status commands parse the
+  same flags, so each provider signs in and reports status for its own account.
+- `agentAccountsDir` — root directory for Qoder per-account config folders
+  created by the settings page; each provider uses `<root>/<provider-id>`.
+  `null` uses `$DSH_HOME/backend-bridge/accounts`.
 
   The readiness check is exposed as `POST /api/backend-bridge/agent-detect`
   (`{ agent, action: 'detect' | 'test' }`) and sign-in terminal launch as

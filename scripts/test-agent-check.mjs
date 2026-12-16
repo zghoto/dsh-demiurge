@@ -19,6 +19,7 @@ import {
   agentSignatureOf,
   probeMinimaxOAuth,
   loginStateFromStatusRun,
+  accountSelectionOf,
 } from '../lib/acp/agent-check.mjs'
 import { MAX_AGENT_CHECKS, readAgentChecks, writeAgentCheck } from '../lib/acp/check-store.mjs'
 
@@ -329,6 +330,95 @@ check('text status commands fall back to exit codes',
     writeState('.minimax', 'cn', { status: 'authorizing' })
     check('an in-progress MiniMax auth-state stays unknown',
       probeMinimaxOAuth(agent, { homeDir: home }).state === 'unknown')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+}
+
+
+// ── one provider = one account ─────────────────────────────────────────────
+{
+  const minimax = AGENT_TEMPLATES.find((entry) => entry.id === 'minimax-code')
+  const qoder = AGENT_TEMPLATES.find((entry) => entry.id === 'qoder-cn')
+  check('MiniMax and Qoder templates declare account isolation options',
+    minimax?.account?.kind === 'profile' && minimax.account.option === '--profile'
+    && qoder?.account?.kind === 'config-dir' && qoder.account.option === '--config-dir')
+  check('templates without account isolation stay marked as shared',
+    !AGENT_TEMPLATES.find((entry) => entry.id === 'antigravity')?.account
+    && !AGENT_TEMPLATES.find((entry) => entry.id === 'claude-code')?.account)
+  check('old configs with an added account option still match their template',
+    templateForAgent({ command: 'mcode', args: ['acp', '--profile', 'work'] })?.id === 'minimax-code'
+    && templateForAgent({ command: 'qoderclicn', args: ['--config-dir', 'C:/acc', '--acp'] })?.id === 'qoder-cn'
+    && templateForAgent({ command: 'qoderclicn', args: ['--config-dir=C:/acc', '--acp'] })?.id === 'qoder-cn')
+  const profileAgent = { id: 'minimax-code-2', template: 'minimax-code', command: 'mcode', args: ['acp', '--profile', 'minimax-code-2'], env: {} }
+  const qoderAgent = { id: 'qoder-cn-2', template: 'qoder-cn', command: 'qoderclicn', args: ['--config-dir', 'C:/Users/A B/.dsh/backend-bridge/accounts/qoder-cn-2', '--acp'], env: {} }
+  check('MiniMax account option is parsed from arguments',
+    JSON.stringify(accountSelectionOf(profileAgent)) === JSON.stringify({ kind: 'profile', option: '--profile', value: 'minimax-code-2' })
+    && accountSelectionOf({ ...profileAgent, args: ['acp', '--profile=work'] })?.value === 'work'
+    && accountSelectionOf({ ...profileAgent, args: ['acp'] }) === null)
+  check('Qoder account option is parsed from arguments',
+    accountSelectionOf(qoderAgent)?.value === 'C:/Users/A B/.dsh/backend-bridge/accounts/qoder-cn-2'
+    && accountSelectionOf({ ...qoderAgent, args: ['--config-dir=C:/acc', '--acp'] })?.value === 'C:/acc')
+  check('the default account has no selection option', accountSelectionOf({ command: 'mcode', args: ['acp'] }) === null)
+  check('login for an isolated MiniMax account uses its own profile',
+    loginCommandFor(profileAgent) === 'mcode login --profile minimax-code-2')
+  check('login for an isolated Qoder account uses its own config directory',
+    loginCommandFor(qoderAgent, { platform: 'win32' }) === 'qoderclicn --config-dir "C:/Users/A B/.dsh/backend-bridge/accounts/qoder-cn-2"'
+    && loginCommandFor({ ...qoderAgent, args: ['--config-dir', 'C:/acc/qoder-cn-2', '--acp'] }, { platform: 'win32' }) === 'qoderclicn --config-dir C:/acc/qoder-cn-2')
+  check('POSIX login quoting protects paths with spaces',
+    loginCommandFor(qoderAgent, { platform: 'linux' }) === "qoderclicn --config-dir 'C:/Users/A B/.dsh/backend-bridge/accounts/qoder-cn-2'")
+  check('default accounts keep the template login command unchanged',
+    loginCommandFor({ template: 'minimax-code', command: 'mcode', args: ['acp'], env: {} }) === 'mcode login'
+    && loginCommandFor({ template: 'qoder-cn', command: 'qoderclicn', args: ['--acp'], env: {} }) === 'qoderclicn')
+  check('account signatures differ from the default account',
+    agentSignatureOf({ command: 'mcode', args: ['acp'] }) !== agentSignatureOf({ command: 'mcode', args: ['acp', '--profile', 'minimax-code-2'] })
+    && agentSignatureOf({ command: 'qoderclicn', args: ['--acp'] }) !== agentSignatureOf(qoderAgent))
+}
+{
+  // Status probing must target the same isolated account, not the default.
+  const seen = []
+  const qoderAgent = { id: 'qoder-cn-2', template: 'qoder-cn', command: 'qoderclicn', args: ['--config-dir', 'C:/acc/qoder-cn-2', '--acp'], env: {} }
+  const out = await runAgentCheck(qoderAgent, {
+    resolve: () => '/fake/qoderclicn',
+    run: runner((argv) => {
+      seen.push(argv)
+      if (argv.includes('status')) return { stdout: '{"logged_in":false,"version":"1.1.113"}', stderr: '' }
+      return { stdout: '1.1.113\n', stderr: '' }
+    }),
+    probe: async () => ({ ok: true, connected: true, models: 1 }),
+  })
+  check('Qoder status for an isolated account passes its config directory',
+    seen.some((argv) => argv.join(' ') === 'qoderclicn --config-dir C:/acc/qoder-cn-2 status --output json'), seen)
+  check('an unsigned isolated Qoder account reports needs-login despite a handshake',
+    out.login.state === 'no' && out.status === 'needs-login', out)
+}
+{
+  // A MiniMax profile account reads only its own profile's status file.
+  const home = mkdtempSync(join(tmpdir(), 'demiurge-minimax-account-'))
+  try {
+    const dir = join(home, '.minimax-work', 'auth', 'prod', 'cn', 'mcode-public')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'auth-state.json'), JSON.stringify({
+      schemaVersion: 2, status: 'authenticated', storeKind: 'file', clientId: 'mcode-public', buildEnv: 'prod', region: 'cn', expiresAtMs: Date.now() + 3_600_000,
+    }))
+    const profileAgent = { id: 'minimax-code-2', template: 'minimax-code', command: 'mcode', args: ['acp', '--profile', 'minimax-code-2'], env: {} }
+    check('a MiniMax account without its own profile file is not the default account',
+      probeMinimaxOAuth({ template: 'minimax-code', command: 'mcode', args: ['acp'], env: {} }, { homeDir: home }).state === 'unknown')
+    check('MiniMax profile probing stays isolated per account name',
+      probeMinimaxOAuth({ ...profileAgent, args: ['acp', '--profile', 'other'] }, { homeDir: home }).state === 'unknown')
+    const workDir = join(home, '.minimax-minimax-code-2', 'auth', 'prod', 'cn', 'mcode-public')
+    mkdirSync(workDir, { recursive: true })
+    writeFileSync(join(workDir, 'auth-state.json'), JSON.stringify({
+      schemaVersion: 2, status: 'authenticated', storeKind: 'file', clientId: 'mcode-public', buildEnv: 'prod', region: 'cn', expiresAtMs: Date.now() + 3_600_000,
+    }))
+    const checkResult = await runAgentCheck(profileAgent, {
+      resolve: () => '/fake/mcode',
+      run: runner(() => ({ stdout: '0.8.6\n' })),
+      probe: async () => ({ ok: true, connected: true, models: 5 }),
+      homeDir: home,
+    })
+    check('MiniMax isolated profile reports its own signed-in account',
+      checkResult.login.state === 'yes' && checkResult.status === 'ready', checkResult)
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
