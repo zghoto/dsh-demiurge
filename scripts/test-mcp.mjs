@@ -2,8 +2,12 @@
 //
 //   node scripts/test-mcp.mjs
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { ADAPTERS, TARGETS, adapterFor, describeTargets, normalizeSpec, readTarget, syncTarget, writeTarget } from '../lib/mcp/adapters.mjs'
 import { acpServerFor, codexServerFor, injectTargets, targetOfAgent } from '../lib/mcp/inject.mjs'
+import { detectDshProfileDir, readMcpSnapshot, specForKey } from '../lib/mcp/manager.mjs'
 
 let checks = 0
 const check = (label, fn) => {
@@ -37,8 +41,51 @@ check('path resolution honors agent environment without IO', () => {
   assert.match(paths.opencode.path, /cfg[\\/]opencode[\\/]opencode\.json$/)
   assert.match(describeTargets({ home: '/home/test', env: {} }).agy.path, /\.gemini[\\/]config[\\/]mcp_config\.json$/)
   assert.match(describeTargets({ home: '/home/test', DSH_HOME: '/dsh-direct', DSH_PROFILE: 'headless', env: {} }).dsh.path, /dsh-direct[\\/]profiles[\\/]headless[\\/]cordis\.patch\.yml$/)
+  assert.match(describeTargets({ home: '/home/test', DSH_PROFILE: 'web', env: { DSH_PROFILE_DIR: join('/home/test', '.dsh', 'profiles', 'desktop') } }).dsh.path,
+    /profiles[\\/]desktop[\\/]cordis\.patch\.yml$/, 'DSH_PROFILE_DIR wins over the old web default')
   assert.equal(Object.keys(paths).length, 8)
 })
+
+// The Host process does not inherit DSH_PROFILE from a user's shell, so the
+// active profile is detected from env, argv (Desktop passes the profile
+// directory) or cwd. This is what keeps DSH-sourced MCPs visible in Desktop.
+{
+  const home = mkdtempSync(join(tmpdir(), 'demiurge-dsh-profile-'))
+  const profileDir = join(home, '.dsh', 'profiles', 'desktop')
+  mkdirSync(profileDir, { recursive: true })
+  writeFileSync(join(profileDir, 'cordis.patch.yml'), '- insert:\n    - id: mcp-fixture\n      name: "@deepseek-ai/dsh-mcp-client"\n      config:\n        serverName: dsh-only-mcp\n        transport: http\n        url: "https://example.test/mcp"\n')
+  try {
+    check('active DSH profile is detected from a Desktop argv profile path without env',
+      () => assert.equal(detectDshProfileDir({ env: {}, argv: ['electron', 'host.js', 'E:/install/dsh', profileDir, '--flag'], cwd: home, home }), resolve(profileDir)))
+    check('DSH_PROFILE and --profile flags resolve to an existing profile directory',
+      () => {
+        assert.equal(detectDshProfileDir({ env: { DSH_PROFILE: 'desktop', DSH_HOME: join(home, '.dsh') }, argv: ['node', 'host.js'], cwd: home, home }), resolve(profileDir))
+        assert.equal(detectDshProfileDir({ env: { DSH_HOME: join(home, '.dsh') }, argv: ['node', 'host.js', '--profile', 'desktop'], cwd: home, home }), resolve(profileDir))
+      })
+    check('a profile path passed to the Desktop host beats a stale shell DSH_PROFILE',
+      () => assert.equal(detectDshProfileDir({
+        env: { DSH_PROFILE: 'web', DSH_HOME: join(home, '.dsh') },
+        argv: ['electron', 'host.js', profileDir],
+        cwd: home,
+        home,
+      }), resolve(profileDir)))
+    check('no profile markers yields no guess instead of a wrong default',
+      () => assert.equal(detectDshProfileDir({ env: {}, argv: ['node', 'host.js', '--web'], cwd: home, home }), null))
+    const snapshot = readMcpSnapshot({ agents: [], dshProfileDir: profileDir })
+    const server = snapshot.servers.find((entry) => entry.id === 'dsh-only-mcp')
+    check('an explicit DSH profile directory exposes DSH-sourced MCP variants',
+      () => assert.ok(server?.sources?.some((source) => source.target === 'dsh' && source.enabled === true)))
+    const variant = specForKey(snapshot, server.key)
+    check('the raw spec is resolvable from a public variant key without crossing to the client',
+      () => {
+        assert.equal(variant?.spec?.type, 'http')
+        assert.equal(variant?.spec?.url, 'https://example.test/mcp')
+        assert.equal(variant?.id, 'dsh-only-mcp')
+      })
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+}
 
 check('spec validation rejects missing transport fields', () => {
   assert.throws(() => normalizeSpec({ type: 'stdio' }), { code: 'INVALID_SPEC' })

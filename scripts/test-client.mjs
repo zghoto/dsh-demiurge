@@ -912,6 +912,7 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     },
   }
   const posts = []
+  const toolsPosts = []
   const previousWindow = globalThis.window
   globalThis.window = {
     fetch: async (url, init) => {
@@ -923,6 +924,16 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
       if (text.includes('/mcp/sync')) {
         posts.push(JSON.parse(init.body))
         return { ok: true, json: async () => ({ target: 'codex', id: 'zotero', hash: 'bbb', changed: true }) }
+      }
+      if (text.includes('/mcp/tools')) {
+        toolsPosts.push(JSON.parse(init.body))
+        return {
+          ok: true,
+          json: async () => ({
+            ok: true, key: 'zotero:bbb', id: 'zotero', source: 'dsh',
+            tools: ['mcp__zotero__search', 'mcp__zotero__get_note'], count: 2, at: '2026-12-17T00:00:00.000Z',
+          }),
+        }
       }
       if (text.includes('/api/backend-bridge/mcp')) return { ok: true, json: async () => mcpPayload }
       if (text.includes('/agents')) return { ok: true, json: async () => agentsPayload }
@@ -937,11 +948,15 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     if (node.props?.[attr] !== undefined) found.push(node)
     return collect(node.props?.children, attr, found)
   }
-  const openMcpTab = () => {
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
+  const openMcpTab = async () => {
     findBy(render(settings.component, props), (node) => node.props?.['data-settings-tab'] === 'mcp').props.onClick()
+    render(settings.component, props)
+    await tick()
+    render(settings.component, props)
+    await tick()
     return render(settings.component, props)
   }
-  const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
   try {
     render(settings.component, props)
     await tick()
@@ -949,8 +964,26 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     assert.equal(findBy(providersPage, (node) => node.props?.['data-mcp-list'] === 'true'), undefined,
       'the server list is not on the providers tab')
 
-    const collapsed = openMcpTab()
+    const collapsed = await openMcpTab()
     assert.ok(findBy(collapsed, (node) => node.props?.['data-mcp-list'] === 'true'), 'the server list is on the MCP tab')
+    assert.deepEqual(toolsPosts, [{ keys: ['zotero:bbb', 'zotero:aaa'], refresh: false }],
+      'one background tools probe per MCP name, trying the DSH/HTTP definition first')
+    const groupTools = findBy(collapsed, (node) => node.props?.['data-mcp-tools-toggle'] === 'zotero')
+    assert.ok(groupTools, 'the MCP group shows a tools summary below its name')
+    assert.match(textOf(groupTools), /2 tools/, 'the tools summary displays the detected count under the name')
+    assert.equal(findBy(collapsed, (node) => node.props?.['data-mcp-tools-count'] === '2')?.props['data-mcp-tools-count'], '2')
+    assert.equal(findBy(collapsed, (node) => node.props?.['data-mcp-tools-panel'] === 'zotero'), undefined,
+      'the tool chips stay collapsed until the arrow is pressed')
+    groupTools.props.onClick()
+    const toolsOpen = render(settings.component, props)
+    assert.deepEqual(collect(toolsOpen, 'data-mcp-tool').map((node) => node.props['data-mcp-tool']),
+      ['mcp__zotero__search', 'mcp__zotero__get_note'], 'the arrow expands this MCP server\'s tool collection')
+    assert.equal(findBy(toolsOpen, (node) => node.props?.['data-mcp-tools-toggle'] === 'zotero').props['aria-expanded'], 'true')
+    assert.match(findBy(toolsOpen, (node) => node.props?.['data-mcp-tools-toggle'] === 'zotero').props.title,
+      /DSH definition/, 'the tooltip names which source definition answered')
+    assert.match(textOf(toolsOpen), /Inject into/, 'target checkboxes are labelled so they are not confused with sources')
+    assert.match(textOf(findBy(toolsOpen, (node) => node.props?.['data-mcp-scope-hint'] === 'inject')),
+      /DSH itself is never an injection target|DSH 不作为注入目标/i, 'inject mode explains why DSH is not a checkbox target')
     assert.deepEqual(collect(collapsed, 'data-mcp-mode').map((node) => node.props['data-mcp-mode']), ['inject', 'write'],
       'injection is the first mode tab')
     assert.equal(findBy(collapsed, (node) => node.props?.['data-provider-row'] !== undefined), undefined,
@@ -992,7 +1025,7 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     assert.equal(findBy(writePage, (node) => node.props?.['data-mcp-toggle'] === 'zotero:aaa:dsh').props.checked, false,
       'a target without the server starts unticked')
     assert.match(textOf(writePage), /uvx/, 'a card shows the redacted summary')
-    assert.ok(!textOf(writePage).includes('mcp__'), 'the page lists servers, never individual tools')
+    assert.equal(collect(writePage, 'data-mcp-tool').length, 2, 'expanded tool chips stay available in write mode')
 
     // Ticking a target writes that server into it.
     findBy(writePage, (node) => node.props?.['data-mcp-toggle'] === 'zotero:aaa:dsh')
@@ -1662,6 +1695,163 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     assert.deepEqual(kimiShared?.args, ['acp'])
   } finally {
     mutationDeferred = null
+    globalThis.window = previousWindow
+  }
+}
+
+// MCP tool discovery on the page: a count and dropdown arrow under every MCP
+// name, expandable chips, disabled servers skipped, failures explained, and
+// target checkboxes distinguished from sources (DSH is a source in inject mode
+// and a target only in write mode).
+{
+  stateSlots.length = 0
+  const settings = registrations.find((item) => item.options.name === 'settings.section'
+    && item.options.id === 'backend-bridge')
+  const props = { form, t }
+  formSnapshot.status = 'ready'
+  formSnapshot.value = { ...formSnapshot.value, mcpOrder: [] }
+  const targets = [
+    { id: 'dsh', label: 'DSH', path: 'C:\\\\profiles\\\\desktop\\\\cordis.patch.yml', available: true },
+    { id: 'codex', label: 'Codex', path: 'C:\\\\codex\\\\config.toml', available: true },
+    { id: 'claude', label: 'Claude Code', path: 'C:\\\\claude.json', available: false },
+  ]
+  const server = (id, hash, type, sources, overrides = {}) => ({
+    key: `${id}:${hash}`, id, hash, type, summary: type === 'http' ? 'https://example.test/mcp' : 'python',
+    sources: sources.map(([target, enabled = true]) => ({ target, enabled })),
+    cells: Object.fromEntries(targets.map((target) => [target.id, { state: sources.some(([id2]) => id2 === target.id) ? 'enabled' : 'absent' }])),
+    ...overrides,
+  })
+  const mcpPayload = {
+    targets,
+    servers: [
+      server('paper-search-mcp', '1111', 'stdio', [['dsh']]),
+      server('anysearch', 'aaaa', 'http', [['codex']]),
+      server('anysearch', 'bbbb', 'http', [['dsh']]),
+      server('cua_repl', 'cccc', 'stdio', [['codex', false]]),
+      server('broken-mcp', 'eeee', 'stdio', [['codex']]),
+    ],
+    inject: {
+      targets: {
+        dsh: { applicable: false, agentId: null },
+        codex: { applicable: true, agentId: null },
+        claude: { applicable: true, agentId: 'claude-one' },
+      },
+      selected: { codex: ['paper-search-mcp:1111'] },
+    },
+  }
+  const toolRequests = []
+  const previousWindow = globalThis.window
+  globalThis.window = {
+    fetch: async (url, init) => {
+      const text = String(url)
+      if (text.includes('/mcp/tools')) {
+        const body = JSON.parse(init.body)
+        toolRequests.push(body)
+        const first = String(body.keys?.[0] ?? '')
+        if (first.startsWith('paper-search-mcp:')) {
+          return { ok: true, json: async () => ({ ok: true, key: first, id: 'paper-search-mcp', source: 'dsh', transport: 'stdio', tools: ['search_papers', 'search_arxiv', 'search_bio'], count: 3, at: '2026-12-17T00:00:00.000Z' }) }
+        }
+        if (first.startsWith('anysearch:')) {
+          return { ok: true, json: async () => ({ ok: true, key: first, id: 'anysearch', source: 'dsh', transport: 'http', tools: ['batch_search', 'extract'], count: 2, at: '2026-12-17T00:00:00.000Z' }) }
+        }
+        return { ok: true, json: async () => ({ ok: false, error: 'timed out after 12000ms' }) }
+      }
+      if (text.includes('/api/backend-bridge/mcp')) return { ok: true, json: async () => mcpPayload }
+      if (text.includes('/api/backend-bridge/providers')) {
+        return {
+          ok: true,
+          json: async () => ({ nativeProviderId: 'codex-native', providers: [], agentTemplates: AGENT_TEMPLATES, agentChecks: {}, agentAccountsDir: 'C:/fake/accounts' }),
+        }
+      }
+      if (text.includes('/agents')) return { ok: true, json: async () => agentsPayload }
+      return { ok: true, json: async () => quotaPayload }
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  const collect = (node, attr, found = []) => {
+    if (!node || typeof node !== 'object') return found
+    if (Array.isArray(node)) { node.forEach((child) => collect(child, attr, found)); return found }
+    if (node.props?.[attr] !== undefined) found.push(node)
+    return collect(node.props?.children, attr, found)
+  }
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
+  try {
+    render(settings.component, props)
+    await tick()
+    findBy(render(settings.component, props), (node) => node.props?.['data-settings-tab'] === 'mcp').props.onClick()
+    render(settings.component, props)
+    await tick()
+    render(settings.component, props)
+    await tick()
+    const page = render(settings.component, props)
+    const toggles = collect(page, 'data-mcp-tools-toggle')
+    assert.deepEqual(toggles.map((node) => node.props['data-mcp-tools-toggle']).sort(),
+      ['anysearch', 'broken-mcp', 'paper-search-mcp'], 'every enabled MCP name gets a tools control')
+    assert.equal(collect(page, 'data-mcp-tools-loading').length, 0, 'tool detection has settled for the visible page')
+    const byGroup = new Map(toggles.map((node) => [node.props['data-mcp-tools-toggle'], node]))
+    assert.match(textOf(byGroup.get('paper-search-mcp')), /3 tools/, 'a single MCP card shows its detected count below the name')
+    assert.equal(findBy(page, (node) => node.props?.['data-mcp-tools-count'] === '3')?.props['data-mcp-tools-count'], '3')
+    assert.match(byGroup.get('paper-search-mcp').props.title, /DSH definition/)
+    assert.match(textOf(byGroup.get('anysearch')), /2 tools/, 'a same-name group shows one shared tools count under its name')
+    assert.match(textOf(byGroup.get('broken-mcp')), /Tool detection failed/)
+    assert.equal(byGroup.get('broken-mcp').props['data-mcp-tools-state'], 'error')
+    assert.equal(findBy(page, (node) => node.props?.['data-mcp-tools-disabled'] === 'cua_repl')?.props['data-mcp-tools-disabled'], 'cua_repl')
+    assert.equal(findBy(page, (node) => node.props?.['data-mcp-tools-toggle'] === 'cua_repl'), undefined,
+      'a disabled-only MCP is not launched or given a tools dropdown')
+    assert.ok(!toolRequests.some((request) => request.keys.some((key) => key.startsWith('cua_repl:'))),
+      'disabled-only definitions are never sent for tools detection')
+    const groupRequest = toolRequests.find((request) => request.keys.some((key) => key.startsWith('anysearch:')))
+    assert.deepEqual(groupRequest?.keys, ['anysearch:bbbb', 'anysearch:aaaa'],
+      'the DSH/HTTP definition is probed before other same-name variants')
+    assert.ok(toolRequests.every((request) => request.refresh === false), 'initial detection uses the cache')
+
+    // Expanding the tools collection is independent of expanding definitions.
+    findBy(page, (node) => node.props?.['data-mcp-group-toggle'] === 'anysearch').props.onClick()
+    let current = render(settings.component, props)
+    assert.ok(findBy(current, (node) => node.props?.['data-mcp-group-body'] === 'anysearch'), 'definitions expand separately')
+    assert.equal(findBy(current, (node) => node.props?.['data-mcp-tools-panel'] === 'anysearch'), undefined,
+      'opening definitions does not open the tools collection')
+    findBy(current, (node) => node.props?.['data-mcp-tools-toggle'] === 'anysearch').props.onClick()
+    current = render(settings.component, props)
+    assert.deepEqual(collect(current, 'data-mcp-tool').map((node) => node.props['data-mcp-tool']),
+      ['batch_search', 'extract'], 'the arrow opens the MCP tool collection as name chips')
+    assert.equal(findBy(current, (node) => node.props?.['data-mcp-tools-toggle'] === 'anysearch').props['aria-expanded'], 'true')
+    findBy(current, (node) => node.props?.['data-mcp-tools-toggle'] === 'broken-mcp').props.onClick()
+    current = render(settings.component, props)
+    assert.match(textOf(findBy(current, (node) => node.props?.['data-mcp-tools-error'] === 'broken-mcp')),
+      /Tool detection failed: timed out after 12000ms/)
+    findBy(current, (node) => node.props?.['data-mcp-tools-toggle'] === 'anysearch').props.onClick()
+    current = render(settings.component, props)
+    assert.equal(findBy(current, (node) => node.props?.['data-mcp-tools-panel'] === 'anysearch'), undefined,
+      'pressing the arrow again collapses the tools')
+
+    // Checkboxes are targets. In inject mode DSH is source-only and never shown
+    // as a target; switching to write mode makes DSH a writable target.
+    assert.equal(findBy(current, (node) => node.props?.['data-mcp-toggle']?.endsWith(':dsh')), undefined,
+      'DSH is not an injection checkbox target')
+    assert.deepEqual(collect(current, 'data-mcp-targets-label').map((node) => textOf(node)), Array(5).fill('Inject into'))
+    assert.match(textOf(findBy(current, (node) => node.props?.['data-mcp-scope-hint'] === 'inject')), /DSH itself is never an injection target/)
+    findBy(current, (node) => node.props?.['data-mcp-mode'] === 'write').props.onClick()
+    const writePage = render(settings.component, props)
+    assert.ok(findBy(writePage, (node) => node.props?.['data-mcp-toggle'] === 'paper-search-mcp:1111:dsh'),
+      'write mode lists DSH as a target for DSH-sourced and other servers')
+    assert.ok(findBy(writePage, (node) => node.props?.['data-mcp-toggle'] === 'paper-search-mcp:1111:codex'))
+    assert.match(textOf(findBy(writePage, (node) => node.props?.['data-mcp-scope-hint'] === 'write')), /only installed agents appear/i)
+    assert.deepEqual(collect(writePage, 'data-mcp-targets-label').map((node) => textOf(node)), Array(5).fill('Write to'))
+    assert.equal(findBy(writePage, (node) => node.props?.['data-mcp-tools-toggle'] === 'paper-search-mcp')?.props['data-mcp-tools-state'], 'ready')
+    assert.equal(toolRequests.length, 3, 'switching write/inject modes does not re-probe MCP tools')
+
+    // Refresh re-reads configurations and forces fresh tool probes.
+    findBy(writePage, (node) => node.props?.['data-mcp-refresh'] === 'true').props.onClick()
+    await tick()
+    render(settings.component, props)
+    await tick()
+    current = render(settings.component, props)
+    assert.ok(toolRequests.length >= 6 && toolRequests.slice(-3).every((request) => request.refresh === true),
+      'Refresh forces the next tools detection to bypass the cache')
+    assert.match(textOf(findBy(current, (node) => node.props?.['data-mcp-tools-toggle'] === 'paper-search-mcp')), /3 tools/)
+  } finally {
     globalThis.window = previousWindow
   }
 }

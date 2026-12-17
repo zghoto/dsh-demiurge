@@ -24,6 +24,16 @@ plugin adds are the ones the host does not have:
   The agents a server already lives in start ticked. Ticking an agent writes that
   server into its own native configuration file, in that agent's own format.
   Up/down arrows on each card reorder the list, saved as `mcpOrder`.
+  Each enabled MCP name also shows its detected tool count right below the
+  name with a dropdown arrow; opening it lists the tool-name chips reported by
+  the server's `tools/list`. Detection runs only while the MCP tab is open,
+  probes one representative definition per name (preferring DSH, then
+  Streamable HTTP, then direct agent CLIs and trying up to eight enabled
+  variants), uses three workers with a 12 s timeout, skips disabled-only servers,
+  and keeps a short-lived in-memory cache (5 minutes for success, 20 seconds for
+  failures). The Refresh button bypasses that cache. Probes send only the
+  standard MCP initialize/tools/list exchange; no tool is called and no server
+  error output, arguments, headers or environment values are returned.
   Nothing is proxied and no secret reaches the browser: a definition moves from
   one file to another, every unrelated key, comment and `!!js` value stays
   byte-identical, and a same-name server with a different definition is never
@@ -35,11 +45,20 @@ plugin adds are the ones the host does not have:
   ticked (uninstalled or non-started agents are not listed at all), the selection
   lives in `$DSH_HOME/backend-bridge/mcp-inject.json`, and a transport the agent
   does not advertise is left out. Injection is the default mode; writing
-  configuration is the second tab.
+  configuration is the second tab. Checkboxes are always **targets** and are
+  labelled `Inject into` / `Write to` next to the server's source badge:
+  injecting lists only Codex and configured ACP agents this plugin starts,
+  while writing lists every installed target including DSH. DSH itself is never
+  an injection target — its configuration is a source; its MCP servers appear
+  among the sources and can be written to DSH in the write mode.
 - **DSH's own servers** — the DSH target reads both the retired
   `@deepseek-ai/dsh-mcp-client` rows and the `@deepseek-ai/dsh-mcp-manager/server`
   rows a converted profile uses, and appends new rows in the shape the profile
-  already has. A row whose connection fields carry `!!js` (a secret taken from an
+  already has. The active profile is resolved from the running Host, not from a
+  shell default: `dshProfileDir`, then `DSH_PROFILE_DIR`, then the profile
+  directory passed in Desktop's process arguments (`process.argv`), then
+  `DSH_PROFILE` / `--profile`, then the working directory (otherwise the old
+  `web` default). A row whose connection fields carry `!!js` (a secret taken from an
   environment variable) is not listed: it is code, not data, so it can neither be
   copied into another agent nor handed to a session.
 - **Quota badge** — the composer shows the latest 5-hour and weekly usage while
@@ -282,6 +301,17 @@ worth knowing:
   it writes no agent file at all.
 - `mcpInjectPath` — where the injected-server selection is kept; `null` uses
   `$DSH_HOME/backend-bridge/mcp-inject.json`.
+- `dshProfileDir` — optional override for the DSH profile whose MCP rows are
+  read as a source (the folder containing `cordis.patch.yml`). When absent the
+  running profile is auto-detected from the Host environment/arguments as
+  described above, so Desktop reads `profiles/desktop` instead of falling back
+  to `profiles/web`.
+  MCP routes: `GET /api/backend-bridge/mcp` (matrix + injection state),
+  `POST …/mcp/sync`, `POST …/mcp/inject`, and `POST …/mcp/tools`
+  (`{ keys, refresh? }`, up to eight variant keys). The tools route resolves
+  the raw definitions server-side and answers `{ ok, tools: [names], count,
+  source, key, at, cached }`; a failed probe is HTTP 200 with `{ ok: false,
+  error }`, and no secrets or raw stderr are returned.
 - `sandbox` — `null` follows the DSH permission picker.
 - `approvalPolicy` — `null` follows the DSH permission picker; otherwise `never`,
   `on-request`, or `unless-trusted`. DSH's `ask` maps to `on-request` and `never`
@@ -366,8 +396,9 @@ npm test             # every suite; spends no Codex quota
 npm run test:mapper   # replays scripts/fixtures/*.jsonl through the mapper
 npm run test:approval # approval mapping, grants, and idle-timeout regression
 npm run test:host     # host routes, process lifetime, heap guard
-npm run test:agent-check # agent templates, readiness checks, login launcher
-npm run test:mcp      # every agent's MCP config format, round trip, conflicts
+  npm run test:agent-check # agent templates, readiness checks, login launcher
+  npm run test:mcp      # every agent's MCP config format, round trip, conflicts
+  npm run test:mcp-tools # MCP tools/list probes, transports, redaction, cache
 npm run test:host-monitor # heap and event-loop sampling contract
 npm run test:acp      # ACP executable adapter, settings registration, permissions
 npm run test:client   # quota badge, tool card, settings page, MCP matrix

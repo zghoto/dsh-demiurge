@@ -1476,3 +1476,66 @@ profile 在 2026-12-13 被转成 `@deepseek-ai/dsh-mcp-manager/server` 行，旧
   - Antigravity 默认环境：`agy login --status` 已登录（用户现有账号）、ACP 版本 1.5.29；
     临时私有 `HOME`/`USERPROFILE` + `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`：
     `agy login --status` 报未登录，归类 `needs-login`；未在该环境执行真实 OAuth 授权。
+
+## 0.12.0 · MCP 工具清单检测与 DSH 来源修复
+
+- 页面（MCP 标签）：
+  - 每个启用的 MCP 名称下方新增工具摘要（如 `57 个工具`）与下拉箭头；点击展开
+    该 MCP 的工具集合标签（工具名 chips，类似工具管理器的展开视图），再次点击收起。
+    单个定义卡片在名称下显示；同名多来源组在组标题名称下显示一份共享摘要，
+    展开来源定义与展开工具集合互不干扰。
+  - 同名组只探测一个代表定义（按启用来源、是否 DSH 来源、HTTP 优先、来源顺序排序，
+    最多 8 个候选由后端依次尝试直到成功），避免对同一 MCP 的不同凭据重复启动进程；
+    禁用来源（如 `cua_repl`）不自动启动，只显示「已停用 · 不检测工具」。
+  - 打开 MCP 标签时才检测（提供方标签不会启动任何 MCP 服务）；3 个并发 worker，
+    每组加载时显示「检测工具中…」，失败显示「工具检测失败」并可展开查看原因；
+    「刷新」重新读取配置并强制绕过缓存重新探测。切换注入/写入模式不重新探测。
+  - 勾选区上方加「注入到 / 写入到」标签，并在简介下加来源/目标说明：注入模式只列出
+    本插件启动的 Codex/ACP 目标（DSH 不作为注入目标，DSH 的 MCP 作为来源显示）；
+    写入模式列出所有已安装目标（含 DSH）。DSH 来源缺失修复后，DSH 的 MCP 作为
+    source 出现在来源徽标/同名组中，并可在写入模式勾选写回 DSH。
+- 后端：
+  - 新增 `lib/mcp/tools.mjs`：最小 MCP 客户端，支持 stdio（换行 JSON-RPC）和
+    Streamable HTTP（JSON / SSE 响应、session id、初始化通知、分页 tools/list、
+    ping 回应、超时/子进程树清理）。仅返回工具名（去重、截断、最多 1000 个），
+    不返回原始参数/环境变量/请求头/stderr；JSON-RPC 错误文本按 spec 环境/请求头/
+    参数/URL 值脱敏（替换为 `***`）。HTTP 禁止自动重定向并限制响应大小。
+  - 新增 `POST /api/backend-bridge/mcp/tools`：接收 `{ keys: [...], refresh? }`
+    （最多 8 个变体 key），服务端通过 `specForKey` 从当前配置解析原始定义并依次
+    探测，成功返回 `{ ok:true, key,id,hash,source,transport,tools,count,at,cached }`；
+    全部失败返回 HTTP 200 `{ ok:false, error, source, ... }`；无匹配 key 返回 404。
+    内存缓存：成功 5 分钟、失败 20 秒，同 key 在途请求合并，`refresh:true` 绕过缓存。
+  - `lib/acp/agent-check.mjs` 无改动；版本号 0.12.0（`tools.mjs` clientInfo 同步）。
+- DSH 来源缺失根因与修复：
+  - 旧实现 `targetContext` 只读 `process.env.DSH_PROFILE`（默认 `web`）。DSH 的
+    Desktop 宿主进程本身没有 shell 工具的 `DSH_PROFILE`，但命令行参数携带
+    `C:\Users\<user>\.dsh\profiles\desktop`；旧逻辑因此读到 `profiles/web`（0 行
+    DSH MCP），页面只剩 42 个来源为 Codex/ZCode/MiniMax/Antigravity/Qoder CN 的服务器。
+  - `adapters.describeTargets` 支持 `DSH_PROFILE_DIR`；`manager.detectDshProfileDir`
+    按 `DSH_PROFILE_DIR` → 进程 argv 中的 profile 目录 / `--profile` / `--profile-dir`
+    → `DSH_HOME`+`DSH_PROFILE` → cwd 的顺序寻找存在的 `cordis.patch.yml`；
+    进程 argv 的显式 profile 目录优先于可能过时的 shell `DSH_PROFILE`。
+  - 新增可选配置 `dshProfileDir`（最高优先级显式覆盖）；Host 端 Managers 路由在
+    读取快照时按进程参数自动识别 active profile。Desktop 下恢复读取
+    `profiles/desktop/cordis.patch.yml` 的 11 个 DSH MCP 行，页面总服务器数恢复 53。
+- 测试：
+  - 新增 `scripts/test-mcp-tools.mjs`（11 项）：本地 stdio fixture（分页/去重、RPC 错误
+    脱敏、超时拆除、退出码、启动失败、SSE 不支持提示）、本地 HTTP JSON 服务
+    （session/protocol 头、通知、分页）、HTTP SSE 分块解析、HTTP 401 脱敏、
+    不可达地址、缓存 TTL/refresh。
+  - `scripts/test-mcp.mjs` 增加 6 项（62 项）：`DSH_PROFILE_DIR`、argv profile 检测、
+    `--profile`/`DSH_PROFILE`、argv 覆盖过时 `DSH_PROFILE`、无标记不猜测、显式
+    `dshProfileDir` 快照与
+    `specForKey` 解析。
+  - `scripts/test-host.mjs` 增加临时 Desktop profile + stdio fixture 的
+    `/mcp/tools` 全链路（DSH 来源、工具名、缓存、坏 JSON/空 keys/过期 key 拒绝）。
+  - `scripts/test-client.mjs` 扩展：工具摘要与展开 chips、折叠/展开独立于来源定义、
+    拒绝启动禁用来源、错误展开、`Inject into`/`Write to` 标签、注入模式 DSH 不在
+    勾选目标、写入模式 DSH 可选、来源说明文案、Refresh 强制重新探测（refresh:true）。
+  - 全量 `npm test` 现包含 19 个套件。
+- 真实验证（用户配置，不改任何 MCP 配置，不登录/调用工具）：对当前 Desktop profile
+  的 18 个 MCP 名称按页面同一排序策略实际探测：17 个启用组全部成功（并发 3，总计
+  约 18.7 秒），`cua_repl` 全来源禁用被跳过；示例：paper-search-mcp 57 工具、
+  zotero-mcp 38、zotero 42、comsol 145、solidworks 69、pyfluent 24、
+  ansys-fluent-mcp 24、scansci-pdf 20、openalex 9、anysearch 4、exa 5、
+  tavily 5、context7 2、codex-artifact 1 等。

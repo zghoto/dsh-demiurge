@@ -5,7 +5,7 @@
 import { register } from 'node:module'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -418,6 +418,99 @@ const run = (adapter) => collect(adapter.stream({
     ledger.some((entry) => entry.kind === 'mcp-inject' && entry.count === 1),
     ledger.map((entry) => entry.kind))
   await adapter.dispose()
+  rmSync(dir, { recursive: true, force: true })
+}
+
+// MCP tool detection: the browser names variant keys; the route resolves the
+// raw definition from a DSH profile, probes it, and returns names only.
+{
+  const dir = mkdtempSync(join(tmpdir(), 'bridge-host-mcp-tools-'))
+  const profileDir = join(dir, 'profile')
+  mkdirSync(profileDir, { recursive: true })
+  const fixture = join(dir, 'fixture.mjs')
+  writeFileSync(fixture, [
+    "let buffer = ''",
+    "process.stdin.setEncoding('utf8')",
+    "const send = (message) => process.stdout.write(JSON.stringify(message) + '\\n')",
+    "process.stdin.on('data', (chunk) => {",
+    "  buffer += chunk",
+    "  let newline",
+    "  while ((newline = buffer.indexOf('\\n')) >= 0) {",
+    "    const line = buffer.slice(0, newline).trim()",
+    "    buffer = buffer.slice(newline + 1)",
+    "    if (!line) continue",
+    "    let message",
+    "    try { message = JSON.parse(line) } catch { continue }",
+    "    if (message.method === 'initialize') send({ jsonrpc: '2.0', id: message.id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } })",
+    "    else if (message.method === 'tools/list') send({ jsonrpc: '2.0', id: message.id, result: { tools: [{ name: 'fixture_tool_one' }, { name: 'fixture_tool_two' }] } })",
+    "  }",
+    "})",
+    "process.stdin.on('end', () => process.exit(0))",
+  ].join('\n'))
+  writeFileSync(join(profileDir, 'cordis.patch.yml'), [
+    '- insert:',
+    '    - id: mcp-probe-fixture',
+    '      name: "@deepseek-ai/dsh-mcp-client"',
+    '      config:',
+    '        serverName: probe-fixture',
+    '        transport: stdio',
+    `        command: ${JSON.stringify(process.execPath)}`,
+    '        args:',
+    `          - ${JSON.stringify(fixture)}`,
+    '',
+  ].join('\n'))
+  const routes = new Map()
+  const effect = (fn) => typeof fn === 'function' ? fn() : undefined
+  const ctx = {
+    logger: { info() {}, debug() {} },
+    llm: { listProviders: () => [], registerAdapter() { return () => {} } },
+    on() { return () => {} },
+    effect,
+    inject(names, callback) {
+      if (names.length === 1 && names[0] === 'connection') {
+        callback({
+          connection: { fetch: { register(value) { routes.set(value.path, value); return () => {} } } },
+          get(name) { return this[name] },
+          effect,
+        })
+      }
+    },
+  }
+  apply(ctx, {
+    providerId: 'codex-native',
+    dshProfileDir: profileDir,
+    codexEnabled: false,
+    mcpInjectPath: join(dir, 'inject.json'),
+    agentChecksPath: join(dir, 'checks.json'),
+  })
+  const toolsRoute = routes.get('/api/backend-bridge/mcp/tools')
+  check('the MCP tools route is registered as a buffered POST',
+    toolsRoute?.methods?.[0] === 'POST' && toolsRoute?.requestBody === 'buffered', [...routes.keys()])
+  const mcp = await (await routes.get('/api/backend-bridge/mcp')
+    .fetch(new Request('http://host/api/backend-bridge/mcp'))).json()
+  const server = mcp.servers.find((entry) => entry.id === 'probe-fixture')
+  check('the configured DSH profile is read as a source in the host snapshot',
+    server?.sources?.some((source) => source.target === 'dsh' && source.enabled === true), server)
+  const postTools = (body) => toolsRoute.fetch(new Request('http://host/api/backend-bridge/mcp/tools', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  }))
+  const probed = await postTools({ keys: [server.key] })
+  const probedPayload = await probed.json()
+  check('the tools route resolves the key server-side and returns only tool names',
+    probed.status === 200 && probedPayload.ok === true
+    && JSON.stringify(probedPayload.tools) === JSON.stringify(['fixture_tool_one', 'fixture_tool_two'])
+    && probedPayload.count === 2 && probedPayload.source === 'dsh' && probedPayload.key === server.key,
+    probedPayload)
+  const cached = await (await postTools({ keys: [server.key] })).json()
+  check('repeated tool detection uses the server-side cache', cached.ok === true && cached.cached === true, cached)
+  const badBody = await postTools('{not json')
+  check('the tools route rejects invalid JSON', badBody.status === 400, await badBody.text())
+  const emptyKeys = await postTools({ keys: [] })
+  check('the tools route requires at least one variant key', emptyKeys.status === 400, await emptyKeys.text())
+  const stale = await postTools({ keys: ['probe-fixture:0000000000000000'] })
+  check('the tools route rejects a variant that no longer exists', stale.status === 404, await stale.text())
   rmSync(dir, { recursive: true, force: true })
 }
 

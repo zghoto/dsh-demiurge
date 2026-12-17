@@ -219,6 +219,20 @@ window.__ModuleLoader__.load({
       'mcp.notInjected': 'Not injected',
       'mcp.notLaunched': 'Not started here',
       'mcp.injectError': 'Could not save the injection setting.',
+      'mcp.scopeHintInject': '"Source" is the agent whose MCP configuration was read. Checkboxes are targets: only Codex and the ACP agents this plugin starts can receive an injected server. DSH itself is never an injection target; its own MCP servers appear as sources. To write an MCP into DSH, switch to "Write to configuration".',
+      'mcp.scopeHintWrite': '"Source" is the agent whose MCP configuration was read. Checkboxes are targets whose own configuration files will be written; only installed agents appear here.',
+      'mcp.targetsInject': 'Inject into',
+      'mcp.targetsWrite': 'Write to',
+      'mcp.toolsLoading': 'Detecting tools…',
+      'mcp.toolsDisabled': 'Disabled · tools not detected',
+      'mcp.toolsError': 'Tool detection failed',
+      'mcp.toolsErrorDetail': 'Tool detection failed: {error}',
+      'mcp.toolsUnknownError': 'unknown error',
+      'mcp.toolCount': '{count} tools',
+      'mcp.toolCountOne': '1 tool',
+      'mcp.toolsEmpty': 'The server returned no tools.',
+      'mcp.toolsFrom': 'Tools reported by the {source} definition',
+      'mcp.toolsHint': 'Tools reported by this MCP server',
     }
     const zh = {
       'quota.title': '账号额度',
@@ -434,6 +448,20 @@ window.__ModuleLoader__.load({
       'mcp.notInjected': '未注入',
       'mcp.notLaunched': '插件不启动',
       'mcp.injectError': '无法保存注入设置。',
+      'mcp.scopeHintInject': '「来源」是读取到该 MCP 的智能体；勾选框是接收该 MCP 的目标。会话注入只支持本插件启动的 Codex 和 ACP 智能体，DSH 不作为注入目标；DSH 的 MCP 会作为来源显示。要把 MCP 写入 DSH，请切到「写入配置」。',
+      'mcp.scopeHintWrite': '「来源」是读取到该 MCP 的智能体；勾选框是将被写入原生配置的目标，已安装的智能体才会出现在这里。',
+      'mcp.targetsInject': '注入到',
+      'mcp.targetsWrite': '写入到',
+      'mcp.toolsLoading': '检测工具中…',
+      'mcp.toolsDisabled': '已停用 · 不检测工具',
+      'mcp.toolsError': '工具检测失败',
+      'mcp.toolsErrorDetail': '工具检测失败：{error}',
+      'mcp.toolsUnknownError': '未知错误',
+      'mcp.toolCount': '{count} 个工具',
+      'mcp.toolCountOne': '1 个工具',
+      'mcp.toolsEmpty': '该服务没有返回任何工具。',
+      'mcp.toolsFrom': '工具清单来自 {source} 来源定义',
+      'mcp.toolsHint': '该 MCP 服务上报的工具',
     }
 
     // The settings page is drawn with the Host's own settings metrics and
@@ -529,7 +557,8 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 .dshbb-mcpList{display:flex;flex-direction:column;gap:10px}
 .dshbb-mcpRow{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 14px;border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill)}
 .dshbb-mcpHead{display:flex;align-items:flex-start;gap:8px;min-width:0;max-width:100%}
-.dshbb-mcpHeadMain{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0;flex:1}
+.dshbb-mcpHeadMain{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.dshbb-mcpTitleRow{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0}
 .dshbb-mcpMoves{margin-left:auto;display:inline-flex;align-items:center;gap:2px;flex:none}
 .dshbb-mcpMove{display:inline-flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:22px;cursor:pointer}
 @media (hover:hover){.dshbb-mcpMove:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
@@ -544,13 +573,27 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 .dshbb-mcpAgent[data-mcp-state=unavailable]{opacity:.5;cursor:default}
 .dshbb-mcpAgentTag{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}
 .dshbb-mcpGroup{display:flex;flex-direction:column;overflow:hidden;border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill)}
-.dshbb-mcpGroupHead{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:4px 10px 4px 0}
+.dshbb-mcpGroupHead{display:flex;align-items:flex-start;gap:8px;width:100%;box-sizing:border-box;padding:4px 10px 4px 0}
+.dshbb-mcpGroupMain{display:flex;flex-direction:column;flex:1;min-width:0}
+.dshbb-mcpGroupHead .dshbb-mcpMoves{margin-top:8px}
 .dshbb-mcpGroupToggle{display:flex;align-items:center;gap:8px;flex:1;min-width:0;flex-wrap:wrap;padding:8px 6px 8px 14px;border:none;border-radius:var(--dsw-radius-lg);background:0 0;color:inherit;font:inherit;text-align:start;cursor:pointer}
 @media (hover:hover){.dshbb-mcpGroupToggle:hover{background:var(--dsw-alias-interactive-bg-hover)}}
 .dshbb-mcpGroupHead .dshbb-mcpCount{margin-left:auto}
 .dshbb-mcpGroupBody{display:flex;flex-direction:column;gap:8px;padding:0 14px 14px}
 .dshbb-mcpVariant{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
 .dshbb-mcpCount{margin-left:auto;flex:none;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.dshbb-mcpTargetsLabel{display:inline-flex;align-items:center;font-size:11px;line-height:18px;color:var(--dsw-alias-label-tertiary);margin-right:2px}
+.dshbb-mcpToolsSection{display:flex;flex-direction:column;gap:5px;min-width:0;max-width:100%}
+.dshbb-mcpToolsLine{display:flex;align-items:center;min-width:0}
+.dshbb-mcpToolsToggle{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;max-width:100%;padding:1px 3px 1px 0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:18px;text-align:start;cursor:pointer}
+@media (hover:hover){.dshbb-mcpToolsToggle:hover{color:var(--dsw-alias-label-primary)}}
+.dshbb-mcpToolsLabel{min-width:0;overflow-wrap:anywhere}
+.dshbb-mcpToolsArrow{display:inline-flex;align-items:center;justify-content:center;flex:none;width:14px;height:16px;font-size:10px;line-height:16px;transition:transform .12s}
+.dshbb-mcpToolsArrow[data-open=true]{transform:rotate(180deg)}
+.dshbb-mcpToolsStatus{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.dshbb-mcpToolsPanel{display:flex;flex-wrap:wrap;gap:5px;max-height:240px;overflow:auto;box-sizing:border-box;width:100%;padding:6px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1)}
+.dshbb-mcpToolChip{display:inline-flex;align-items:center;max-width:100%;padding:2px 7px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-settings-card-fill);color:var(--dsw-alias-label-secondary);font-family:var(--ds-font-family-code,monospace);font-size:11px;line-height:16px;overflow-wrap:anywhere;word-break:break-word}
+.dshbb-mcpToolNote{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
 .dshbb-mcpSource{display:inline-flex;align-items:center;padding:1px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:999px;background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}`
     const ensureStyle = () => {
       const head = typeof document === 'undefined' ? null : document.head
@@ -1757,6 +1800,37 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       accountAccess: value?.accountAccess !== false,
     })
 
+    // One tools/list probe per MCP name, not per source definition. Prefer an
+    // enabled DSH/HTTP definition, then direct agent CLIs; the backend tries
+    // the named variants in order until one answers. Disabled-only servers
+    // are not launched just to count tools.
+    const MCP_SOURCE_RANK = { codex: 0, minimax: 1, zcode: 2, qoder: 3, 'qoder-cn': 3, claude: 4, agy: 5, opencode: 6 }
+    const mcpProbeGroupsOf = (servers) => {
+      const groups = new Map()
+      for (const server of Array.isArray(servers) ? servers : []) {
+        if (!server || typeof server.id !== 'string') continue
+        const existing = groups.get(server.id) ?? { id: server.id, variants: [] }
+        existing.variants.push(server)
+        groups.set(server.id, existing)
+      }
+      return [...groups.values()].map((group) => {
+        const ranked = []
+        group.variants.forEach((server, index) => {
+          const enabled = (Array.isArray(server.sources) ? server.sources : []).filter((source) => source?.enabled !== false)
+          if (enabled.length === 0) return
+          const hasDsh = enabled.some((source) => source.target === 'dsh')
+          const http = server.type === 'http'
+          const sourceRank = Math.min(...enabled.map((source) => MCP_SOURCE_RANK[source.target] ?? 9))
+          ranked.push({ server, index, score: [hasDsh ? 0 : 1, http ? 0 : 1, sourceRank] })
+        })
+        ranked.sort((left, right) => left.score[0] - right.score[0]
+          || left.score[1] - right.score[1]
+          || left.score[2] - right.score[2]
+          || left.index - right.index)
+        return { id: group.id, keys: ranked.slice(0, 8).map((entry) => entry.server.key) }
+      })
+    }
+
     // Provider list plus detail pane, mirroring T3 Code's Providers panel: the
     // list is every route this plugin owns, the pane is the environment that
     // route runs in. Everything writes through the same revision-fenced form.
@@ -1801,6 +1875,12 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       // Same-name variants start collapsed; the key is the MCP server id.
       const [mcpOpen, setMcpOpen] = useState({})
       const [mcpOrder, setMcpOrder] = useState([])
+      const [mcpTools, setMcpTools] = useState({})
+      const [mcpToolsOpen, setMcpToolsOpen] = useState({})
+      const [mcpToolEpoch, setMcpToolEpoch] = useState(0)
+      // Mutable run/signature bookkeeping; a state cell survives every render
+      // without asking React to re-render for bookkeeping changes.
+      const [mcpToolMemo] = useState(() => ({ run: 0, signature: '', epoch: 0 }))
       const nativeId = providers?.nativeProviderId ?? CODEX_PROVIDER
 
       useEffect(() => {
@@ -1858,6 +1938,83 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         }
       }
       useEffect(() => { void loadMcp() }, [])
+      const refreshMcp = () => {
+        setMcpToolEpoch((value) => value + 1)
+        void loadMcp()
+      }
+      // Tool discovery runs only while the MCP tab is open (never when merely
+      // visiting the providers tab), once per distinct group/key signature,
+      // with a few workers so heavy stdio servers do not all start at once.
+      const detectMcpTools = async (groups, token, refresh) => {
+        setMcpTools((current) => {
+          const next = { ...current }
+          for (const group of groups) {
+            next[group.id] = group.keys.length === 0
+              ? { status: 'disabled', tools: [], count: 0 }
+              : { status: 'loading', tools: [], count: 0 }
+          }
+          return next
+        })
+        const pending = groups.filter((group) => group.keys.length > 0)
+        let cursor = 0
+        const worker = async () => {
+          while (true) {
+            const group = pending[cursor++]
+            if (!group) return
+            let entry
+            try {
+              const response = await window.fetch('/api/backend-bridge/mcp/tools', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ keys: group.keys, refresh }),
+              })
+              const payload = await response.json().catch(() => ({}))
+              if (response.ok && payload?.ok === true && Array.isArray(payload.tools)) {
+                const tools = [...new Set(payload.tools.filter((name) => typeof name === 'string' && name.length > 0))]
+                entry = {
+                  status: 'ready',
+                  tools,
+                  count: tools.length,
+                  source: typeof payload.source === 'string' ? payload.source : null,
+                  at: typeof payload.at === 'string' ? payload.at : null,
+                  cached: payload.cached === true,
+                }
+              } else {
+                const error = typeof payload?.error === 'string' && payload.error.length > 0
+                  ? payload.error
+                  : response.ok ? 'invalid tool response' : `request failed (${response.status})`
+                entry = { status: 'error', tools: [], count: 0, error }
+              }
+            } catch {
+              entry = { status: 'error', tools: [], count: 0, error: 'request failed' }
+            }
+            if (mcpToolMemo.run !== token) return
+            setMcpTools((current) => ({ ...current, [group.id]: entry }))
+          }
+        }
+        await Promise.all(Array.from({ length: Math.min(3, pending.length) }, worker))
+      }
+      useEffect(() => {
+        if (tab !== 'mcp' || mcpStatus !== 'ready' || !Array.isArray(mcp?.servers) || mcp.servers.length === 0) return undefined
+        const probeGroups = mcpProbeGroupsOf(mcp.servers)
+        const signature = JSON.stringify(probeGroups.map((group) => [group.id, group.keys]))
+        const forced = mcpToolEpoch !== mcpToolMemo.epoch
+        if (!forced && signature === mcpToolMemo.signature) return undefined
+        mcpToolMemo.epoch = mcpToolEpoch
+        mcpToolMemo.signature = signature
+        const token = ++mcpToolMemo.run
+        void detectMcpTools(probeGroups, token, forced)
+        return () => {
+          // Leaving the tab (or a config reload) cancels in-flight UI updates
+          // and clears the signature so returning retries rather than leaving
+          // entries stuck on "Detecting tools…".
+          if (mcpToolMemo.run === token) {
+            mcpToolMemo.run += 1
+            mcpToolMemo.signature = ''
+          }
+        }
+      }, [tab, mcpStatus, mcp, mcpToolEpoch])
 
       const postMcp = async (server, target, enabled) => {
         if (mcpMode === 'inject') {
@@ -2717,6 +2874,65 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const mcpStatusText = mcpStatus === 'idle' || mcpStatus === 'loading' ? t('mcp.loading')
         : mcpStatus === 'error' ? t('mcp.error')
         : mcpServers.length === 0 ? t('mcp.empty') : null
+      const mcpToolCountLabel = (count) => count === 1 ? t('mcp.toolCountOne') : t('mcp.toolCount', { count })
+      // Tool summary under the MCP name. The arrow opens the name chips
+      // reported by tools/list, mirroring the enabled-tools view users know.
+      const mcpToolsSection = (groupId, indent = false) => {
+        const state = mcpTools[groupId]
+        const open = mcpToolsOpen[groupId] === true
+        const style = indent ? { marginLeft: '24px' } : undefined
+        if (!state || state.status === 'loading') {
+          return h('div', { className: 'dshbb-mcpToolsLine', style },
+            h('span', { className: 'dshbb-mcpToolsStatus', 'data-mcp-tools-loading': groupId }, t('mcp.toolsLoading')))
+        }
+        if (state.status === 'disabled') {
+          return h('div', { className: 'dshbb-mcpToolsLine', style },
+            h('span', { className: 'dshbb-mcpToolsStatus', 'data-mcp-tools-disabled': groupId }, t('mcp.toolsDisabled')))
+        }
+        const failed = state.status === 'error'
+        const tools = Array.isArray(state.tools) ? state.tools : []
+        const count = Number.isFinite(state.count) ? state.count : tools.length
+        const sourceLabel = state.source
+          ? (mcpTargets.find((target) => target.id === state.source)?.label ?? state.source)
+          : ''
+        const detail = failed
+          ? (state.error || t('mcp.toolsUnknownError'))
+          : (sourceLabel ? t('mcp.toolsFrom', { source: sourceLabel }) : t('mcp.toolsHint'))
+        const toggle = () => setMcpToolsOpen((current) => ({ ...current, [groupId]: !open }))
+        return h('div', { className: 'dshbb-mcpToolsSection', style },
+          h('button', {
+            type: 'button',
+            className: 'dshbb-mcpToolsToggle',
+            'data-mcp-tools-toggle': groupId,
+            'data-mcp-tools-state': failed ? 'error' : 'ready',
+            'aria-expanded': open ? 'true' : 'false',
+            title: detail,
+            onClick: toggle,
+          },
+            h('span', {
+              className: 'dshbb-mcpToolsLabel',
+              ...(failed ? {} : { 'data-mcp-tools-count': String(count) }),
+            }, failed ? t('mcp.toolsError') : mcpToolCountLabel(count)),
+            h('span', {
+              className: 'dshbb-mcpToolsArrow',
+              'data-open': open ? 'true' : 'false',
+              'aria-hidden': 'true',
+            }, '\u25be')),
+          open
+            ? h('div', { className: 'dshbb-mcpToolsPanel', 'data-mcp-tools-panel': groupId },
+              failed
+                ? h('span', { className: 'dshbb-mcpToolNote', 'data-mcp-tools-error': groupId },
+                  t('mcp.toolsErrorDetail', { error: detail }))
+                : tools.length > 0
+                  ? tools.map((name) => h('code', {
+                    key: name,
+                    className: 'dshbb-mcpToolChip',
+                    'data-mcp-tool': name,
+                    title: name,
+                  }, name))
+                  : h('span', { className: 'dshbb-mcpToolNote', 'data-mcp-tools-empty': groupId }, t('mcp.toolsEmpty')))
+            : null)
+      }
       // One chip per target. In write mode a ticked chip means the server is
       // written into that agent's own configuration, and the agents the variant
       // came from start ticked. In inject mode it means the plugin hands the
@@ -2797,13 +3013,17 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       },
         h('div', { className: 'dshbb-mcpHead' },
           h('div', { className: 'dshbb-mcpHeadMain' },
-            h('span', { className: 'dshbb-mcpName', 'data-mcp-name': server.id }, server.id),
-            mcpSourceBadge(server.key, [server], 'data-mcp-source'),
-            h('span', { className: 'dshbb-mcpMeta' },
-              h('span', { 'data-mcp-type-label': server.type }, server.type),
-              server.summary ? h('span', { 'data-mcp-summary': server.summary, 'data-mcp-description': 'true' }, server.summary) : null)),
+            h('div', { className: 'dshbb-mcpTitleRow' },
+              h('span', { className: 'dshbb-mcpName', 'data-mcp-name': server.id }, server.id),
+              mcpSourceBadge(server.key, [server], 'data-mcp-source'),
+              h('span', { className: 'dshbb-mcpMeta' },
+                h('span', { 'data-mcp-type-label': server.type }, server.type),
+                server.summary ? h('span', { 'data-mcp-summary': server.summary, 'data-mcp-description': 'true' }, server.summary) : null)),
+            nested ? null : mcpToolsSection(server.id)),
           nested ? null : mcpMoves(server.id, orderedMcpGroups.findIndex((group) => group.id === server.id))),
         h('div', { className: 'dshbb-mcpAgents', 'data-mcp-agents': server.key },
+          h('span', { className: 'dshbb-mcpTargetsLabel', 'data-mcp-targets-label': server.key },
+            mcpMode === 'inject' ? t('mcp.targetsInject') : t('mcp.targetsWrite')),
           mcpVisibleTargets.map((target) => mcpAgentChip(server, target))))
       // Same-name variants share one collapsed card; a single variant is its own
       // card and stays open.
@@ -2812,18 +3032,20 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         const open = mcpOpen[group.id] === true
         return h('div', { key: group.id, className: 'dshbb-mcpGroup', 'data-mcp-group': group.id },
           h('div', { className: 'dshbb-mcpGroupHead' },
-            h('button', {
-              type: 'button',
-              className: 'dshbb-mcpGroupToggle',
-              'data-mcp-group-toggle': group.id,
-              'aria-expanded': open ? 'true' : 'false',
-              onClick: () => setMcpOpen((current) => ({ ...current, [group.id]: !open })),
-            },
-              h('span', { className: 'dshbb-caret', 'data-open': open ? 'true' : 'false' }, '\u25b8'),
-              h('span', { className: 'dshbb-mcpName', 'data-mcp-group-name': group.id }, group.id),
-              mcpSourceBadge(group.id, group.variants, 'data-mcp-group-sources'),
-              h('span', { className: 'dshbb-mcpCount', 'data-mcp-group-count': group.id },
-                t('mcp.definitions', { count: group.variants.length }))),
+            h('div', { className: 'dshbb-mcpGroupMain' },
+              h('button', {
+                type: 'button',
+                className: 'dshbb-mcpGroupToggle',
+                'data-mcp-group-toggle': group.id,
+                'aria-expanded': open ? 'true' : 'false',
+                onClick: () => setMcpOpen((current) => ({ ...current, [group.id]: !open })),
+              },
+                h('span', { className: 'dshbb-caret', 'data-open': open ? 'true' : 'false' }, '\u25b8'),
+                h('span', { className: 'dshbb-mcpName', 'data-mcp-group-name': group.id }, group.id),
+                mcpSourceBadge(group.id, group.variants, 'data-mcp-group-sources'),
+                h('span', { className: 'dshbb-mcpCount', 'data-mcp-group-count': group.id },
+                  t('mcp.definitions', { count: group.variants.length }))),
+              mcpToolsSection(group.id, true)),
             mcpMoves(group.id, index)),
           open
             ? h('div', { className: 'dshbb-mcpGroupBody', 'data-mcp-group-body': group.id },
@@ -2861,8 +3083,10 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             'data-size': 'small',
             'data-mcp-refresh': 'true',
             disabled: mcpBusy || mcpStatus === 'loading',
-            onClick: () => void loadMcp(),
+            onClick: () => refreshMcp(),
           })),
+        h('p', { className: 'dshbb-hint', 'data-mcp-scope-hint': mcpMode },
+          t(mcpMode === 'inject' ? 'mcp.scopeHintInject' : 'mcp.scopeHintWrite')),
         mcpStatusText ? h('p', { role: 'status', className: 'dshbb-hint', 'data-mcp-status': mcpStatus }, mcpStatusText) : null,
         mcpError ? h('p', { role: 'alert', className: 'dshbb-notice', 'data-tone': 'error', 'data-mcp-error': 'true' }, mcpError) : null,
         h('div', { className: 'dshbb-mcpList', 'data-mcp-list': 'true' }, orderedMcpGroups.map((group, index) => mcpGroup(group, index))))
