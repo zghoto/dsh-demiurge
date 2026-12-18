@@ -23,7 +23,7 @@ export async function resolve(specifier, context, next) {
 `).toString('base64'), pathToFileURL(here + '/'))
 
 const sdkPath = process.env.ACP_SDK
-  ?? 'C:/Users/23689/AppData/Local/Temp/acp-real/node_modules/@agentclientprotocol/sdk/dist/acp.js'
+  ?? fileURLToPath(new URL('../node_modules/@agentclientprotocol/sdk/dist/acp.js', import.meta.url))
 const npmRoot = join(process.env.APPDATA ?? '', 'npm', 'node_modules')
 const entry = process.env.QODER_ENTRY ?? join(npmRoot, '@qodercn-ai', 'qoderclicn', 'bundle', 'qoderclicn.js')
 const miniEntry = process.env.MCODE_ENTRY ?? join(npmRoot, '@minimax-ai', 'code', 'cli.js')

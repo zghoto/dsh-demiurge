@@ -77,7 +77,7 @@
 
 | 结论 | 证据 |
 |---|---|
-| 走用户真实 `~/.codex`，13 个 MCP 全启动 | `initialize.codexHome = C:\Users\23689\.codex`；13 条 `mcpServer/startupStatus/updated` |
+| 走用户真实 `~/.codex`，13 个 MCP 全启动 | `initialize.codexHome = <user home>\.codex`；13 条 `mcpServer/startupStatus/updated` |
 | **`thread/inject_items` 让注入的历史模型可见** | 注入「记住 BANANA-7741」→ 问它 → 答 `BANANA-7741` |
 | **Codex 自己的 MCP 真在跑** | `mcpToolCall{server:'pacer_progress'}`（stdio MCP）；`{server:'codex_apps', tool:'context7.query-docs'}`（连接器） |
 | 持久 thread + `thread/resume` 可用 | rollout 落 `~/.codex/sessions/2026/12/07/`；`resume` 回 19 个字段含 `instructionSources`（含 `~/.codex/AGENTS.md`） |
