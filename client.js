@@ -85,6 +85,7 @@ window.__ModuleLoader__.load({
       'providers.usageAccessHint': 'Read the account quota and plan from the CLI.',
       'providers.environment': 'Environment',
       'providers.binHint': 'Executable this route launches. Empty uses the one on PATH.',
+      'providers.codexBinHint': 'Leave empty to search PATH, then the ChatGPT and Codex apps on macOS.',
       'providers.home': 'CODEX_HOME',
       'providers.homeHint': 'Codex home for this route. Empty inherits ~/.codex.',
       'providers.isolated': 'Isolated home',
@@ -105,7 +106,21 @@ window.__ModuleLoader__.load({
       'providers.detecting': 'Checking…',
       'providers.detectAll': 'Check all',
       'providers.detectingAll': 'Checking all…',
-      'providers.detectAllHint': 'Check every enabled ACP agent in turn.',
+      'providers.detectAllHint': 'Check enabled agents without sending prompts.',
+      'providers.codexDetectHint': 'Check Codex version and sign-in without sending a prompt.',
+      'providers.codexTestHint': 'Requires sign-in. Sends a small read-only request to the CLI default model and uses quota.',
+      'providers.testSkipped': 'Test skipped. Confirm your sign-in and try again.',
+      'providers.saveFirst': 'Save the Codex command or environment before checking.',
+      'providers.update': 'Check for updates',
+      'providers.updateAll': 'Check all for updates',
+      'providers.updateAllHint': 'Check enabled agents without installing updates.',
+      'providers.updating': 'Checking versions…',
+      'providers.update.available': 'Update available',
+      'providers.update.current': 'Up to date',
+      'providers.update.not-installed': 'Not installed',
+      'providers.update.bundled': 'Updates with the desktop app',
+      'providers.update.unsupported': 'Check the vendor website',
+      'providers.update.error': 'Version check failed. Try again.',
       'providers.installNow': 'Install',
       'providers.installing': 'Opening…',
       'providers.installHint': 'Opens a terminal and runs the template install command.',
@@ -324,6 +339,7 @@ window.__ModuleLoader__.load({
       'providers.usageAccessHint': '读取该账号的额度与套餐信息。',
       'providers.environment': '运行环境',
       'providers.binHint': '该路由启动的可执行文件；留空则用 PATH 上的。',
+      'providers.codexBinHint': '留空时先查找 PATH，macOS 还会查找 ChatGPT 和 Codex 桌面版内置的 CLI。',
       'providers.home': 'CODEX_HOME 路径',
       'providers.homeHint': '该路由使用的 Codex 主目录；留空继承 ~/.codex。',
       'providers.isolated': '独立主目录',
@@ -344,7 +360,21 @@ window.__ModuleLoader__.load({
       'providers.detecting': '检测中…',
       'providers.detectAll': '自动检测全部',
       'providers.detectingAll': '正在检测…',
-      'providers.detectAllHint': '依次检测所有已启用的 ACP Agent。',
+      'providers.detectAllHint': '依次检测所有已启用的 Agent，不发送提示词。',
+      'providers.codexDetectHint': '检查 Codex 版本和登录状态，不发送提示词。',
+      'providers.codexTestHint': '需先登录。使用 CLI 默认模型发送一条只读测试请求，会消耗少量额度。',
+      'providers.testSkipped': '未试跑，请确认登录后重试。',
+      'providers.saveFirst': '请先保存 Codex 命令或环境的修改，再执行检测。',
+      'providers.update': '检查更新',
+      'providers.updateAll': '检查全部更新',
+      'providers.updateAllHint': '检查所有已启用的 Agent，不自动安装更新。',
+      'providers.updating': '正在检查版本…',
+      'providers.update.available': '有新版本',
+      'providers.update.current': '已是最新版本',
+      'providers.update.not-installed': '未安装',
+      'providers.update.bundled': '随桌面应用更新',
+      'providers.update.unsupported': '请前往官网检查更新',
+      'providers.update.error': '版本检查失败，请重试',
       'providers.installNow': '一键安装',
       'providers.installing': '打开中…',
       'providers.installHint': '打开终端并执行该模板的官方安装命令。',
@@ -1873,7 +1903,8 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const [agentChecks, setAgentChecks] = useState({})
       const [agentBusy, setAgentBusy] = useState({})
       const [agentNotices, setAgentNotices] = useState({})
-      const [detectingAll, setDetectingAll] = useState(false)
+      const [batch, setBatch] = useState('')
+      const [updates, setUpdates] = useState({})
       const accepted = snapshot.value?.agents
       // providerId -> { status, route, at, cached }. One entry per route, so a
       // list is read once and survives switching to another route and back.
@@ -2346,6 +2377,8 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         env: agent.env && typeof agent.env === 'object' ? agent.env : {},
         template: agent.template ?? null,
       })
+      const updateText = update => [t(`providers.update.${update.status}`),
+        update.current, update.status === 'available' ? `→ ${update.latest}` : ''].filter(Boolean).join(' ')
       const runAgentCheck = async (agent, action) => {
         const signature = agentSignature(agent)
         if (agentBusy[signature]) return
@@ -2359,7 +2392,15 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             body: JSON.stringify({ agent: checkPayloadOf(agent), action }),
           })
           const payload = await response.json().catch(() => ({}))
+          if (action === 'update') {
+            const update = response.ok && payload.update ? payload.update : { status: 'error' }
+            setUpdates(current => ({ ...current, [signature]: update }))
+            return
+          }
           if (!response.ok || !payload?.check) throw new Error(payload?.error || `HTTP ${response.status}`)
+          if (action === 'test' && !payload.check.test && payload.check.program?.found) {
+            setAgentNotices(current => ({ ...current, [signature]: t('providers.testSkipped') }))
+          }
           const storedSignature = typeof payload.signature === 'string' ? payload.signature : signature
           setAgentChecks((current) => {
             const next = { ...current, [storedSignature]: payload.check }
@@ -2367,6 +2408,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             return next
           })
         } catch (error) {
+          if (action === 'update') setUpdates(current => ({ ...current, [signature]: { status: 'error' } }))
           setAgentNotices((current) => ({
             ...current,
             [signature]: t('providers.checkError', { error: String(error?.message ?? error) }),
@@ -2421,17 +2463,13 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           })
         }
       }
-      const runDetectAll = async () => {
-        if (detectingAll) return
-        const targets = draft.filter((agent) => agent?.enabled !== false && typeof agent?.command === 'string' && agent.command.trim().length > 0)
-        if (targets.length === 0) return
-        setDetectingAll(true)
+      const runAll = async (action) => {
+        if (batch || Object.keys(agentBusy).length) return
+        setBatch(action)
         try {
-          for (const agent of targets) {
-            await runAgentCheck(agent, 'detect')
-          }
+          for (const agent of targets) await runAgentCheck(agent, action)
         } finally {
-          setDetectingAll(false)
+          setBatch('')
         }
       }
       const runAgentLogin = async (agent) => {
@@ -2774,15 +2812,26 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const codexStatus = providerStatus(nativeId)
       const codexVersion = codexStatus?.status?.version
       const codexAuthenticated = codexStatus?.status?.authenticated === true
+      const codexCommand = codex.bin.trim() || codexStatus?.environment?.bin || 'codex'
+      const codexAgent = {
+        id: nativeId, name: codex.displayName || 'Codex', template: 'codex', command: codexCommand, args: [],
+        env: { CODEX_HOME: codex.home.trim() || parseEnv(codex.env).CODEX_HOME },
+      }
+      const saved = codexDraftOf(snapshot.value)
+      const nativeEdited = ['bin', 'home', 'env'].some(key => saved[key] !== codex[key])
+      const targets = [...(codex.enabled ? [codexAgent] : []),
+        ...draft.filter(agent => agent.enabled !== false && agent.command?.trim() && agent.id?.trim())]
       const subtitleOf = (id) => {
-        if (id === nativeId) {
+        const agent = id === nativeId ? codexAgent : draft.find(entry => entry.id === id)
+        const update = agent && updates[agentSignature(agent)]
+        if (update && !checkOf(agent)) return updateText(update)
+        if (id === nativeId && !checkOf(codexAgent)) {
           return [
             codexVersion ?? t('providers.versionUnknown'),
             codexAuthenticated ? t('providers.authenticated') : t('providers.anonymous'),
           ].filter(Boolean).join(' · ')
         }
-        const agent = draft.find((entry) => entry.id === id)
-        return agentStatusLabel(agent ? agentStatusKey(agent) : 'untested')
+        return [agentStatusLabel(agent ? agentStatusKey(agent) : 'untested'), update && updateText(update)].filter(Boolean).join(' · ')
       }
 
       const rows = [
@@ -2859,16 +2908,14 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 : `${template.name}${existing ? ` · ${t('providers.addAccount')}` : ''}`)
           }),
           h('option', { value: '__custom__' }, t('providers.customAgent'))),
-        draft.some((agent) => agent?.enabled !== false && typeof agent?.command === 'string' && agent.command.trim().length > 0)
-          ? button(detectingAll ? t('providers.detectingAll') : t('providers.detectAll'), 'secondary', {
-            'data-size': 'small',
-            'data-agent-detect-all': 'true',
-            disabled: saving || detectingAll,
-            title: t('providers.detectAllHint'),
-            style: { alignSelf: 'center' },
-            onClick: () => { void runDetectAll() },
-          })
-          : null)
+        targets.length ? ['detect', 'update'].map(action => button(
+          t(action === 'detect' ? (batch === action ? 'providers.detectingAll' : 'providers.detectAll')
+            : (batch === action ? 'providers.updating' : 'providers.updateAll')), 'secondary', {
+            key: action, 'data-size': 'small', [`data-agent-${action}-all`]: 'true',
+            disabled: saving || Boolean(batch) || (codex.enabled && nativeEdited) || Object.keys(agentBusy).length > 0,
+            title: t(action === 'detect' ? 'providers.detectAllHint' : 'providers.updateAllHint'),
+            style: { alignSelf: 'center' }, onClick: () => { void runAll(action) },
+          })) : null)
 
       // A titled card. `summary` makes it collapsible and starts it closed, which
       // is what keeps the environment block from pushing the models off-screen.
@@ -3177,44 +3224,117 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         mcpError ? h('p', { role: 'alert', className: 'dshbb-notice', 'data-tone': 'error', 'data-mcp-error': 'true' }, mcpError) : null,
         h('div', { className: 'dshbb-mcpList', 'data-mcp-list': 'true' }, orderedMcpGroups.map((group, index) => mcpGroup(group, index))))
 
-      const codexTemplate = agentTemplates.find((entry) => entry.id === 'codex') ?? null
-      const codexInstallAgent = {
-        id: nativeId,
-        name: codex.displayName || 'Codex',
-        command: codex.bin.trim() || 'codex',
-        args: [],
-        env: {},
-        template: 'codex',
-      }
-      const codexInstallSig = agentSignature(codexInstallAgent)
-      const codexInstallBusy = agentBusy[codexInstallSig] ?? ''
-      const codexInstallNotice = agentNotices[codexInstallSig] ?? ''
-      const codexPane = h('div', { className: 'dshbb-group', 'data-provider-pane': nativeId },
-        card('status', t('providers.status'), h('div', { className: 'dshbb-group' },
-          h('div', { className: 'dshbb-statusRow' },
-            h('span', { className: 'dshbb-chip' }, codexVersion ?? t('providers.versionUnknown')),
-            h('span', { className: 'dshbb-chip', 'data-tone': codexAuthenticated ? 'ok' : 'warn' },
-              codexAuthenticated ? t('providers.authenticated') : t('providers.anonymous')),
-            h('span', { className: 'dshbb-path' }, codexStatus?.status?.home ?? '')),
-          h('p', { className: 'dshbb-hint', 'data-codex-multi-hint': 'true' }, t('providers.codexMultiHint')),
-          h('div', { className: 'dshbb-agentActions' },
-            !codexVersion && codexTemplate?.installCommand
-              ? button(codexInstallBusy === 'install' ? t('providers.installing') : t('providers.installNow'), 'primary', {
-                'data-size': 'small',
-                'data-agent-install': nativeId,
-                disabled: saving || Boolean(codexInstallBusy),
-                title: codexTemplate.installCommand,
-                onClick: () => { void runAgentInstall(codexInstallAgent, codexTemplate) },
-              })
+      const nativeSummary = h('div', { className: 'dshbb-statusRow' },
+        h('span', { className: 'dshbb-chip' }, codexVersion ?? t('providers.versionUnknown')),
+        h('span', { className: 'dshbb-chip', 'data-tone': codexAuthenticated ? 'ok' : 'warn' },
+          codexAuthenticated ? t('providers.authenticated') : t('providers.anonymous')),
+        h('span', { className: 'dshbb-path' }, codexStatus?.status?.home ?? ''))
+      const addCodexAccount = button(t('providers.addCodexAccount'), 'secondary', {
+        'data-size': 'small',
+        'data-codex-add-account': 'true',
+        disabled: saving,
+        title: t('providers.codexMultiHint'),
+        onClick: () => addAgentFromTemplate('codex-acp'),
+      })
+      const statusCard = (agent, template, templateLoginHint) => {
+        const native = agent === codexAgent
+        const signature = agentSignature(agent)
+        const check = checkOf(agent)
+        const statusKey = agentStatusKey(agent, check)
+        const busy = agentBusy[signature] ?? ''
+        const notice = agentNotices[signature] ?? ''
+        const loginStateLabel = check?.login?.state === 'yes'
+          ? t('providers.loginYes')
+          : check?.login?.state === 'no'
+            ? t('providers.loginNo')
+            : t('providers.loginUnknown')
+        const statusDetails = []
+        if (check) {
+          if (check.program?.found === false) {
+            if (check.program.error) statusDetails.push(check.program.error)
+          } else {
+            if (check.program?.error) statusDetails.push(check.program.error)
+            if (Number.isInteger(check.probe?.models)) statusDetails.push(t('providers.probeModels', { count: check.probe.models }))
+            if (check.login?.state !== 'unknown' && check.login?.detail) statusDetails.push(check.login.detail)
+            if (check.test?.state === 'passed') {
+              statusDetails.push(check.test.reply
+                ? t('providers.testPassed', { reply: check.test.reply })
+                : t('providers.testPassedEmpty'))
+            }
+            if (check.test?.state === 'failed') statusDetails.push(t('providers.testFailed', { error: check.test.error ?? '' }))
+          }
+        }
+        const blocked = saving || Boolean(batch || busy) || (native && nativeEdited)
+        const update = updates[signature]
+        return card('status', t('providers.status'), h('div', { className: 'dshbb-agentStatus' },
+          native && !check ? nativeSummary : h('div', { className: 'dshbb-statusRow' },
+            h('span', {
+              className: 'dshbb-chip',
+              'data-agent-status': statusKey,
+              'data-tone': agentStatusTone(statusKey),
+            }, agentStatusLabel(statusKey)),
+            check?.program?.found && check.program.version
+              ? h('span', { className: 'dshbb-chip', 'data-agent-version': 'true' }, `${t('providers.version')} ${check.program.version}`)
               : null,
-            button(t('providers.addCodexAccount'), 'secondary', {
+            check ? h('span', { className: 'dshbb-chip', 'data-agent-login-state': check.login?.state ?? 'unknown' },
+              `${t('providers.signIn')}: ${loginStateLabel}`) : null,
+            check?.at ? h('span', { className: 'dshbb-hint' }, t('providers.lastChecked', { time: formatTime(check.at) })) : null),
+          h('div', { className: 'dshbb-agentActions' },
+            button(busy === 'detect' ? t('providers.detecting') : t('providers.detect'), 'secondary', {
               'data-size': 'small',
-              'data-codex-add-account': 'true',
-              disabled: saving,
-              title: t('providers.codexMultiHint'),
-              onClick: () => addAgentFromTemplate('codex-acp'),
-            })),
-          codexInstallNotice ? h('p', { className: 'dshbb-hint', role: 'status', 'data-agent-notice': 'true' }, codexInstallNotice) : null)),
+              'data-agent-detect': agent.id,
+              disabled: blocked,
+              title: t(native ? 'providers.codexDetectHint' : 'providers.detectHint'),
+              onClick: () => { void runAgentCheck(agent, 'detect') },
+            }),
+            template?.installCommand && (statusKey === 'not-installed' || (statusKey === 'untested' && !(native && codexVersion)))
+              ? button(busy === 'install' ? t('providers.installing') : t('providers.installNow'), statusKey === 'not-installed' ? 'primary' : 'secondary', {
+                'data-size': 'small',
+                'data-agent-install': agent.id,
+                disabled: blocked,
+                title: `${t('providers.installHint')} (${template.installCommand})`,
+                onClick: () => { void runAgentInstall(agent, template) },
+              })
+              : (!template?.installCommand && template?.installUrl && statusKey === 'not-installed'
+                ? button(t('providers.install'), 'primary', {
+                  'data-size': 'small',
+                  'data-agent-install-guide': agent.id,
+                  disabled: saving,
+                  title: template.installUrl,
+                  onClick: () => { void runAgentInstall(agent, template) },
+                })
+                : null),
+            button(busy === 'login' ? t('providers.openingLogin') : t('providers.login'), 'secondary', {
+              'data-size': 'small',
+              'data-agent-login': agent.id,
+              disabled: blocked || !template?.loginCommand,
+              title: templateLoginHint,
+              onClick: () => { void runAgentLogin(agent) },
+            }),
+            button(busy === 'test' ? t('providers.testing') : t('providers.testRun'), 'secondary', {
+              'data-size': 'small',
+              'data-agent-test': agent.id,
+              disabled: blocked,
+              title: t(native ? 'providers.codexTestHint' : 'providers.testHint'),
+              onClick: () => { void runAgentCheck(agent, 'test') },
+            }),
+            button(t(busy === 'update' ? 'providers.updating' : 'providers.update'), 'secondary', {
+              'data-size': 'small', 'data-agent-update': agent.id, disabled: blocked,
+              onClick: () => { void runAgentCheck(agent, 'update') },
+            }),
+            native ? addCodexAccount : null),
+          update ? h('p', { role: 'status', className: 'dshbb-hint', 'data-agent-update-result': update.status }, updateText(update)) : null,
+          notice ? h('p', { className: 'dshbb-hint', role: 'status', 'data-agent-notice': 'true' }, notice) : null,
+          statusDetails.length > 0
+            ? h('div', { className: 'dshbb-agentDetails' },
+              statusDetails.map((line, index) => h('p', {
+                key: String(index), className: 'dshbb-hint', 'data-agent-detail': 'true',
+              }, line)))
+            : null))
+      }
+      const codexPane = h('div', { className: 'dshbb-group', 'data-provider-pane': nativeId },
+        statusCard(codexAgent, templateOf(codexAgent), `${codexCommand} login`),
+        h('p', { className: 'dshbb-hint', 'data-codex-multi-hint': 'true' }, t('providers.codexMultiHint')),
         card('basics', t('providers.basics'), h('div', { className: 'dshbb-grid' },
           textField(t('providers.displayName'), codex.displayName, (value) => updateCodex({ displayName: value })),
           h('label', { className: 'dshbb-toggle' },
@@ -3230,23 +3350,18 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             })))),
         card(`env:${nativeId}`, t('providers.environment'), h('div', { className: 'dshbb-group' },
           h('div', { className: 'dshbb-grid' },
-            textField(t('settings.command'), codex.bin, (value) => updateCodex({ bin: value }), t('providers.binHint'), 'codex'),
+            textField(t('settings.command'), codex.bin, (value) => updateCodex({ bin: value }), t('providers.codexBinHint'), codexCommand),
             textField(t('providers.home'), codex.home, (value) => updateCodex({ home: value }), t('providers.homeHint'), '~/.codex')),
           field(t('providers.isolated'), h('input', { value: '', disabled: true, placeholder: '—', className: 'dshbb-input' }), t('providers.isolatedHint')),
           areaField(t('providers.launchArgs'), codex.args, (value) => updateCodex({ args: value }), 2, t('providers.launchArgsHint')),
           areaField(t('settings.env'), codex.env, (value) => updateCodex({ env: value }), 3, t('providers.envHint'))),
-        [codex.bin.trim() || 'codex', codex.home.trim() || '~/.codex'].join(' · ')))
+        [codexCommand, codex.home.trim() || '~/.codex'].join(' · ')))
 
       const agentPane = agentIndex < 0
         ? h('p', { className: 'dshbb-hint' }, t('providers.select'))
         : (() => {
           const agent = draft[agentIndex]
           const template = templateOf(agent)
-          const signature = agentSignature(agent)
-          const check = checkOf(agent)
-          const statusKey = agentStatusKey(agent, check)
-          const busy = agentBusy[signature] ?? ''
-          const notice = agentNotices[signature] ?? ''
           const templateKey = template ? `providers.template.${template.id}.description` : ''
           const localizedTemplate = templateKey ? t(templateKey) : ''
           const templateDescription = localizedTemplate === templateKey
@@ -3282,27 +3397,6 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             : effectiveLogin
               ? t(isolatedLogin ? 'providers.loginRunIsolated' : 'providers.loginRun', { command: effectiveLogin })
               : template?.loginHint || t('providers.loginUnavailable')
-          const loginStateLabel = check?.login?.state === 'yes'
-            ? t('providers.loginYes')
-            : check?.login?.state === 'no'
-              ? t('providers.loginNo')
-              : t('providers.loginUnknown')
-          const statusDetails = []
-          if (check) {
-            if (check.program?.found === false) {
-              if (check.program.error) statusDetails.push(check.program.error)
-            } else {
-              if (check.program?.error) statusDetails.push(check.program.error)
-              if (Number.isInteger(check.probe?.models)) statusDetails.push(t('providers.probeModels', { count: check.probe.models }))
-              if (check.login?.state !== 'unknown' && check.login?.detail) statusDetails.push(check.login.detail)
-              if (check.test?.state === 'passed') {
-                statusDetails.push(check.test.reply
-                  ? t('providers.testPassed', { reply: check.test.reply })
-                  : t('providers.testPassedEmpty'))
-              }
-              if (check.test?.state === 'failed') statusDetails.push(t('providers.testFailed', { error: check.test.error ?? '' }))
-            }
-          }
           return h('div', { className: 'dshbb-group', 'data-provider-pane': agent.id },
             template ? h('div', { className: 'dshbb-agentTemplate', 'data-agent-template-info': template.id },
               h('div', { className: 'dshbb-agentTemplateHead' },
@@ -3338,65 +3432,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                   : t('providers.loginRun', { command: effectiveLogin })) : null,
               template?.id === 'claude-code' ? h('p', { className: 'dshbb-hint' }, templateLoginHint) : null)
             : null,
-            card('status', t('providers.status'), h('div', { className: 'dshbb-agentStatus' },
-              h('div', { className: 'dshbb-statusRow' },
-                h('span', {
-                  className: 'dshbb-chip',
-                  'data-agent-status': statusKey,
-                  'data-tone': agentStatusTone(statusKey),
-                }, agentStatusLabel(statusKey)),
-                check?.program?.found && check.program.version
-                  ? h('span', { className: 'dshbb-chip', 'data-agent-version': 'true' }, `${t('providers.version')} ${check.program.version}`)
-                  : null,
-                check ? h('span', { className: 'dshbb-chip', 'data-agent-login-state': check.login?.state ?? 'unknown' },
-                  `${t('providers.signIn')}: ${loginStateLabel}`) : null,
-                check?.at ? h('span', { className: 'dshbb-hint' }, t('providers.lastChecked', { time: formatTime(check.at) })) : null),
-              h('div', { className: 'dshbb-agentActions' },
-                button(busy === 'detect' ? t('providers.detecting') : t('providers.detect'), 'secondary', {
-                  'data-size': 'small',
-                  'data-agent-detect': agent.id,
-                  disabled: saving || Boolean(busy),
-                  title: t('providers.detectHint'),
-                  onClick: () => { void runAgentCheck(agent, 'detect') },
-                }),
-                template?.installCommand && (statusKey === 'not-installed' || statusKey === 'untested')
-                  ? button(busy === 'install' ? t('providers.installing') : t('providers.installNow'), statusKey === 'not-installed' ? 'primary' : 'secondary', {
-                    'data-size': 'small',
-                    'data-agent-install': agent.id,
-                    disabled: saving || Boolean(busy),
-                    title: `${t('providers.installHint')} (${template.installCommand})`,
-                    onClick: () => { void runAgentInstall(agent, template) },
-                  })
-                  : (!template?.installCommand && template?.installUrl && statusKey === 'not-installed'
-                    ? button(t('providers.install'), 'primary', {
-                      'data-size': 'small',
-                      'data-agent-install-guide': agent.id,
-                      disabled: saving,
-                      title: template.installUrl,
-                      onClick: () => { void runAgentInstall(agent, template) },
-                    })
-                    : null),
-                button(busy === 'login' ? t('providers.openingLogin') : t('providers.login'), 'secondary', {
-                  'data-size': 'small',
-                  'data-agent-login': agent.id,
-                  disabled: saving || Boolean(busy) || !template?.loginCommand,
-                  title: templateLoginHint,
-                  onClick: () => { void runAgentLogin(agent) },
-                }),
-                button(busy === 'test' ? t('providers.testing') : t('providers.testRun'), 'secondary', {
-                  'data-size': 'small',
-                  'data-agent-test': agent.id,
-                  disabled: saving || Boolean(busy),
-                  title: t('providers.testHint'),
-                  onClick: () => { void runAgentCheck(agent, 'test') },
-                })),
-              notice ? h('p', { className: 'dshbb-hint', role: 'status', 'data-agent-notice': 'true' }, notice) : null,
-              statusDetails.length > 0
-                ? h('div', { className: 'dshbb-agentDetails' },
-                  statusDetails.map((line, index) => h('p', {
-                    key: String(index), className: 'dshbb-hint', 'data-agent-detail': 'true',
-                  }, line)))
-                : null)),
+            statusCard(agent, template, templateLoginHint),
             card('basics', t('providers.basics'), h('div', { className: 'dshbb-grid' },
               textField(t('settings.name'), agent.name, (value) => updateAgent(agentIndex, { name: value })),
               textField(t('settings.id'), agent.id, (value) => updateAgent(agentIndex, { id: value })),
@@ -3456,6 +3492,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           : 'providers.hint')),
         tab === 'mcp' ? mcpPane : h('div', { className: 'dshbb-group' },
           providerStrip,
+          codex.enabled && nativeEdited ? h('p', { className: 'dshbb-hint', role: 'status' }, t('providers.saveFirst')) : null,
           activeId === nativeId ? codexPane : agentPane,
           modelsPane(activeId)))
     }

@@ -252,6 +252,10 @@ const run = (adapter) => collect(adapter.stream({
     method: 'POST', body: JSON.stringify({ agent: { id: 'x', command: '' } }),
   }))
   check('detect rejects an incomplete agent payload', detectBad.status === 400, detectBad.status)
+  const update = await detectRoute.fetch(new Request('http://host/api/backend-bridge/agent-detect', {
+    method: 'POST', body: JSON.stringify({ action: 'update', agent: { id: 'missing', template: 'minimax-code', command: 'demiurge-no-such-executable-xyz' } }),
+  }))
+  check('checking updates does not probe or test a missing CLI', (await update.json()).update.status === 'not-installed')
   const detectMissing = await detectRoute.fetch(new Request('http://host/api/backend-bridge/agent-detect', {
     method: 'POST',
     body: JSON.stringify({ agent: { id: 'missing', name: 'Missing', command: 'demiurge-no-such-executable-xyz', args: [], env: {}, template: null }, action: 'detect' }),

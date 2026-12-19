@@ -1321,6 +1321,7 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     agents: [{ id: 'acp-one', name: 'ACP One', command: 'mcode', args: ['acp'], env: {}, models: [], enabled: true }],
   }
   const detectCalls = []
+  const updateCalls = []
   const loginCalls = []
   let detectQueue = []
   const providersPayload = {
@@ -1334,6 +1335,11 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
       if (text.includes('/api/backend-bridge/providers')) return { ok: true, json: async () => providersPayload }
       if (text.includes('/agent-detect')) {
         const body = JSON.parse(init.body)
+        if (body.action === 'update') {
+          updateCalls.push(body.agent.id)
+          const update = body.agent.template === 'codex' ? { status: 'bundled' } : { status: 'available', current: '1.0.0', latest: '1.1.0' }
+          return { ok: true, json: async () => ({ update }) }
+        }
         detectCalls.push(body)
         const check = detectQueue.shift()
         return { ok: true, json: async () => ({ ok: true, check, signature: agentSignatureOf(body.agent) }) }
@@ -1362,8 +1368,26 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     render(settings.component, props)
     await tick()
     let page = render(settings.component, props)
+    for (const action of ['detect', 'login', 'test', 'update']) {
+      const control = findBy(page, n => n.props?.[`data-agent-${action}`] === 'codex-native')
+      assert.ok(control && !control.props.disabled, `native Codex offers ${action}`)
+    }
+    findBy(page, n => n.props?.['data-agent-update-all']).props.onClick()
+    await tick()
+    assert.deepEqual(updateCalls, ['codex-native', 'acp-one'])
+    assert.equal(detectCalls.length, 0)
+    page = render(settings.component, props)
+    assert.ok(hasAttr(page, 'data-agent-update-result', 'bundled'))
+    detectQueue.push({ ...baseCheck, login: { state: 'no' }, probe: null })
+    findBy(page, n => n.props?.['data-agent-detect'] === 'codex-native').props.onClick()
+    await tick()
+    assert.equal(detectCalls.shift().agent.template, 'codex')
+    page = render(settings.component, props)
+    assert.ok(hasAttr(page, 'data-agent-status', 'needs-login'))
     findBy(page, (node) => node.props?.['data-provider-row'] === 'acp-one').props.onClick()
     let agentPage = render(settings.component, props)
+    assert.ok(hasAttr(agentPage, 'data-agent-update', 'acp-one'))
+    assert.match(textOf(agentPage), /1\.0\.0 → 1\.1\.0/)
 
     // Pre-template agents still match a template by their command line.
     const templateInfo = findBy(agentPage, (node) => node.props?.['data-agent-template-info'] !== undefined)

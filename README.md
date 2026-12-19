@@ -184,7 +184,8 @@ plugin adds are the ones the host does not have:
 dsh plugin --profile desktop add /absolute/path/to/dsh-demiurge
 ```
 
-Then restart the profile. `codex` must be on `PATH`, or set `codexBin`.
+Set `codexBin` to override automatic discovery. The plugin checks `PATH` first,
+then the ChatGPT and Codex apps in `/Applications` and `~/Applications` on macOS.
 For multiple Codex accounts, install the Codex ACP adapter:
 `npm install -g @agentclientprotocol/codex-acp`.
 
@@ -220,7 +221,7 @@ worth knowing:
   from the card's own ×: the plugin unregisters `codex-native`, closes the CLI
   process, and the route leaves the model picker, `switch_backend` and the quota
   badge. Absent means enabled.
-- `codexBin` — absolute path to `codex`; `null` uses `PATH`.
+- `codexBin` — absolute path to `codex`; `null` enables automatic discovery.
 - Codex models always come from the real `codex app-server` `model/list` response,
   including display names, input modalities, reasoning efforts, and defaults.
 - `handoffTokenCap` / `handoffByteCap` — history budget. Whole items are dropped,

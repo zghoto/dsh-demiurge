@@ -61,6 +61,51 @@ check('invalid agent payloads are rejected', checkAgentInput(null) === null && c
     parsed.id === 'x' && parsed.command === 'mcode' && parsed.args.length === 1 && parsed.env.A === '1' && !('B' in parsed.env) && parsed.template === 'minimax-code', parsed)
 }
 
+{
+  const command = '/Applications/Codex Test.app/Contents/Resources/codex-cli/bin/codex'
+  const env = { CODEX_HOME: '/Users/Test Account/.codex' }
+  const native = checkAgentInput({ id: 'codex-native', template: 'codex', command, env })
+  check('native login quotes the bundled path', loginCommandFor(native, { platform: 'darwin' }) === `'${command}' login`)
+  check('native login quotes Windows npm shims', loginCommandFor({ ...native, command: 'C:\\Program Files\\codex.cmd' },
+    { platform: 'win32' }) === '"C:\\Program Files\\codex.cmd" login')
+  check('native login accepts PATH', loginCommandFor({ ...native, command: 'codex' }) === 'codex login')
+  for (const bad of ['codex && calc', 'C:\\%TEMP%\\codex.cmd', '/bad\nname/codex', '/bin/sh', '/tmp/$(echo x)/codex']) {
+    const input = { ...native, command: bad }
+    check('reject unsafe native commands', !checkAgentInput(input) && !loginCommandFor(input))
+  }
+  check('reject injected options and environment', !checkAgentInput({ ...native, args: ['--unsafe'] })
+    && !checkAgentInput({ ...native, env: { ComSpec: 'unsafe' } }))
+  const calls = []
+  let signedIn = true
+  let failed = false
+  const options = {
+    resolve: () => command,
+    probe: () => assert.fail('native checks must not use ACP'),
+    run: async ([bin, ...args], opts) => {
+      assert.equal(bin, command)
+      assert.deepEqual(opts.env, env)
+      calls.push(args)
+      if (args[0] === '--version') return { code: 0, stdout: 'codex-cli 0.167.0' }
+      if (args[0] === 'login') return signedIn ? { code: 0, stderr: 'Logged in using ChatGPT' } : { code: 1, stderr: 'Not logged in' }
+      return failed ? { code: null, timedOut: true, error: 'timed out' } : { code: 0, stdout: 'OK\n' }
+    },
+  }
+  const detected = await runAgentCheck(native, options)
+  assert.deepEqual(calls, [['--version'], ['login', 'status']])
+  check('native detects without a prompt', detected.status === 'ready' && !detected.probe && !detected.test)
+  options.test = true
+  signedIn = false
+  const out = await runAgentCheck(native, options)
+  check('native skips signed-out test', out.status === 'needs-login' && !out.test && calls.length === 4)
+  signedIn = true
+  const passed = await runAgentCheck(native, options)
+  check('native test uses read-only ephemeral exec', passed.status === 'ready' && !passed.probe && passed.test.reply === 'OK'
+    && calls.at(-1).join(' ').startsWith('exec --sandbox read-only --ephemeral --skip-git-repo-check '))
+  failed = true
+  const error = await runAgentCheck(native, options)
+  check('native timeout fails the test', error.status === 'failed' && error.test.error === 'timed out')
+}
+
 // ── login error classification ─────────────────────────────────────────────
 check('auth errors are recognised',
   ['Please log in first', 'Authentication required', 'HTTP 401 Unauthorized', 'not logged in', '请先登录'].every(isLoginError))

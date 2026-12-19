@@ -22,7 +22,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node scripts/test-mapper.mjs && node scripts/test-wire.mjs && node scripts/test-handoff.mjs && node scripts/test-adapter.mjs && node scripts/test-threads.mjs && node scripts/test-approval.mjs && node scripts/test-permission.mjs && node scripts/test-host.mjs && node scripts/test-agent-check.mjs && node scripts/test-mcp.mjs && node scripts/test-mcp-tools.mjs && node scripts/test-host-monitor.mjs && node scripts/test-quota.mjs && node scripts/test-acp.mjs && node scripts/test-models.mjs && node scripts/test-minimax-quota.mjs && node scripts/test-opencode-quota.mjs && node scripts/test-account-quota.mjs && node scripts/test-client.mjs",
+    "test": "node scripts/test-mapper.mjs && node scripts/test-wire.mjs && node scripts/test-handoff.mjs && node scripts/test-adapter.mjs && node scripts/test-threads.mjs && node scripts/test-approval.mjs && node scripts/test-permission.mjs && node scripts/test-host.mjs && node scripts/test-agent-check.mjs && node scripts/test-updates.mjs && node scripts/test-mcp.mjs && node scripts/test-mcp-tools.mjs && node scripts/test-host-monitor.mjs && node scripts/test-quota.mjs && node scripts/test-acp.mjs && node scripts/test-models.mjs && node scripts/test-minimax-quota.mjs && node scripts/test-opencode-quota.mjs && node scripts/test-account-quota.mjs && node scripts/test-client.mjs",
     "test:mapper": "node scripts/test-mapper.mjs",
     "test:wire": "node scripts/test-wire.mjs",
     "test:handoff": "node scripts/test-handoff.mjs",

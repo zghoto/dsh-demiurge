@@ -290,9 +290,20 @@ const closeAll = async (...children) => {
   check('explicit binary needs no prefix', node?.prefix.length === 0, node)
   check('explicit path needs no shell', node?.shell === undefined, node)
   check('missing explicit path is null', resolveCodexBin('C:\\definitely\\not\\here.exe') === null)
-  check('empty string falls back to PATH', resolveCodexBin('') !== null)
+  check('empty string uses automatic discovery', describeCodexBin('') === describeCodexBin(null))
   const found = resolveCodexBin(null)
-  check('PATH lookup finds codex', found !== null, found)
+  const bundled = '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex'
+  if (process.platform === 'darwin' && existsSync(bundled)) {
+    const path = process.env.PATH
+    try {
+      process.env.PATH = ''
+      check('macOS finds bundled Codex without PATH', describeCodexBin(null) === bundled)
+      check('explicit binary wins over desktop', describeCodexBin(process.execPath) === process.execPath)
+    } finally {
+      if (path === undefined) delete process.env.PATH
+      else process.env.PATH = path
+    }
+  }
   if (found) {
     check('PATH result has a command', typeof found.command === 'string' && found.command.length > 0, found)
     check('PATH result avoids a shell on this host', found.shell !== true || process.platform !== 'win32', found)
@@ -303,7 +314,7 @@ const closeAll = async (...children) => {
   }
   check('describeCodexBin names the entry', (() => {
     const text = describeCodexBin(null)
-    return typeof text === 'string' && text.length > 0
+    return found ? typeof text === 'string' && text.length > 0 : text === null
   })())
   check('describeCodexBin reports a missing binary', describeCodexBin('C:\\definitely\\not\\here.exe') === null)
 }

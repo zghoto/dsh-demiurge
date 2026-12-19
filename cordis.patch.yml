@@ -11,7 +11,7 @@
         # page: the plugin stops registering codex-native, closes the CLI process,
         # and the route leaves the model picker. Absent means enabled.
         codexEnabled: true
-        # Absolute path to the codex executable. null uses the one on PATH, so
+        # null searches PATH, then bundled macOS CLIs. With codexHome unset,
         # the user's own ~/.codex configuration and MCP servers are used as-is.
         codexBin: null
         # Codex home written as CODEX_HOME for the CLI. null inherits ~/.codex;
