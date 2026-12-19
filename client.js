@@ -3670,7 +3670,8 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 
     // ── workspace-graph/styles.js ──
     // Stylesheet for Workspace Graph v2 (project-scoped multi-agent session canvas).
-    // Reuses DSH `--dsw-alias-*` tokens so light and dark themes blend natively.
+    // Built strictly with DSH 0.3.0-rc.4 `--dsw-alias-*` semantic tokens so light
+    // and dark themes look indistinguishable from native DSH surfaces.
 
     const WSG_STYLE_ID = 'dsh-demiurge-ws-graph-styles'
     const WSG_CSS = `
@@ -3692,67 +3693,124 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       flex-wrap: wrap;
       align-items: center;
       gap: 6px;
-      padding: 8px 12px;
-      border-bottom: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.22));
-      background: var(--dsw-alias-bg-module-platform, rgba(127,127,127,.04));
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.18));
+      background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fff));
       z-index: 6;
     }
     .dshwg-select {
       height: 28px;
-      padding: 0 8px;
-      border-radius: 7px;
-      border: 1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.3));
-      background: var(--dsw-alias-bg-base, transparent);
+      padding: 0 26px 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.22));
+      background: var(--dsw-alias-button-elevated-fill, var(--dsw-alias-bg-base, #fff));
       color: var(--dsw-alias-label-primary, inherit);
       font: inherit;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       max-width: 240px;
+      cursor: pointer;
+      outline: none;
+      transition: background .12s ease, border-color .12s ease;
+    }
+    .dshwg-select:hover {
+      background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.08));
+      border-color: var(--dsw-alias-border-l2, rgba(127,127,127,.3));
     }
     .dshwg-btn {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 4px;
       height: 28px;
-      padding: 0 9px;
-      border-radius: 7px;
-      border: 1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.3));
-      background: var(--dsw-alias-bg-base, transparent);
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.22));
+      background: var(--dsw-alias-button-elevated-fill, var(--dsw-alias-bg-base, #fff));
       color: var(--dsw-alias-label-primary, inherit);
       font: inherit;
       font-size: 12px;
+      font-weight: 500;
+      line-height: 1;
       cursor: pointer;
       white-space: nowrap;
+      flex-shrink: 0;
+      transition: background .12s ease, border-color .12s ease, color .12s ease;
     }
-    .dshwg-btn:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.1)); }
+    .dshwg-btn:hover {
+      background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.08));
+      border-color: var(--dsw-alias-border-l2, rgba(127,127,127,.3));
+    }
+    .dshwg-btn:active {
+      background: var(--dsw-alias-interactive-bg-active, rgba(127,127,127,.14));
+    }
     .dshwg-btn[data-variant="primary"] {
-      background: var(--dsw-alias-button-primary-bg, #2563eb);
-      color: var(--dsw-alias-button-primary-text, #fff);
+      background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary, #4d6bfe));
+      color: var(--dsw-alias-label-on-color, #fff);
       border-color: transparent;
     }
-    .dshwg-btn[data-variant="primary"]:hover { opacity: .92; }
-    .dshwg-btn[data-active="true"] {
-      border-color: #2563eb;
-      color: #2563eb;
-      background: rgba(37,99,235,.08);
+    .dshwg-btn[data-variant="primary"]:hover {
+      background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-brand-primary, #3d5be6));
     }
-    .dshwg-btn[data-size="xs"] { height: 22px; padding: 0 7px; font-size: 11px; border-radius: 5px; }
-    .dshwg-btn:disabled { opacity: .5; cursor: not-allowed; }
+    .dshwg-btn[data-variant="ghost"] {
+      border-color: transparent;
+      background: transparent;
+      color: var(--dsw-alias-label-secondary, #64748b);
+    }
+    .dshwg-btn[data-variant="ghost"]:hover {
+      background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.08));
+      color: var(--dsw-alias-label-primary, inherit);
+    }
+    .dshwg-btn[data-active="true"] {
+      border-color: var(--dsw-alias-button-ghost-active-border, var(--dsw-alias-border-selected, #4d6bfe));
+      background: var(--dsw-alias-button-ghost-active-fill, rgba(77,107,254,.1));
+      color: var(--dsw-alias-brand-text, var(--dsw-alias-brand-primary, #4d6bfe));
+    }
+    .dshwg-btn[data-active="true"]:hover {
+      background: var(--dsw-alias-button-ghost-active-hover, rgba(77,107,254,.16));
+    }
+    .dshwg-btn[data-size="xs"] {
+      height: 24px;
+      padding: 0 8px;
+      font-size: 11.5px;
+      border-radius: 6px;
+    }
+    .dshwg-btn:disabled { opacity: .45; cursor: not-allowed; }
     .dshwg-pill {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 2px 7px;
+      height: 20px;
+      padding: 0 7px;
       border-radius: 999px;
       font-size: 11px;
-      border: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.26));
+      font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
+      border: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.2));
       color: var(--dsw-alias-label-secondary, #64748b);
-      background: var(--dsw-alias-bg-base, transparent);
+      background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.05));
     }
-    .dshwg-pill[data-tone="run"] { color: #2563eb; border-color: rgba(37,99,235,.4); background: rgba(37,99,235,.07); }
-    .dshwg-pill[data-tone="warn"] { color: #d97706; border-color: rgba(217,119,6,.45); background: rgba(217,119,6,.08); }
-    .dshwg-pill[data-tone="ok"] { color: #16a34a; border-color: rgba(22,163,74,.4); background: rgba(22,163,74,.07); }
-    .dshwg-pill[data-tone="ext"] { color: #7c3aed; border-color: rgba(124,58,237,.38); background: rgba(124,58,237,.08); }
+    .dshwg-pill[data-tone="run"] {
+      color: var(--dsw-alias-brand-text, var(--dsw-alias-brand-primary, #4d6bfe));
+      border-color: var(--dsw-alias-appearance-selected-border, rgba(77,107,254,.35));
+      background: var(--dsw-alias-appearance-selected-fill, rgba(77,107,254,.08));
+    }
+    .dshwg-pill[data-tone="warn"] {
+      color: var(--dsw-alias-state-warn-label, var(--dsw-alias-state-warn-primary, #d97706));
+      border-color: var(--dsw-alias-state-warn-secondary, rgba(217,119,6,.32));
+      background: var(--dsw-alias-state-warn-tertiary, rgba(217,119,6,.08));
+    }
+    .dshwg-pill[data-tone="ok"] {
+      color: var(--dsw-alias-state-success-primary, #16a34a);
+      border-color: var(--dsw-alias-state-success-secondary, rgba(22,163,74,.32));
+      background: var(--dsw-alias-state-success-tertiary, rgba(22,163,74,.08));
+    }
+    .dshwg-pill[data-tone="ext"] {
+      color: var(--dsw-alias-state-business-primary, #7c3aed);
+      border-color: rgba(124,58,237,.28);
+      background: var(--dsw-alias-state-business-tertiary, rgba(124,58,237,.08));
+    }
     .dshwg-body {
       flex: 1;
       min-height: 0;
@@ -3766,7 +3824,8 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       position: relative;
       overflow: hidden;
       cursor: grab;
-      background-image: radial-gradient(var(--dsw-alias-border-l4, rgba(127,127,127,.22)) 1px, transparent 1px);
+      background-color: var(--dsw-alias-bg-base, #fff);
+      background-image: radial-gradient(var(--dsw-alias-border-l3, rgba(127,127,127,.22)) 1px, transparent 1px);
       background-size: 22px 22px;
     }
     .dshwg-viewport[data-panning="true"] { cursor: grabbing; }
@@ -3787,8 +3846,8 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     .dshwg-group {
       position: absolute;
       border-radius: 14px;
-      border: 1.5px dashed rgba(37,99,235,.32);
-      background: rgba(37,99,235,.03);
+      border: 1px dashed var(--dsw-alias-appearance-selected-border, rgba(77,107,254,.32));
+      background: var(--dsw-alias-appearance-selected-fill, rgba(77,107,254,.03));
       pointer-events: none;
     }
     .dshwg-group-label {
@@ -3798,37 +3857,40 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       padding: 1px 8px;
       border-radius: 999px;
       font-size: 11px;
-      font-weight: 600;
-      color: #2563eb;
+      font-weight: 500;
+      color: var(--dsw-alias-brand-text, var(--dsw-alias-brand-primary, #4d6bfe));
       background: var(--dsw-alias-bg-base, #fff);
-      border: 1px solid rgba(37,99,235,.32);
+      border: 1px solid var(--dsw-alias-appearance-selected-border, rgba(77,107,254,.32));
     }
     .dshwg-node {
       position: absolute;
       width: 248px;
       border-radius: 12px;
-      border: 1.5px solid var(--dsw-alias-border-l3, rgba(127,127,127,.28));
-      background: var(--dsw-alias-bg-base, #fff);
-      box-shadow: 0 2px 10px rgba(0,0,0,.06);
-      padding: 10px 11px;
+      border: 1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.24));
+      background: var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1, #fff));
+      box-shadow: 0 1px 3px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.03);
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 7px;
       cursor: pointer;
-      transition: border-color .14s ease, box-shadow .14s ease;
+      transition: border-color .14s ease, box-shadow .14s ease, background .14s ease;
     }
-    .dshwg-node:hover { border-color: rgba(37,99,235,.55); }
+    .dshwg-node:hover {
+      border-color: var(--dsw-alias-border-l1, rgba(127,127,127,.38));
+      background: var(--dsw-alias-card-fill-hover, var(--dsw-alias-card-fill, #fff));
+    }
     .dshwg-node[data-selected="true"] {
-      border-color: #2563eb;
-      box-shadow: 0 0 0 2px rgba(37,99,235,.18), 0 6px 18px rgba(0,0,0,.1);
+      border-color: var(--dsw-alias-border-selected, var(--dsw-alias-brand-primary, #4d6bfe));
+      box-shadow: 0 0 0 2px var(--dsw-alias-appearance-selected-fill, rgba(77,107,254,.16)), 0 6px 18px rgba(0,0,0,.07);
     }
     .dshwg-node[data-current="true"] {
-      border-color: #16a34a;
-      box-shadow: 0 0 0 2px rgba(22,163,74,.18), 0 6px 18px rgba(0,0,0,.09);
+      border-color: var(--dsw-alias-state-success-primary, #16a34a);
+      box-shadow: 0 0 0 2px var(--dsw-alias-state-success-tertiary, rgba(22,163,74,.14)), 0 4px 14px rgba(0,0,0,.06);
     }
     .dshwg-node[data-external="true"] {
       border-style: dashed;
-      border-color: rgba(124,58,237,.55);
+      border-color: var(--dsw-alias-state-business-primary, rgba(124,58,237,.5));
     }
     .dshwg-node-head {
       display: flex;
@@ -3837,20 +3899,24 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       min-width: 0;
     }
     .dshwg-dot {
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       flex-shrink: 0;
-      background: #94a3b8;
+      background: var(--dsw-alias-state-idle-primary, #94a3b8);
     }
-    .dshwg-dot[data-status="running"] { background: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.22); }
-    .dshwg-dot[data-status="idle"] { background: #16a34a; }
-    .dshwg-dot[data-status="error"] { background: #dc2626; }
+    .dshwg-dot[data-status="running"] {
+      background: var(--dsw-alias-brand-primary, #4d6bfe);
+      box-shadow: 0 0 0 3px var(--dsw-alias-appearance-selected-fill, rgba(77,107,254,.22));
+    }
+    .dshwg-dot[data-status="idle"] { background: var(--dsw-alias-state-success-primary, #16a34a); }
+    .dshwg-dot[data-status="error"] { background: var(--dsw-alias-state-error-primary, #dc2626); }
     .dshwg-node-title {
       flex: 1;
       min-width: 0;
       font-weight: 600;
       font-size: 12.5px;
+      color: var(--dsw-alias-label-primary, inherit);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -3866,68 +3932,73 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     .dshwg-node-actions {
       display: flex;
       align-items: center;
-      gap: 4px;
-      padding-top: 4px;
-      border-top: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.16));
+      gap: 5px;
+      padding-top: 6px;
+      border-top: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.14));
     }
     .dshwg-port {
       position: absolute;
       top: 56px;
-      width: 14px;
-      height: 14px;
+      width: 12px;
+      height: 12px;
       box-sizing: border-box;
       border-radius: 50%;
       transform: translateY(-50%);
       background: var(--dsw-alias-bg-base, #fff);
-      border: 2px solid #2563eb;
+      border: 2px solid var(--dsw-alias-brand-primary, #4d6bfe);
       cursor: crosshair;
       z-index: 3;
       transition: transform .12s ease, background .12s ease;
     }
-    .dshwg-port:hover { transform: translateY(-50%) scale(1.22); background: #2563eb; }
-    .dshwg-port[data-side="left"] { left: -7px; }
-    .dshwg-port[data-side="right"] { right: -7px; }
+    .dshwg-port:hover {
+      transform: translateY(-50%) scale(1.28);
+      background: var(--dsw-alias-brand-primary, #4d6bfe);
+    }
+    .dshwg-port[data-side="left"] { left: -6px; }
+    .dshwg-port[data-side="right"] { right: -6px; }
     .dshwg-edge-pill {
       position: absolute;
       transform: translate(-50%, -50%);
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 2px 7px;
+      height: 22px;
+      padding: 0 8px;
       border-radius: 999px;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
       z-index: 4;
-      border: 1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.32));
-      background: var(--dsw-alias-bg-base, #fff);
+      border: 1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.26));
+      background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-base, #fff));
       color: var(--dsw-alias-label-primary, inherit);
-      box-shadow: 0 1px 6px rgba(0,0,0,.09);
+      box-shadow: 0 2px 8px rgba(0,0,0,.08);
       white-space: nowrap;
+      transition: background .12s ease, border-color .12s ease;
     }
     .dshwg-edge-pill[data-mode="full"] {
-      border-color: #2563eb;
-      background: #2563eb;
-      color: #fff;
+      border-color: var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary, #4d6bfe));
+      background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary, #4d6bfe));
+      color: var(--dsw-alias-label-on-color, #fff);
     }
     .dshwg-edge-pill[data-state="stale"] {
-      border-color: #d97706;
+      border-color: var(--dsw-alias-state-warn-primary, #d97706);
     }
     .dshwg-edge-pill-act {
       border: none;
       background: transparent;
       color: inherit;
       cursor: pointer;
-      font-size: 11px;
+      font-size: 12px;
       padding: 0 2px;
       line-height: 1;
-      opacity: .85;
+      opacity: .8;
     }
-    .dshwg-edge-pill-act:hover { opacity: 1; transform: scale(1.15); }
+    .dshwg-edge-pill-act:hover { opacity: 1; }
     .dshwg-turns-rail {
       margin-top: 6px;
       padding-top: 6px;
-      border-top: 1px dashed var(--dsw-alias-border-l4, rgba(127,127,127,.26));
+      border-top: 1px dashed var(--dsw-alias-border-l4, rgba(127,127,127,.22));
       display: flex;
       flex-direction: column;
       gap: 4px;
@@ -3938,23 +4009,23 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     .dshwg-turn-chip {
       display: flex;
       align-items: flex-start;
-      gap: 5px;
-      padding: 4px 6px;
-      border-radius: 7px;
-      border: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.24));
-      background: var(--dsw-alias-bg-module-platform, rgba(127,127,127,.05));
+      gap: 6px;
+      padding: 5px 7px;
+      border-radius: 8px;
+      border: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.2));
+      background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.04));
       font-size: 11px;
-      line-height: 1.35;
+      line-height: 1.4;
     }
     .dshwg-turn-chip[data-picked="true"] {
-      border-color: #2563eb;
-      background: rgba(37,99,235,.09);
+      border-color: var(--dsw-alias-border-selected, var(--dsw-alias-brand-primary, #4d6bfe));
+      background: var(--dsw-alias-appearance-selected-fill, rgba(77,107,254,.08));
     }
     .dshwg-inspector {
-      width: 286px;
+      width: 300px;
       flex-shrink: 0;
-      border-left: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.24));
-      background: var(--dsw-alias-bg-module-platform, rgba(127,127,127,.03));
+      border-left: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.2));
+      background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fff));
       padding: 12px;
       overflow-y: auto;
       display: flex;
@@ -3962,27 +4033,131 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       gap: 10px;
       user-select: text;
     }
-    .dshwg-inspector h4 { margin: 0; font-size: 13px; font-weight: 650; }
+    .dshwg-inspector[data-mode="session"] {
+      width: min(500px, 46%);
+      padding: 0;
+      overflow: hidden;
+      gap: 0;
+      background: var(--dsw-alias-bg-base, #fff);
+    }
+    .dshwg-inspector-head {
+      padding: 8px 12px;
+      min-height: 44px;
+      box-sizing: border-box;
+      border-bottom: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.18));
+      background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fff));
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 20;
+      overflow: visible;
+    }
+    .dshwg-inspector-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .dshwg-inspector-chat {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 1;
+    }
+    .dshwg-inspector-foot {
+      padding: 6px 10px;
+      border-top: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.18));
+      background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #fff));
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .dshwg-role-menu-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .dshwg-role-menu {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      min-width: 124px;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.22));
+      background: var(--dsw-alias-bg-overlay, var(--dsw-alias-hovercard-bg, var(--dsw-alias-bg-base, #fff)));
+      box-shadow: 0 8px 28px rgba(0,0,0,.14), 0 1px 4px rgba(0,0,0,.06);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      flex-wrap: nowrap;
+      gap: 1px;
+    }
+    .dshwg-role-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      box-sizing: border-box;
+      height: 30px;
+      padding: 0 10px;
+      border: none;
+      background: transparent;
+      color: var(--dsw-alias-label-primary, inherit);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 400;
+      border-radius: 7px;
+      cursor: pointer;
+      text-align: left;
+      white-space: nowrap;
+      transition: background .1s ease;
+    }
+    .dshwg-role-item:hover {
+      background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.08));
+    }
+    .dshwg-role-item[data-active="true"] {
+      background: var(--dsw-alias-appearance-selected-fill, rgba(77,107,254,.1));
+      color: var(--dsw-alias-brand-text, var(--dsw-alias-brand-primary, #4d6bfe));
+      font-weight: 500;
+    }
+    .dshwg-inspector h4 { margin: 0; font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary, inherit); }
     .dshwg-field { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; }
     .dshwg-field label { color: var(--dsw-alias-label-secondary, #64748b); font-weight: 500; }
     .dshwg-input, .dshwg-textarea {
       width: 100%;
       box-sizing: border-box;
-      padding: 6px 8px;
-      border-radius: 7px;
-      border: 1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.3));
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.24));
       background: var(--dsw-alias-bg-base, #fff);
       color: var(--dsw-alias-label-primary, inherit);
       font: inherit;
       font-size: 12px;
+      outline: none;
+      transition: border-color .12s ease;
+    }
+    .dshwg-input:focus, .dshwg-textarea:focus {
+      border-color: var(--dsw-alias-border-selected, var(--dsw-alias-brand-primary, #4d6bfe));
     }
     .dshwg-textarea { min-height: 68px; resize: vertical; }
     .dshwg-pre {
       margin: 0;
-      padding: 8px;
-      border-radius: 7px;
-      border: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.22));
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.2));
       background: var(--dsw-alias-bg-base, #fff);
+      color: var(--dsw-alias-label-primary, inherit);
       font-size: 11px;
       line-height: 1.45;
       white-space: pre-wrap;
@@ -3998,23 +4173,23 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       padding: 8px 12px;
       border-radius: 12px;
-      border: 1.5px solid #2563eb;
-      background: var(--dsw-alias-bg-base, #fff);
-      box-shadow: 0 8px 28px rgba(0,0,0,.16);
+      border: 1px solid var(--dsw-alias-border-selected, var(--dsw-alias-brand-primary, #4d6bfe));
+      background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-base, #fff));
+      box-shadow: 0 8px 28px rgba(0,0,0,.14);
       z-index: 8;
       max-width: 92%;
     }
     .dshwg-modal-backdrop {
       position: absolute;
       inset: 0;
-      background: rgba(15,23,42,.38);
+      background: var(--dsw-alias-bg-mask-2, rgba(15,23,42,.36));
       display: flex;
       align-items: center;
       justify-content: center;
-      z-index: 20;
+      z-index: 30;
       padding: 16px;
     }
     .dshwg-modal {
@@ -4022,14 +4197,14 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       max-height: 86%;
       overflow-y: auto;
       border-radius: 14px;
-      border: 1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.3));
-      background: var(--dsw-alias-bg-base, #fff);
-      color: var(--dsw-alias-label-primary, #111827);
-      padding: 16px;
-      box-shadow: 0 18px 48px rgba(0,0,0,.22);
+      border: 1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.22));
+      background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-base, #fff));
+      color: var(--dsw-alias-label-primary, inherit);
+      padding: 16px 18px;
+      box-shadow: 0 18px 48px rgba(0,0,0,.18);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
       user-select: text;
     }
     .dshwg-modal-head {
@@ -4038,29 +4213,29 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       justify-content: space-between;
       gap: 8px;
     }
-    .dshwg-modal-head h3 { margin: 0; font-size: 14px; font-weight: 650; }
+    .dshwg-modal-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
     .dshwg-list-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 7px 9px;
-      border-radius: 8px;
-      border: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.24));
-      background: var(--dsw-alias-bg-module-platform, rgba(127,127,127,.04));
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.2));
+      background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.04));
     }
     .dshwg-toast {
       position: absolute;
       top: 52px;
       left: 50%;
       transform: translateX(-50%);
-      padding: 5px 12px;
+      padding: 6px 14px;
       border-radius: 999px;
-      background: #1e293b;
-      color: #fff;
+      background: var(--dsw-alias-toast-bg, #1e293b);
+      color: var(--dsw-alias-label-on-color, #fff);
       font-size: 12px;
-      box-shadow: 0 4px 16px rgba(0,0,0,.2);
-      z-index: 25;
+      box-shadow: 0 6px 20px rgba(0,0,0,.18);
+      z-index: 40;
       pointer-events: none;
     }
     .dshwg-empty {
@@ -4073,8 +4248,13 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 
     function ensureWorkspaceGraphStyles() {
       if (typeof document === 'undefined' || !document.head) return
-      if (document.getElementById(WSG_STYLE_ID)) return
-      const style = document.createElement('style')
+      let style = document.getElementById(WSG_STYLE_ID)
+      if (style) {
+        // Always sync CSS text so hot-reloads pick up newly added rules immediately.
+        if (style.textContent !== WSG_CSS) style.textContent = WSG_CSS
+        return
+      }
+      style = document.createElement('style')
       style.id = WSG_STYLE_ID
       style.textContent = WSG_CSS
       document.head.appendChild(style)
@@ -4293,6 +4473,190 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       ['tester', '测试'],
     ]
 
+    const WSG_ROLE_LABELS = Object.fromEntries(WSG_ROLES)
+
+    /** Always-opens-downward role dropdown so it never clips against the window top edge. */
+    function WsgRoleDropdown({ value, onChange }) {
+      const [open, setOpen] = useState(false)
+      const wrapRef = useRef(null)
+
+      useEffect(() => {
+        if (!open || typeof window === 'undefined') return undefined
+        const onDown = (e) => {
+          if (!wrapRef.current?.contains?.(e.target)) setOpen(false)
+        }
+        const onKey = (e) => {
+          if (e.key === 'Escape') setOpen(false)
+        }
+        window.addEventListener('pointerdown', onDown, true)
+        window.addEventListener('keydown', onKey)
+        return () => {
+          window.removeEventListener('pointerdown', onDown, true)
+          window.removeEventListener('keydown', onKey)
+        }
+      }, [open])
+
+      const currentLabel = WSG_ROLE_LABELS[value] || '通用'
+      return h('div', { className: 'dshwg-role-menu-wrap', ref: wrapRef },
+        h('button', {
+          type: 'button',
+          className: 'dshwg-btn',
+          'data-size': 'xs',
+          'data-active': open ? 'true' : 'false',
+          title: '切换节点角色',
+          onClick: () => setOpen((v) => !v),
+        },
+        h('span', null, `角色：${currentLabel}`),
+        h('svg', { width: 12, height: 12, viewBox: '0 0 12 12', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round', style: { opacity: 0.7 } },
+          h('path', { d: 'M3 4.5L6 7.5L9 4.5' }),
+        ),
+        ),
+        open ? h('div', { className: 'dshwg-role-menu' },
+          WSG_ROLES.map(([k, label]) => h('button', {
+            key: k,
+            type: 'button',
+            className: 'dshwg-role-item',
+            'data-active': k === value ? 'true' : 'false',
+            onClick: () => {
+              setOpen(false)
+              if (k !== value) onChange(k)
+            },
+          }, h('span', null, label), k === value ? h('span', null, '✓') : null)),
+        ) : null,
+      )
+    }
+
+    /**
+     * Host-native embedded conversation viewer for a canvas node's real DSH session.
+     * Reuses DSH's own `SessionProvider` + `sidebar.chat.conversation` slot so the
+     * right panel looks, streams, and accepts prompts identically to a native tab.
+     */
+    function WsgEmbeddedModelSelector({ sessionId, modelDirectories, useProjection, t, fallbackSelection }) {
+      const directoryObj = useMemo(() => {
+        try { return modelDirectories?.directoryFor?.(sessionId) ?? null } catch { return null }
+      }, [modelDirectories, sessionId])
+      // `useProjection` is only provided in session-scoped slots; in the root `main`
+      // canvas panel fall back cleanly to the node's live provider/model metadata.
+      const safeUseProjection = useMemo(() => (
+        typeof useProjection === 'function'
+          ? useProjection
+          : () => fallbackSelection
+      ), [useProjection, fallbackSelection])
+      const safeT = useMemo(() => (
+        typeof t === 'function' ? t : (key) => key
+      ), [t])
+      if (!directoryObj) return null
+      return h(WsgErrorBoundary, null,
+        h(UnifiedModelSelector, {
+          sessionId,
+          directory: directoryObj.store,
+          load: () => directoryObj.load(),
+          select: (selection) => directoryObj.select(selection),
+          useProjection: safeUseProjection,
+          t: safeT,
+          locked: false,
+        }),
+      )
+    }
+
+    /**
+     * Fixed Chat view used inside our embedded Conversation occurrence (mirrors
+     * DSH's own `ui-subagent/src/client/sidebar-chat/index.tsx`).
+     */
+    function WsgFixedChatView(props) {
+      return props.renderSlot('conversation.session', { view: 'chat' })
+    }
+
+    /**
+     * Session-scoped child slot component registered as `demiurge.ws.conversation`
+     * so DSH injects `useSession`, `useConversation`, `useSessions`, and
+     * `renderFactorySlot` to render a 100% native real-time DSH conversation.
+     */
+    function WsgConversationSlotPanel({
+      sessionId,
+      useSession,
+      useConversation,
+      useSessions,
+      renderFactorySlot,
+      openWorkspace,
+    }) {
+      const session = typeof useSession === 'function' ? useSession((v) => v) : {}
+      const conversation = typeof useConversation === 'function' ? useConversation((v) => v) : { activeTargets: new Set() }
+      const active = (conversation?.activeTargets?.size ?? 0) > 0
+        || (!session?.blank && !session?.awaitingFirstTurn)
+        || Boolean(session?.running)
+      const shellPhase = active ? 'active' : (session?.promptAttempted ? 'engaging' : 'blank')
+      const summaryBlank = typeof useSessions === 'function' ? useSessions((s) => s?.byId?.[sessionId]?.blank) : undefined
+      const settling = (shellPhase === 'blank' && session?.openState === 'loading' && summaryBlank !== true)
+      const hero = shellPhase === 'blank' && (session?.openState === 'open' || summaryBlank === true)
+      const phase = settling ? 'settling' : (hero ? 'hero' : 'active')
+      return h(WsgErrorBoundary, null,
+        renderFactorySlot('conversation.content', {
+          variant: 'embedded',
+          phase,
+          hero,
+          onWorkspaceSelected: typeof openWorkspace === 'function' ? openWorkspace : () => {},
+        }, {
+          slots: { views: WsgFixedChatView },
+        }),
+      )
+    }
+
+    function WsgEmbeddedHostChat({ sessionId, getSessionsSvc, sessionsSvc, SessionProvider, renderSlot, childSlotName, onFallback }) {
+      const [refState, setRefState] = useState({ status: 'loading', reference: null, error: '' })
+      const svc = (typeof getSessionsSvc === 'function' ? getSessionsSvc() : null) || sessionsSvc
+
+      useEffect(() => {
+        if (!sessionId) {
+          setRefState({ status: 'empty', reference: null, error: '' })
+          return undefined
+        }
+        if (!svc || typeof svc.retain !== 'function' || !SessionProvider || typeof renderSlot !== 'function') {
+          setRefState({ status: 'unavailable', reference: null, error: '当前宿主未暴露嵌入式会话插槽' })
+          return undefined
+        }
+        let released = false
+        let ref = null
+        const ac = typeof AbortController === 'function' ? new AbortController() : null
+        try {
+          // Match DSH's official `ui-subagent` resource provider: pass `facets: { conversation: true }`
+          // so cold/non-active sessions actually load their conversation history, and NEVER use `'mainView'`.
+          ref = svc.retain(sessionId, {
+            source: 'sidebarChat',
+            facets: { conversation: true },
+            ...(ac ? { signal: ac.signal } : {}),
+          })
+          if (!ref) {
+            setRefState({ status: 'unavailable', reference: null, error: '未能获取会话引用' })
+            return undefined
+          }
+          setRefState({ status: 'ready', reference: ref, error: '' })
+        } catch (error) {
+          if (!released) {
+            setRefState({ status: 'unavailable', reference: null, error: String(error?.message ?? error) })
+          }
+        }
+        return () => {
+          released = true
+          try { ac?.abort?.() } catch { /* ignore */ }
+          try { ref?.release?.() } catch { /* ignore */ }
+        }
+      }, [sessionId, svc, SessionProvider, renderSlot])
+
+      if (refState.status === 'loading') {
+        return h('div', { className: 'dshwg-empty' }, '正在加载宿主实时会话…')
+      }
+      if (refState.status !== 'ready' || !refState.reference) {
+        return onFallback(refState.error)
+      }
+
+      return h(WsgErrorBoundary, null,
+        h(SessionProvider, { session: refState.reference },
+          renderSlot(childSlotName || 'demiurge.ws.conversation', {}),
+        ),
+      )
+    }
+
     function WsgCrossProjectModal({ projects, currentWorkspaceId, onClose, onAdd }) {
       const [query, setQuery] = useState('')
       const q = query.trim().toLowerCase()
@@ -4473,8 +4837,18 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       nodesById,
       resolveTitle,
       previewText,
+      getSessionsSvc,
+      sessionsSvc,
+      modelDirectories,
+      SessionProvider,
+      renderSlot,
+      childSlotName,
+      useProjection,
+      t,
       onClose,
       onOpenSession,
+      pinned = false,
+      onTogglePin,
       onSendPrompt,
       onUpdateNodeMeta,
       onHideNode,
@@ -4566,45 +4940,106 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         }
       }
 
-      return h('div', { className: 'dshwg-inspector' },
-        h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
-          h('h4', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, titleOf(node, node.id)),
-          h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: onClose }, '关闭'),
-        ),
-        h('div', { className: 'dshwg-node-meta' },
-          h('span', { className: 'dshwg-pill', 'data-tone': node.status === 'running' ? 'run' : 'ok' }, node.status || 'idle'),
-          node.kind === 'external-session'
-            ? h('span', { className: 'dshwg-pill', 'data-tone': 'ext' }, `跨项目 · ${node.sourceWorkspaceTitle}`)
-            : null,
-          node.isolation === 'worktree' ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, 'Worktree') : null,
-        ),
-        node.sessionId ? h('button', {
-          type: 'button',
-          className: 'dshwg-btn',
-          'data-variant': 'primary',
-          onClick: () => onOpenSession(node.sessionId),
-        }, '打开真实对话') : null,
-        h('div', { className: 'dshwg-field' },
-          h('label', null, '节点角色'),
-          h('select', {
-            className: 'dshwg-input',
-            value: node.role || 'general',
-            onChange: (e) => onUpdateNodeMeta(node, { role: e.target.value }),
-          }, WSG_ROLES.map(([k, v]) => h('option', { key: k, value: k }, v))),
+      const isExt = node.kind === 'external-session'
+      const roleKey = node.role || 'general'
+      const activeSessionsSvc = (typeof getSessionsSvc === 'function' ? getSessionsSvc() : null) || sessionsSvc
+      const canEmbedHostChat = Boolean(node.sessionId && activeSessionsSvc?.retain && SessionProvider && renderSlot)
+
+      const fallbackComposer = (reason) => h('div', { style: { flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '12px', gap: '8px', minHeight: 0 } },
+        h('div', { style: { fontSize: '12px', opacity: 0.72, lineHeight: 1.5 } },
+          reason || '可点击上方「分栏」或「全屏打开」查看完整实时对话。',
         ),
         h('div', { className: 'dshwg-field' },
-          h('label', null, '快捷追问 / 委派消息'),
           h('textarea', {
             className: 'dshwg-textarea',
             value: quickPrompt,
             onChange: (e) => setQuickPrompt(e.target.value),
-            placeholder: '直接发送给该真实会话…',
+            placeholder: '直接发送消息给该真实会话…',
           }),
-          h('button', { type: 'button', className: 'dshwg-btn', disabled: busy || !quickPrompt.trim(), onClick: send },
-            busy ? '发送中…' : '发送消息',
+          h('div', { style: { display: 'flex', justifyContent: 'flex-end' } },
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', disabled: busy || !quickPrompt.trim(), onClick: send },
+              busy ? '发送中…' : '发送消息',
+            ),
           ),
         ),
-        h('button', { type: 'button', className: 'dshwg-btn', onClick: () => onHideNode(node) }, '从画布隐藏（不删会话）'),
+      )
+
+      return h('div', { className: 'dshwg-inspector', 'data-mode': 'session' },
+        // Slim top header bar (no dropdown menus here so nothing gets clipped at top)
+        h('div', { className: 'dshwg-inspector-head' },
+          h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' } },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flex: 1 } },
+              h('span', { className: 'dshwg-dot', 'data-status': node.status || 'idle' }),
+              h('h4', { style: { margin: 0, fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: titleOf(node, node.id) }, titleOf(node, node.id)),
+              h('span', { className: 'dshwg-pill', 'data-tone': isExt ? 'ext' : 'ok', style: { flexShrink: 0 } }, isExt ? `跨项目 · ${node.sourceWorkspaceTitle}` : '本项目'),
+              h(WsgRoleDropdown, {
+                value: roleKey,
+                onChange: (nextRole) => onUpdateNodeMeta(node, { role: nextRole }),
+              }),
+            ),
+            h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 } },
+              h('button', {
+                type: 'button',
+                className: 'dshwg-btn',
+                'data-size': 'xs',
+                'data-active': pinned ? 'true' : 'false',
+                title: pinned ? '已固定：点击画布空白处不收起右侧面板（点击取消）' : '固定右侧面板，点击画布空白处时不收起',
+                onClick: () => onTogglePin?.(),
+              },
+              h('svg', { width: 12, height: 12, viewBox: '0 0 16 16', fill: pinned ? 'currentColor' : 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' },
+                h('path', { d: 'M9.8 2.2l4 4-1.4 1.4-1.1-.4-2.8 2.8.4 2.1-1.3 1.3-2.4-2.4L2.5 13.7l-.2-.2L5.4 10.8 3 8.4l1.3-1.3 2.1.4 2.8-2.8-.4-1.1z' }),
+              ),
+              h('span', null, pinned ? '已固定' : '固定'),
+              ),
+              node.sessionId ? h('button', {
+                type: 'button',
+                className: 'dshwg-btn',
+                'data-size': 'xs',
+                'data-variant': 'primary',
+                onClick: () => onOpenSession(node.sessionId),
+              }, '全屏') : null,
+              h('button', {
+                type: 'button',
+                className: 'dshwg-btn',
+                'data-size': 'xs',
+                'data-variant': 'ghost',
+                title: '从画布隐藏（不会删除真实会话）',
+                onClick: () => onHideNode(node),
+              }, '隐藏'),
+              h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-variant': 'ghost', onClick: onClose }, '关闭'),
+            ),
+          ),
+        ),
+        // Center: 100% native host real-time conversation (includes native composer + UnifiedModelSelector!)
+        h('div', { className: 'dshwg-inspector-chat' },
+          canEmbedHostChat
+            ? h(WsgEmbeddedHostChat, {
+              key: `chat-${node.sessionId}`,
+              sessionId: node.sessionId,
+              getSessionsSvc,
+              sessionsSvc: activeSessionsSvc,
+              SessionProvider,
+              renderSlot,
+              childSlotName,
+              onFallback: fallbackComposer,
+            })
+            : fallbackComposer('当前视图未注入宿主会话渲染插槽，可点击上方「分栏」或「全屏」打开真实对话。'),
+        ),
+        // Only show bottom dock bar when falling back without native host composer.
+        !canEmbedHostChat && node.sessionId && modelDirectories
+          ? h('div', { className: 'dshwg-inspector-foot' },
+            h(WsgEmbeddedModelSelector, {
+              key: `ms-${node.sessionId}`,
+              sessionId: node.sessionId,
+              modelDirectories,
+              useProjection,
+              t,
+              fallbackSelection: (node.provider || node.model)
+                ? { provider: node.provider || undefined, model: node.model || undefined }
+                : undefined,
+            }),
+          )
+          : null,
       )
     }
 
@@ -4741,7 +5176,22 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     }
 
     function WorkspaceOrchestrationView(props) {
-      const { openSession, useWorkspaces, useSessions, sessionId: propSessionId, compact = false } = props || {}
+      const {
+        openSession,
+        openNativeAside,
+        getSessionsSvc,
+        sessionsSvc,
+        modelDirectories,
+        SessionProvider,
+        renderSlot,
+        childSlotName,
+        useProjection,
+        t,
+        useWorkspaces,
+        useSessions,
+        sessionId: propSessionId,
+        compact = false,
+      } = props || {}
       const [projects, setProjects] = useState([])
       const [preferredWs, setPreferredWs] = useState(() => getPreferredWorkspaceId())
       const [lockedWsId, setLockedWsId] = useState('')
@@ -4749,6 +5199,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const [viewport, setViewport] = useState({ tx: 24, ty: 24, scale: 1 })
       const [selectedNodeId, setSelectedNodeId] = useState(null)
       const [selectedEdgeId, setSelectedEdgeId] = useState(null)
+      const [inspectorPinned, setInspectorPinned] = useState(false)
       const [previewText, setPreviewText] = useState('')
       const [showCrossModal, setShowCrossModal] = useState(false)
       const [showCreateModal, setShowCreateModal] = useState(false)
@@ -4793,19 +5244,36 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         }
       }, [])
 
-      const { workspaceId: autoWsId, currentSessionId: activeMainSessionId } = wsgDeriveCurrentWorkspaceId(useWorkspaces, useSessions, projects)
+      const { workspaceId: autoWsId, currentSessionId: activeMainSessionId, wsItems } = wsgDeriveCurrentWorkspaceId(useWorkspaces, useSessions, projects)
       let hostSessionsById = {}
       try {
         if (typeof useSessions === 'function') hostSessionsById = useSessions((s) => s?.byId ?? {}) || {}
       } catch { hostSessionsById = {} }
       const resolveNodeTitle = (node) => {
         if (node?.alias) return node.alias
-        const liveTitle = node?.sessionId ? (hostSessionsById[node.sessionId]?.title || hostSessionsById[node.sessionId]?.displayTitle) : ''
+        const liveTitle = node?.sessionId ? (hostSessionsById[node.sessionId]?.displayTitle || hostSessionsById[node.sessionId]?.title) : ''
         if (liveTitle && typeof liveTitle === 'string' && liveTitle.trim()) return liveTitle.trim()
         return node?.title || node?.sessionId || ''
       }
       const currentSessionId = propSessionId || activeMainSessionId || null
       const activeWorkspaceId = lockedWsId || preferredWs || autoWsId || ''
+
+      // Instant zero-latency project options from host `useWorkspaces` before backend responds.
+      const projectOptions = useMemo(() => {
+        if (projects.length > 0) return projects
+        return (wsItems || []).map((w) => ({
+          workspaceId: w.workspaceId,
+          title: w.title || w.path || w.workspaceId,
+          path: w.path || '',
+          sessionCount: Array.isArray(w.sessionIds) ? w.sessionIds.length : 0,
+          sessions: [],
+        }))
+      }, [projects, wsItems])
+
+      const activeWsTitle = useMemo(() => {
+        const found = projectOptions.find((p) => p.workspaceId === activeWorkspaceId)
+        return found?.title || '当前项目'
+      }, [projectOptions, activeWorkspaceId])
 
       const store = useMemo(() => (activeWorkspaceId ? getWorkspaceGraphStore(activeWorkspaceId) : null), [activeWorkspaceId])
       const [storeState, setStoreState] = useState(() => (store ? store.getSnapshot() : { status: 'idle', error: '', snapshot: null }))
@@ -4817,7 +5285,31 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       }, [store])
 
       const snapshot = storeState?.snapshot || null
-      const allNodes = snapshot?.nodes || []
+      // Instant zero-latency fallback nodes from host memory while backend loads coordinates/edges.
+      const allNodes = useMemo(() => {
+        if (snapshot?.nodes && snapshot.nodes.length > 0) return snapshot.nodes
+        const ws = (wsItems || []).find((w) => w.workspaceId === activeWorkspaceId)
+        if (!ws || !Array.isArray(ws.sessionIds)) return snapshot?.nodes || []
+        return ws.sessionIds
+          .map((sid) => hostSessionsById[sid])
+          .filter((s) => s && s.origin !== 'subagent' && s.origin !== 'side')
+          .map((s, idx) => ({
+            id: `sess:${s.id}`,
+            kind: 'session',
+            sessionId: s.id,
+            sourceWorkspaceId: ws.workspaceId,
+            sourceWorkspaceTitle: ws.title || activeWsTitle,
+            title: s.displayTitle || s.title || s.id.slice(0, 12),
+            x: 48 + (idx % 3) * 300,
+            y: 48 + Math.floor(idx / 3) * 176,
+            hiddenOnCanvas: false,
+            role: 'general',
+            isolation: 'shared',
+            status: s.running ? 'running' : 'idle',
+            provider: s.provider || 'dsh',
+            model: s.model || null,
+          }))
+      }, [snapshot, wsItems, activeWorkspaceId, hostSessionsById, activeWsTitle])
       const allEdges = snapshot?.edges || []
       const allGroups = snapshot?.groups || []
 
@@ -4853,15 +5345,76 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const onViewportPointerDown = (e) => {
         if (e.button !== 0) return
         if (e.target.closest('.dshwg-node') || e.target.closest('.dshwg-edge-pill') || e.target.closest('.dshwg-composer-bar')) return
-        setSelectedNodeId(null)
-        setSelectedEdgeId(null)
-        setPreviewText('')
+        if (!inspectorPinned) {
+          setSelectedNodeId(null)
+          setSelectedEdgeId(null)
+          setPreviewText('')
+        }
         panStartRef.current = { x: e.clientX, y: e.clientY, tx: viewportRef.current.tx, ty: viewportRef.current.ty }
         setPanning(true)
         try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* ignore */ }
       }
 
+      const finalizePointerInteraction = (clientX = null, clientY = null) => {
+        if (panStartRef.current) {
+          panStartRef.current = null
+          setPanning(false)
+        }
+        const drag = nodeDragRef.current
+        if (drag) {
+          nodeDragRef.current = null
+          if (drag.moved && store) {
+            const { nodeId, lastX, lastY } = drag
+            setLocalCoords((prev) => {
+              const next = { ...prev }
+              delete next[nodeId]
+              return next
+            })
+            store.nodeAction({ action: 'move', nodeId, x: lastX, y: lastY }).catch((err) => showToast(String(err?.message ?? err)))
+          }
+        }
+        const link = linkDragRef.current
+        if (link) {
+          linkDragRef.current = null
+          setDragLink(null)
+          if (clientX !== null && clientY !== null) {
+            const hitEl = typeof document !== 'undefined' ? document.elementFromPoint(clientX, clientY) : null
+            const targetNodeEl = hitEl?.closest?.('.dshwg-node')
+            const toNodeId = targetNodeEl?.getAttribute?.('data-node-id')
+            if (toNodeId && toNodeId !== link.fromId && store) {
+              store.edgeAction({ action: 'connect', from: link.fromId, to: toNodeId, mode: 'brief', injectNow: true })
+                .then(() => showToast('已建立虚线（简介）连线并静默注入'))
+                .catch((err) => showToast(String(err?.message ?? err)))
+            }
+          }
+        }
+      }
+
+      // Always release active drag/pan/link even if pointerup happens over the newly opened right panel or outside the window.
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined
+        const onGlobalUp = (e) => {
+          if (panStartRef.current || nodeDragRef.current || linkDragRef.current) {
+            finalizePointerInteraction(e?.clientX ?? null, e?.clientY ?? null)
+          }
+        }
+        const onBlur = () => finalizePointerInteraction(null, null)
+        window.addEventListener('pointerup', onGlobalUp, true)
+        window.addEventListener('pointercancel', onGlobalUp, true)
+        window.addEventListener('blur', onBlur)
+        return () => {
+          window.removeEventListener('pointerup', onGlobalUp, true)
+          window.removeEventListener('pointercancel', onGlobalUp, true)
+          window.removeEventListener('blur', onBlur)
+        }
+      }, [store])
+
       const onViewportPointerMove = (e) => {
+        // Safety net: if mouse button is no longer pressed, stop sticky drag immediately.
+        if ((panStartRef.current || nodeDragRef.current || linkDragRef.current) && e.buttons === 0) {
+          finalizePointerInteraction(null, null)
+          return
+        }
         const pan = panStartRef.current
         if (pan) {
           const nextTx = pan.tx + (e.clientX - pan.x)
@@ -4894,36 +5447,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       }
 
       const onViewportPointerUp = (e) => {
-        if (panStartRef.current) {
-          panStartRef.current = null
-          setPanning(false)
-        }
-        const drag = nodeDragRef.current
-        if (drag) {
-          nodeDragRef.current = null
-          if (drag.moved && store) {
-            const { nodeId, lastX, lastY } = drag
-            setLocalCoords((prev) => {
-              const next = { ...prev }
-              delete next[nodeId]
-              return next
-            })
-            store.nodeAction({ action: 'move', nodeId, x: lastX, y: lastY }).catch((err) => showToast(String(err?.message ?? err)))
-          }
-        }
-        const link = linkDragRef.current
-        if (link) {
-          linkDragRef.current = null
-          setDragLink(null)
-          const hitEl = typeof document !== 'undefined' ? document.elementFromPoint(e.clientX, e.clientY) : null
-          const targetNodeEl = hitEl?.closest?.('.dshwg-node')
-          const toNodeId = targetNodeEl?.getAttribute?.('data-node-id')
-          if (toNodeId && toNodeId !== link.fromId && store) {
-            store.edgeAction({ action: 'connect', from: link.fromId, to: toNodeId, mode: 'brief', injectNow: true })
-              .then(() => showToast('已建立虚线（简介）连线并静默注入'))
-              .catch((err) => showToast(String(err?.message ?? err)))
-          }
-        }
+        finalizePointerInteraction(e.clientX, e.clientY)
       }
 
       const onWheel = (e) => {
@@ -5101,9 +5625,9 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             value: activeWorkspaceId,
             onChange: (e) => { setLockedWsId(e.target.value); setPreferredWorkspaceId(e.target.value) },
           },
-          projects.length === 0
-            ? h('option', { value: activeWorkspaceId }, activeWorkspaceId || '加载项目中…')
-            : projects.map((p) => h('option', { key: p.workspaceId, value: p.workspaceId }, `${p.title} (${p.sessionCount})`)),
+          projectOptions.length === 0
+            ? h('option', { value: activeWorkspaceId }, '加载项目中…')
+            : projectOptions.map((p) => h('option', { key: p.workspaceId, value: p.workspaceId }, `${p.title} (${p.sessionCount})`)),
           ),
           h('button', {
             type: 'button',
@@ -5289,6 +5813,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             h('div', { className: 'dshwg-node-meta' },
               isExternal ? h('span', { className: 'dshwg-pill', 'data-tone': 'ext' }, node.sourceWorkspaceTitle) : null,
               isCurrent ? h('span', { className: 'dshwg-pill', 'data-tone': 'ok' }, '当前会话') : null,
+              h('span', { className: 'dshwg-pill', title: '会话角色' }, WSG_ROLE_LABELS[node.role || 'general'] || '通用'),
               h('span', { className: 'dshwg-pill' }, `${node.provider || 'dsh'}${node.model ? ` · ${node.model}` : ''}`),
               node.isolation === 'worktree' ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, 'WT') : null,
             ),
@@ -5390,13 +5915,31 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               nodesById,
               resolveTitle: resolveNodeTitle,
               previewText,
+              getSessionsSvc,
+              sessionsSvc,
+              modelDirectories,
+              SessionProvider,
+              renderSlot,
+              childSlotName,
+              useProjection,
+              t,
               onClose: () => { setSelectedNodeId(null); setSelectedEdgeId(null); setPreviewText('') },
               onOpenSession: (sid) => openSession?.(sid),
+              pinned: inspectorPinned,
+              onTogglePin: () => setInspectorPinned((v) => !v),
               onSendPrompt: async (sid, text) => {
                 await store?.sendToSession({ sessionId: sid, text })
                 showToast('消息已发送到目标会话')
               },
-              onUpdateNodeMeta: (node, patch) => store?.nodeAction({ action: 'update-meta', nodeId: node.id, patch }),
+              onUpdateNodeMeta: (node, patch) => {
+                if (patch?.role) {
+                  store?.optimisticUpdate?.((snap) => ({
+                    ...snap,
+                    nodes: snap.nodes.map((n) => n.id === node.id ? { ...n, role: patch.role } : n),
+                  }))
+                }
+                return store?.nodeAction({ action: 'update-meta', nodeId: node.id, patch })
+              },
               onHideNode: (node) => {
                 store?.nodeAction({ action: 'hide', nodeId: node.id })
                 setSelectedNodeId(null)
@@ -5482,10 +6025,17 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         let uiWorkspaceSvc = null
         let layoutSvc = null
         let contextMenusSvc = null
+        let sessionsSvc = null
         const WSG_PANEL_ID = 'demiurge-ws-canvas'
         const WSG_TAB_ID = 'demiurge-ws-tab'
         const WSG_TAB_KIND = 'demiurge-ws-tab'
         if (typeof ctx.inject === 'function') {
+          try {
+            ctx.inject(['sessions'], (scope) => {
+              sessionsSvc = scope.sessions ?? null
+              scope.effect(() => () => { sessionsSvc = null })
+            })
+          } catch { /* optional service */ }
           try {
             ctx.inject(['sidebarRight'], (scope) => {
               sidebarRightSvc = scope.sidebarRight ?? null
@@ -5530,6 +6080,13 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               uiWorkspaceSvc.openSession(sessionId)
             }
           } catch { /* ignore on older hosts */ }
+        }
+        const openNativeSessionAside = (sessionId) => {
+          if (!sessionId) return
+          try {
+            const uri = `dsh-resource://subagentchat/session/${encodeURIComponent(sessionId)}`
+            sidebarRightSvc?.openResource?.(uri, { kind: 'subagentchat', preferNewPane: true })
+          } catch { /* ignore when right sidebar is unavailable */ }
         }
 
         const openNativeChat = (uri) => {
@@ -5606,6 +6163,34 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           locale: NS,
         }, SubagentPanel))
 
+        const getSessionsSvc = () => {
+          try {
+            return (typeof ctx.get === 'function' ? ctx.get('sessions') : null) ?? sessionsSvc
+          } catch {
+            return sessionsSvc
+          }
+        }
+        const WSG_CHILD_SLOT_VIEW = 'demiurge.ws.conversation.view'
+        const WSG_CHILD_SLOT_TAB = 'demiurge.ws.conversation.tab'
+        const WSG_CHILD_SLOT_MAIN = 'demiurge.ws.conversation.main'
+        const embeddedChatInjected = {
+          openWorkspace: (workspaceId, adopt) => {
+            try { uiWorkspaceSvc?.openWorkspace?.(workspaceId, adopt) } catch { /* ignore */ }
+          },
+        }
+        // Warm the backend project+title cache quietly after startup so first click opens instantaneously.
+        if (typeof setTimeout === 'function' && typeof window !== 'undefined' && typeof window.fetch === 'function') {
+          const warmTimer = setTimeout(() => { void fetchWorkspaceProjects(false).catch(() => {}) }, 600)
+          ctx.effect(() => () => clearTimeout(warmTimer), 'demiurge: ws-graph warmup')
+        }
+        // Each parent slot must declare a unique child slot name in DSH `ui-slots`.
+        for (const slotName of [WSG_CHILD_SLOT_VIEW, WSG_CHILD_SLOT_TAB, WSG_CHILD_SLOT_MAIN]) {
+          safeInject(slotName, () => ctx.slots.register({
+            name: slotName,
+            locale: NS,
+          }, WsgConversationSlotPanel))
+        }
+
         // ── Unified Orchestration Canvas seats (zero-invasion native slots) ──
 
         // 1. Full-width conversation view tab ("编排画布")
@@ -5615,11 +6200,24 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           order: 25,
           locale: NS,
           label: () => '编排画布',
-          inject: () => ({ openSession: openRealSession }),
+          children: { [WSG_CHILD_SLOT_VIEW]: { kind: 'single', scope: 'session', inject: embeddedChatInjected } },
+          inject: () => ({
+            openSession: openRealSession,
+            openNativeAside: openNativeSessionAside,
+            getSessionsSvc,
+            sessionsSvc,
+            modelDirectories: ctx.modelDirectories,
+            childSlotName: WSG_CHILD_SLOT_VIEW,
+          }),
         }, (props) => h(WsgErrorBoundary, null, h(WorkspaceOrchestrationView, {
           ...props,
           compact: false,
           openSession: openRealSession,
+          openNativeAside: openNativeSessionAside,
+          getSessionsSvc,
+          sessionsSvc,
+          modelDirectories: ctx.modelDirectories,
+          childSlotName: WSG_CHILD_SLOT_VIEW,
         }))))
 
         // 2. Session header trigger button opening the unified right-sidebar canvas
@@ -5652,10 +6250,16 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 name: 'sidebar.right.pane.tab',
                 key: WSG_TAB_ID,
                 locale: NS,
+                children: { [WSG_CHILD_SLOT_TAB]: { kind: 'single', scope: 'session', inject: embeddedChatInjected } },
               }, (props) => h(WsgErrorBoundary, null, h(WorkspaceOrchestrationView, {
                 ...props,
                 compact: true,
                 openSession: openRealSession,
+                openNativeAside: openNativeSessionAside,
+                getSessionsSvc,
+                sessionsSvc,
+                modelDirectories: ctx.modelDirectories,
+                childSlotName: WSG_CHILD_SLOT_TAB,
               })))), 'demiurge: ws canvas right tab body')
             })
           } catch { /* right sidebar unavailable on older hosts */ }
@@ -5674,10 +6278,16 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           name: 'main',
           key: WSG_PANEL_ID,
           locale: NS,
+          children: { [WSG_CHILD_SLOT_MAIN]: { kind: 'single', scope: 'session', inject: embeddedChatInjected } },
         }, (props) => h(WsgErrorBoundary, null, h(WorkspaceOrchestrationView, {
           ...props,
           compact: false,
           openSession: openRealSession,
+          openNativeAside: openNativeSessionAside,
+          getSessionsSvc,
+          sessionsSvc,
+          modelDirectories: ctx.modelDirectories,
+          childSlotName: WSG_CHILD_SLOT_MAIN,
         }))))
       },
     }

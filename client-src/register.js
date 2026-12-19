@@ -30,10 +30,17 @@
         let uiWorkspaceSvc = null
         let layoutSvc = null
         let contextMenusSvc = null
+        let sessionsSvc = null
         const WSG_PANEL_ID = 'demiurge-ws-canvas'
         const WSG_TAB_ID = 'demiurge-ws-tab'
         const WSG_TAB_KIND = 'demiurge-ws-tab'
         if (typeof ctx.inject === 'function') {
+          try {
+            ctx.inject(['sessions'], (scope) => {
+              sessionsSvc = scope.sessions ?? null
+              scope.effect(() => () => { sessionsSvc = null })
+            })
+          } catch { /* optional service */ }
           try {
             ctx.inject(['sidebarRight'], (scope) => {
               sidebarRightSvc = scope.sidebarRight ?? null
@@ -78,6 +85,13 @@
               uiWorkspaceSvc.openSession(sessionId)
             }
           } catch { /* ignore on older hosts */ }
+        }
+        const openNativeSessionAside = (sessionId) => {
+          if (!sessionId) return
+          try {
+            const uri = `dsh-resource://subagentchat/session/${encodeURIComponent(sessionId)}`
+            sidebarRightSvc?.openResource?.(uri, { kind: 'subagentchat', preferNewPane: true })
+          } catch { /* ignore when right sidebar is unavailable */ }
         }
 
         const openNativeChat = (uri) => {
@@ -154,6 +168,34 @@
           locale: NS,
         }, SubagentPanel))
 
+        const getSessionsSvc = () => {
+          try {
+            return (typeof ctx.get === 'function' ? ctx.get('sessions') : null) ?? sessionsSvc
+          } catch {
+            return sessionsSvc
+          }
+        }
+        const WSG_CHILD_SLOT_VIEW = 'demiurge.ws.conversation.view'
+        const WSG_CHILD_SLOT_TAB = 'demiurge.ws.conversation.tab'
+        const WSG_CHILD_SLOT_MAIN = 'demiurge.ws.conversation.main'
+        const embeddedChatInjected = {
+          openWorkspace: (workspaceId, adopt) => {
+            try { uiWorkspaceSvc?.openWorkspace?.(workspaceId, adopt) } catch { /* ignore */ }
+          },
+        }
+        // Warm the backend project+title cache quietly after startup so first click opens instantaneously.
+        if (typeof setTimeout === 'function' && typeof window !== 'undefined' && typeof window.fetch === 'function') {
+          const warmTimer = setTimeout(() => { void fetchWorkspaceProjects(false).catch(() => {}) }, 600)
+          ctx.effect(() => () => clearTimeout(warmTimer), 'demiurge: ws-graph warmup')
+        }
+        // Each parent slot must declare a unique child slot name in DSH `ui-slots`.
+        for (const slotName of [WSG_CHILD_SLOT_VIEW, WSG_CHILD_SLOT_TAB, WSG_CHILD_SLOT_MAIN]) {
+          safeInject(slotName, () => ctx.slots.register({
+            name: slotName,
+            locale: NS,
+          }, WsgConversationSlotPanel))
+        }
+
         // ── Unified Orchestration Canvas seats (zero-invasion native slots) ──
 
         // 1. Full-width conversation view tab ("编排画布")
@@ -163,11 +205,24 @@
           order: 25,
           locale: NS,
           label: () => '编排画布',
-          inject: () => ({ openSession: openRealSession }),
+          children: { [WSG_CHILD_SLOT_VIEW]: { kind: 'single', scope: 'session', inject: embeddedChatInjected } },
+          inject: () => ({
+            openSession: openRealSession,
+            openNativeAside: openNativeSessionAside,
+            getSessionsSvc,
+            sessionsSvc,
+            modelDirectories: ctx.modelDirectories,
+            childSlotName: WSG_CHILD_SLOT_VIEW,
+          }),
         }, (props) => h(WsgErrorBoundary, null, h(WorkspaceOrchestrationView, {
           ...props,
           compact: false,
           openSession: openRealSession,
+          openNativeAside: openNativeSessionAside,
+          getSessionsSvc,
+          sessionsSvc,
+          modelDirectories: ctx.modelDirectories,
+          childSlotName: WSG_CHILD_SLOT_VIEW,
         }))))
 
         // 2. Session header trigger button opening the unified right-sidebar canvas
@@ -200,10 +255,16 @@
                 name: 'sidebar.right.pane.tab',
                 key: WSG_TAB_ID,
                 locale: NS,
+                children: { [WSG_CHILD_SLOT_TAB]: { kind: 'single', scope: 'session', inject: embeddedChatInjected } },
               }, (props) => h(WsgErrorBoundary, null, h(WorkspaceOrchestrationView, {
                 ...props,
                 compact: true,
                 openSession: openRealSession,
+                openNativeAside: openNativeSessionAside,
+                getSessionsSvc,
+                sessionsSvc,
+                modelDirectories: ctx.modelDirectories,
+                childSlotName: WSG_CHILD_SLOT_TAB,
               })))), 'demiurge: ws canvas right tab body')
             })
           } catch { /* right sidebar unavailable on older hosts */ }
@@ -222,10 +283,16 @@
           name: 'main',
           key: WSG_PANEL_ID,
           locale: NS,
+          children: { [WSG_CHILD_SLOT_MAIN]: { kind: 'single', scope: 'session', inject: embeddedChatInjected } },
         }, (props) => h(WsgErrorBoundary, null, h(WorkspaceOrchestrationView, {
           ...props,
           compact: false,
           openSession: openRealSession,
+          openNativeAside: openNativeSessionAside,
+          getSessionsSvc,
+          sessionsSvc,
+          modelDirectories: ctx.modelDirectories,
+          childSlotName: WSG_CHILD_SLOT_MAIN,
         }))))
       },
     }

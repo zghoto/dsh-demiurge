@@ -130,7 +130,22 @@ export function WorkspaceCanvasNavIcon() {
 }
 
 export function WorkspaceOrchestrationView(props) {
-  const { openSession, useWorkspaces, useSessions, sessionId: propSessionId, compact = false } = props || {}
+  const {
+    openSession,
+    openNativeAside,
+    getSessionsSvc,
+    sessionsSvc,
+    modelDirectories,
+    SessionProvider,
+    renderSlot,
+    childSlotName,
+    useProjection,
+    t,
+    useWorkspaces,
+    useSessions,
+    sessionId: propSessionId,
+    compact = false,
+  } = props || {}
   const [projects, setProjects] = useState([])
   const [preferredWs, setPreferredWs] = useState(() => getPreferredWorkspaceId())
   const [lockedWsId, setLockedWsId] = useState('')
@@ -138,6 +153,7 @@ export function WorkspaceOrchestrationView(props) {
   const [viewport, setViewport] = useState({ tx: 24, ty: 24, scale: 1 })
   const [selectedNodeId, setSelectedNodeId] = useState(null)
   const [selectedEdgeId, setSelectedEdgeId] = useState(null)
+  const [inspectorPinned, setInspectorPinned] = useState(false)
   const [previewText, setPreviewText] = useState('')
   const [showCrossModal, setShowCrossModal] = useState(false)
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -182,19 +198,36 @@ export function WorkspaceOrchestrationView(props) {
     }
   }, [])
 
-  const { workspaceId: autoWsId, currentSessionId: activeMainSessionId } = wsgDeriveCurrentWorkspaceId(useWorkspaces, useSessions, projects)
+  const { workspaceId: autoWsId, currentSessionId: activeMainSessionId, wsItems } = wsgDeriveCurrentWorkspaceId(useWorkspaces, useSessions, projects)
   let hostSessionsById = {}
   try {
     if (typeof useSessions === 'function') hostSessionsById = useSessions((s) => s?.byId ?? {}) || {}
   } catch { hostSessionsById = {} }
   const resolveNodeTitle = (node) => {
     if (node?.alias) return node.alias
-    const liveTitle = node?.sessionId ? (hostSessionsById[node.sessionId]?.title || hostSessionsById[node.sessionId]?.displayTitle) : ''
+    const liveTitle = node?.sessionId ? (hostSessionsById[node.sessionId]?.displayTitle || hostSessionsById[node.sessionId]?.title) : ''
     if (liveTitle && typeof liveTitle === 'string' && liveTitle.trim()) return liveTitle.trim()
     return node?.title || node?.sessionId || ''
   }
   const currentSessionId = propSessionId || activeMainSessionId || null
   const activeWorkspaceId = lockedWsId || preferredWs || autoWsId || ''
+
+  // Instant zero-latency project options from host `useWorkspaces` before backend responds.
+  const projectOptions = useMemo(() => {
+    if (projects.length > 0) return projects
+    return (wsItems || []).map((w) => ({
+      workspaceId: w.workspaceId,
+      title: w.title || w.path || w.workspaceId,
+      path: w.path || '',
+      sessionCount: Array.isArray(w.sessionIds) ? w.sessionIds.length : 0,
+      sessions: [],
+    }))
+  }, [projects, wsItems])
+
+  const activeWsTitle = useMemo(() => {
+    const found = projectOptions.find((p) => p.workspaceId === activeWorkspaceId)
+    return found?.title || '当前项目'
+  }, [projectOptions, activeWorkspaceId])
 
   const store = useMemo(() => (activeWorkspaceId ? getWorkspaceGraphStore(activeWorkspaceId) : null), [activeWorkspaceId])
   const [storeState, setStoreState] = useState(() => (store ? store.getSnapshot() : { status: 'idle', error: '', snapshot: null }))
@@ -206,7 +239,31 @@ export function WorkspaceOrchestrationView(props) {
   }, [store])
 
   const snapshot = storeState?.snapshot || null
-  const allNodes = snapshot?.nodes || []
+  // Instant zero-latency fallback nodes from host memory while backend loads coordinates/edges.
+  const allNodes = useMemo(() => {
+    if (snapshot?.nodes && snapshot.nodes.length > 0) return snapshot.nodes
+    const ws = (wsItems || []).find((w) => w.workspaceId === activeWorkspaceId)
+    if (!ws || !Array.isArray(ws.sessionIds)) return snapshot?.nodes || []
+    return ws.sessionIds
+      .map((sid) => hostSessionsById[sid])
+      .filter((s) => s && s.origin !== 'subagent' && s.origin !== 'side')
+      .map((s, idx) => ({
+        id: `sess:${s.id}`,
+        kind: 'session',
+        sessionId: s.id,
+        sourceWorkspaceId: ws.workspaceId,
+        sourceWorkspaceTitle: ws.title || activeWsTitle,
+        title: s.displayTitle || s.title || s.id.slice(0, 12),
+        x: 48 + (idx % 3) * 300,
+        y: 48 + Math.floor(idx / 3) * 176,
+        hiddenOnCanvas: false,
+        role: 'general',
+        isolation: 'shared',
+        status: s.running ? 'running' : 'idle',
+        provider: s.provider || 'dsh',
+        model: s.model || null,
+      }))
+  }, [snapshot, wsItems, activeWorkspaceId, hostSessionsById, activeWsTitle])
   const allEdges = snapshot?.edges || []
   const allGroups = snapshot?.groups || []
 
@@ -242,15 +299,76 @@ export function WorkspaceOrchestrationView(props) {
   const onViewportPointerDown = (e) => {
     if (e.button !== 0) return
     if (e.target.closest('.dshwg-node') || e.target.closest('.dshwg-edge-pill') || e.target.closest('.dshwg-composer-bar')) return
-    setSelectedNodeId(null)
-    setSelectedEdgeId(null)
-    setPreviewText('')
+    if (!inspectorPinned) {
+      setSelectedNodeId(null)
+      setSelectedEdgeId(null)
+      setPreviewText('')
+    }
     panStartRef.current = { x: e.clientX, y: e.clientY, tx: viewportRef.current.tx, ty: viewportRef.current.ty }
     setPanning(true)
     try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* ignore */ }
   }
 
+  const finalizePointerInteraction = (clientX = null, clientY = null) => {
+    if (panStartRef.current) {
+      panStartRef.current = null
+      setPanning(false)
+    }
+    const drag = nodeDragRef.current
+    if (drag) {
+      nodeDragRef.current = null
+      if (drag.moved && store) {
+        const { nodeId, lastX, lastY } = drag
+        setLocalCoords((prev) => {
+          const next = { ...prev }
+          delete next[nodeId]
+          return next
+        })
+        store.nodeAction({ action: 'move', nodeId, x: lastX, y: lastY }).catch((err) => showToast(String(err?.message ?? err)))
+      }
+    }
+    const link = linkDragRef.current
+    if (link) {
+      linkDragRef.current = null
+      setDragLink(null)
+      if (clientX !== null && clientY !== null) {
+        const hitEl = typeof document !== 'undefined' ? document.elementFromPoint(clientX, clientY) : null
+        const targetNodeEl = hitEl?.closest?.('.dshwg-node')
+        const toNodeId = targetNodeEl?.getAttribute?.('data-node-id')
+        if (toNodeId && toNodeId !== link.fromId && store) {
+          store.edgeAction({ action: 'connect', from: link.fromId, to: toNodeId, mode: 'brief', injectNow: true })
+            .then(() => showToast('已建立虚线（简介）连线并静默注入'))
+            .catch((err) => showToast(String(err?.message ?? err)))
+        }
+      }
+    }
+  }
+
+  // Always release active drag/pan/link even if pointerup happens over the newly opened right panel or outside the window.
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const onGlobalUp = (e) => {
+      if (panStartRef.current || nodeDragRef.current || linkDragRef.current) {
+        finalizePointerInteraction(e?.clientX ?? null, e?.clientY ?? null)
+      }
+    }
+    const onBlur = () => finalizePointerInteraction(null, null)
+    window.addEventListener('pointerup', onGlobalUp, true)
+    window.addEventListener('pointercancel', onGlobalUp, true)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('pointerup', onGlobalUp, true)
+      window.removeEventListener('pointercancel', onGlobalUp, true)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [store])
+
   const onViewportPointerMove = (e) => {
+    // Safety net: if mouse button is no longer pressed, stop sticky drag immediately.
+    if ((panStartRef.current || nodeDragRef.current || linkDragRef.current) && e.buttons === 0) {
+      finalizePointerInteraction(null, null)
+      return
+    }
     const pan = panStartRef.current
     if (pan) {
       const nextTx = pan.tx + (e.clientX - pan.x)
@@ -283,36 +401,7 @@ export function WorkspaceOrchestrationView(props) {
   }
 
   const onViewportPointerUp = (e) => {
-    if (panStartRef.current) {
-      panStartRef.current = null
-      setPanning(false)
-    }
-    const drag = nodeDragRef.current
-    if (drag) {
-      nodeDragRef.current = null
-      if (drag.moved && store) {
-        const { nodeId, lastX, lastY } = drag
-        setLocalCoords((prev) => {
-          const next = { ...prev }
-          delete next[nodeId]
-          return next
-        })
-        store.nodeAction({ action: 'move', nodeId, x: lastX, y: lastY }).catch((err) => showToast(String(err?.message ?? err)))
-      }
-    }
-    const link = linkDragRef.current
-    if (link) {
-      linkDragRef.current = null
-      setDragLink(null)
-      const hitEl = typeof document !== 'undefined' ? document.elementFromPoint(e.clientX, e.clientY) : null
-      const targetNodeEl = hitEl?.closest?.('.dshwg-node')
-      const toNodeId = targetNodeEl?.getAttribute?.('data-node-id')
-      if (toNodeId && toNodeId !== link.fromId && store) {
-        store.edgeAction({ action: 'connect', from: link.fromId, to: toNodeId, mode: 'brief', injectNow: true })
-          .then(() => showToast('已建立虚线（简介）连线并静默注入'))
-          .catch((err) => showToast(String(err?.message ?? err)))
-      }
-    }
+    finalizePointerInteraction(e.clientX, e.clientY)
   }
 
   const onWheel = (e) => {
@@ -490,9 +579,9 @@ export function WorkspaceOrchestrationView(props) {
         value: activeWorkspaceId,
         onChange: (e) => { setLockedWsId(e.target.value); setPreferredWorkspaceId(e.target.value) },
       },
-      projects.length === 0
-        ? h('option', { value: activeWorkspaceId }, activeWorkspaceId || '加载项目中…')
-        : projects.map((p) => h('option', { key: p.workspaceId, value: p.workspaceId }, `${p.title} (${p.sessionCount})`)),
+      projectOptions.length === 0
+        ? h('option', { value: activeWorkspaceId }, '加载项目中…')
+        : projectOptions.map((p) => h('option', { key: p.workspaceId, value: p.workspaceId }, `${p.title} (${p.sessionCount})`)),
       ),
       h('button', {
         type: 'button',
@@ -678,6 +767,7 @@ export function WorkspaceOrchestrationView(props) {
         h('div', { className: 'dshwg-node-meta' },
           isExternal ? h('span', { className: 'dshwg-pill', 'data-tone': 'ext' }, node.sourceWorkspaceTitle) : null,
           isCurrent ? h('span', { className: 'dshwg-pill', 'data-tone': 'ok' }, '当前会话') : null,
+          h('span', { className: 'dshwg-pill', title: '会话角色' }, WSG_ROLE_LABELS[node.role || 'general'] || '通用'),
           h('span', { className: 'dshwg-pill' }, `${node.provider || 'dsh'}${node.model ? ` · ${node.model}` : ''}`),
           node.isolation === 'worktree' ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, 'WT') : null,
         ),
@@ -779,13 +869,31 @@ export function WorkspaceOrchestrationView(props) {
           nodesById,
           resolveTitle: resolveNodeTitle,
           previewText,
+          getSessionsSvc,
+          sessionsSvc,
+          modelDirectories,
+          SessionProvider,
+          renderSlot,
+          childSlotName,
+          useProjection,
+          t,
           onClose: () => { setSelectedNodeId(null); setSelectedEdgeId(null); setPreviewText('') },
           onOpenSession: (sid) => openSession?.(sid),
+          pinned: inspectorPinned,
+          onTogglePin: () => setInspectorPinned((v) => !v),
           onSendPrompt: async (sid, text) => {
             await store?.sendToSession({ sessionId: sid, text })
             showToast('消息已发送到目标会话')
           },
-          onUpdateNodeMeta: (node, patch) => store?.nodeAction({ action: 'update-meta', nodeId: node.id, patch }),
+          onUpdateNodeMeta: (node, patch) => {
+            if (patch?.role) {
+              store?.optimisticUpdate?.((snap) => ({
+                ...snap,
+                nodes: snap.nodes.map((n) => n.id === node.id ? { ...n, role: patch.role } : n),
+              }))
+            }
+            return store?.nodeAction({ action: 'update-meta', nodeId: node.id, patch })
+          },
           onHideNode: (node) => {
             store?.nodeAction({ action: 'hide', nodeId: node.id })
             setSelectedNodeId(null)

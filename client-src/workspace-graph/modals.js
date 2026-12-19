@@ -9,6 +9,190 @@ const WSG_ROLES = [
   ['tester', '测试'],
 ]
 
+const WSG_ROLE_LABELS = Object.fromEntries(WSG_ROLES)
+
+/** Always-opens-downward role dropdown so it never clips against the window top edge. */
+function WsgRoleDropdown({ value, onChange }) {
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef(null)
+
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return undefined
+    const onDown = (e) => {
+      if (!wrapRef.current?.contains?.(e.target)) setOpen(false)
+    }
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('pointerdown', onDown, true)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const currentLabel = WSG_ROLE_LABELS[value] || '通用'
+  return h('div', { className: 'dshwg-role-menu-wrap', ref: wrapRef },
+    h('button', {
+      type: 'button',
+      className: 'dshwg-btn',
+      'data-size': 'xs',
+      'data-active': open ? 'true' : 'false',
+      title: '切换节点角色',
+      onClick: () => setOpen((v) => !v),
+    },
+    h('span', null, `角色：${currentLabel}`),
+    h('svg', { width: 12, height: 12, viewBox: '0 0 12 12', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round', style: { opacity: 0.7 } },
+      h('path', { d: 'M3 4.5L6 7.5L9 4.5' }),
+    ),
+    ),
+    open ? h('div', { className: 'dshwg-role-menu' },
+      WSG_ROLES.map(([k, label]) => h('button', {
+        key: k,
+        type: 'button',
+        className: 'dshwg-role-item',
+        'data-active': k === value ? 'true' : 'false',
+        onClick: () => {
+          setOpen(false)
+          if (k !== value) onChange(k)
+        },
+      }, h('span', null, label), k === value ? h('span', null, '✓') : null)),
+    ) : null,
+  )
+}
+
+/**
+ * Host-native embedded conversation viewer for a canvas node's real DSH session.
+ * Reuses DSH's own `SessionProvider` + `sidebar.chat.conversation` slot so the
+ * right panel looks, streams, and accepts prompts identically to a native tab.
+ */
+function WsgEmbeddedModelSelector({ sessionId, modelDirectories, useProjection, t, fallbackSelection }) {
+  const directoryObj = useMemo(() => {
+    try { return modelDirectories?.directoryFor?.(sessionId) ?? null } catch { return null }
+  }, [modelDirectories, sessionId])
+  // `useProjection` is only provided in session-scoped slots; in the root `main`
+  // canvas panel fall back cleanly to the node's live provider/model metadata.
+  const safeUseProjection = useMemo(() => (
+    typeof useProjection === 'function'
+      ? useProjection
+      : () => fallbackSelection
+  ), [useProjection, fallbackSelection])
+  const safeT = useMemo(() => (
+    typeof t === 'function' ? t : (key) => key
+  ), [t])
+  if (!directoryObj) return null
+  return h(WsgErrorBoundary, null,
+    h(UnifiedModelSelector, {
+      sessionId,
+      directory: directoryObj.store,
+      load: () => directoryObj.load(),
+      select: (selection) => directoryObj.select(selection),
+      useProjection: safeUseProjection,
+      t: safeT,
+      locked: false,
+    }),
+  )
+}
+
+/**
+ * Fixed Chat view used inside our embedded Conversation occurrence (mirrors
+ * DSH's own `ui-subagent/src/client/sidebar-chat/index.tsx`).
+ */
+export function WsgFixedChatView(props) {
+  return props.renderSlot('conversation.session', { view: 'chat' })
+}
+
+/**
+ * Session-scoped child slot component registered as `demiurge.ws.conversation`
+ * so DSH injects `useSession`, `useConversation`, `useSessions`, and
+ * `renderFactorySlot` to render a 100% native real-time DSH conversation.
+ */
+export function WsgConversationSlotPanel({
+  sessionId,
+  useSession,
+  useConversation,
+  useSessions,
+  renderFactorySlot,
+  openWorkspace,
+}) {
+  const session = typeof useSession === 'function' ? useSession((v) => v) : {}
+  const conversation = typeof useConversation === 'function' ? useConversation((v) => v) : { activeTargets: new Set() }
+  const active = (conversation?.activeTargets?.size ?? 0) > 0
+    || (!session?.blank && !session?.awaitingFirstTurn)
+    || Boolean(session?.running)
+  const shellPhase = active ? 'active' : (session?.promptAttempted ? 'engaging' : 'blank')
+  const summaryBlank = typeof useSessions === 'function' ? useSessions((s) => s?.byId?.[sessionId]?.blank) : undefined
+  const settling = (shellPhase === 'blank' && session?.openState === 'loading' && summaryBlank !== true)
+  const hero = shellPhase === 'blank' && (session?.openState === 'open' || summaryBlank === true)
+  const phase = settling ? 'settling' : (hero ? 'hero' : 'active')
+  return h(WsgErrorBoundary, null,
+    renderFactorySlot('conversation.content', {
+      variant: 'embedded',
+      phase,
+      hero,
+      onWorkspaceSelected: typeof openWorkspace === 'function' ? openWorkspace : () => {},
+    }, {
+      slots: { views: WsgFixedChatView },
+    }),
+  )
+}
+
+function WsgEmbeddedHostChat({ sessionId, getSessionsSvc, sessionsSvc, SessionProvider, renderSlot, childSlotName, onFallback }) {
+  const [refState, setRefState] = useState({ status: 'loading', reference: null, error: '' })
+  const svc = (typeof getSessionsSvc === 'function' ? getSessionsSvc() : null) || sessionsSvc
+
+  useEffect(() => {
+    if (!sessionId) {
+      setRefState({ status: 'empty', reference: null, error: '' })
+      return undefined
+    }
+    if (!svc || typeof svc.retain !== 'function' || !SessionProvider || typeof renderSlot !== 'function') {
+      setRefState({ status: 'unavailable', reference: null, error: '当前宿主未暴露嵌入式会话插槽' })
+      return undefined
+    }
+    let released = false
+    let ref = null
+    const ac = typeof AbortController === 'function' ? new AbortController() : null
+    try {
+      // Match DSH's official `ui-subagent` resource provider: pass `facets: { conversation: true }`
+      // so cold/non-active sessions actually load their conversation history, and NEVER use `'mainView'`.
+      ref = svc.retain(sessionId, {
+        source: 'sidebarChat',
+        facets: { conversation: true },
+        ...(ac ? { signal: ac.signal } : {}),
+      })
+      if (!ref) {
+        setRefState({ status: 'unavailable', reference: null, error: '未能获取会话引用' })
+        return undefined
+      }
+      setRefState({ status: 'ready', reference: ref, error: '' })
+    } catch (error) {
+      if (!released) {
+        setRefState({ status: 'unavailable', reference: null, error: String(error?.message ?? error) })
+      }
+    }
+    return () => {
+      released = true
+      try { ac?.abort?.() } catch { /* ignore */ }
+      try { ref?.release?.() } catch { /* ignore */ }
+    }
+  }, [sessionId, svc, SessionProvider, renderSlot])
+
+  if (refState.status === 'loading') {
+    return h('div', { className: 'dshwg-empty' }, '正在加载宿主实时会话…')
+  }
+  if (refState.status !== 'ready' || !refState.reference) {
+    return onFallback(refState.error)
+  }
+
+  return h(WsgErrorBoundary, null,
+    h(SessionProvider, { session: refState.reference },
+      renderSlot(childSlotName || 'demiurge.ws.conversation', {}),
+    ),
+  )
+}
+
 export function WsgCrossProjectModal({ projects, currentWorkspaceId, onClose, onAdd }) {
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
@@ -189,8 +373,18 @@ export function WsgInspector({
   nodesById,
   resolveTitle,
   previewText,
+  getSessionsSvc,
+  sessionsSvc,
+  modelDirectories,
+  SessionProvider,
+  renderSlot,
+  childSlotName,
+  useProjection,
+  t,
   onClose,
   onOpenSession,
+  pinned = false,
+  onTogglePin,
   onSendPrompt,
   onUpdateNodeMeta,
   onHideNode,
@@ -282,44 +476,105 @@ export function WsgInspector({
     }
   }
 
-  return h('div', { className: 'dshwg-inspector' },
-    h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
-      h('h4', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, titleOf(node, node.id)),
-      h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: onClose }, '关闭'),
-    ),
-    h('div', { className: 'dshwg-node-meta' },
-      h('span', { className: 'dshwg-pill', 'data-tone': node.status === 'running' ? 'run' : 'ok' }, node.status || 'idle'),
-      node.kind === 'external-session'
-        ? h('span', { className: 'dshwg-pill', 'data-tone': 'ext' }, `跨项目 · ${node.sourceWorkspaceTitle}`)
-        : null,
-      node.isolation === 'worktree' ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, 'Worktree') : null,
-    ),
-    node.sessionId ? h('button', {
-      type: 'button',
-      className: 'dshwg-btn',
-      'data-variant': 'primary',
-      onClick: () => onOpenSession(node.sessionId),
-    }, '打开真实对话') : null,
-    h('div', { className: 'dshwg-field' },
-      h('label', null, '节点角色'),
-      h('select', {
-        className: 'dshwg-input',
-        value: node.role || 'general',
-        onChange: (e) => onUpdateNodeMeta(node, { role: e.target.value }),
-      }, WSG_ROLES.map(([k, v]) => h('option', { key: k, value: k }, v))),
+  const isExt = node.kind === 'external-session'
+  const roleKey = node.role || 'general'
+  const activeSessionsSvc = (typeof getSessionsSvc === 'function' ? getSessionsSvc() : null) || sessionsSvc
+  const canEmbedHostChat = Boolean(node.sessionId && activeSessionsSvc?.retain && SessionProvider && renderSlot)
+
+  const fallbackComposer = (reason) => h('div', { style: { flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '12px', gap: '8px', minHeight: 0 } },
+    h('div', { style: { fontSize: '12px', opacity: 0.72, lineHeight: 1.5 } },
+      reason || '可点击上方「分栏」或「全屏打开」查看完整实时对话。',
     ),
     h('div', { className: 'dshwg-field' },
-      h('label', null, '快捷追问 / 委派消息'),
       h('textarea', {
         className: 'dshwg-textarea',
         value: quickPrompt,
         onChange: (e) => setQuickPrompt(e.target.value),
-        placeholder: '直接发送给该真实会话…',
+        placeholder: '直接发送消息给该真实会话…',
       }),
-      h('button', { type: 'button', className: 'dshwg-btn', disabled: busy || !quickPrompt.trim(), onClick: send },
-        busy ? '发送中…' : '发送消息',
+      h('div', { style: { display: 'flex', justifyContent: 'flex-end' } },
+        h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', disabled: busy || !quickPrompt.trim(), onClick: send },
+          busy ? '发送中…' : '发送消息',
+        ),
       ),
     ),
-    h('button', { type: 'button', className: 'dshwg-btn', onClick: () => onHideNode(node) }, '从画布隐藏（不删会话）'),
+  )
+
+  return h('div', { className: 'dshwg-inspector', 'data-mode': 'session' },
+    // Slim top header bar (no dropdown menus here so nothing gets clipped at top)
+    h('div', { className: 'dshwg-inspector-head' },
+      h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flex: 1 } },
+          h('span', { className: 'dshwg-dot', 'data-status': node.status || 'idle' }),
+          h('h4', { style: { margin: 0, fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: titleOf(node, node.id) }, titleOf(node, node.id)),
+          h('span', { className: 'dshwg-pill', 'data-tone': isExt ? 'ext' : 'ok', style: { flexShrink: 0 } }, isExt ? `跨项目 · ${node.sourceWorkspaceTitle}` : '本项目'),
+          h(WsgRoleDropdown, {
+            value: roleKey,
+            onChange: (nextRole) => onUpdateNodeMeta(node, { role: nextRole }),
+          }),
+        ),
+        h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 } },
+          h('button', {
+            type: 'button',
+            className: 'dshwg-btn',
+            'data-size': 'xs',
+            'data-active': pinned ? 'true' : 'false',
+            title: pinned ? '已固定：点击画布空白处不收起右侧面板（点击取消）' : '固定右侧面板，点击画布空白处时不收起',
+            onClick: () => onTogglePin?.(),
+          },
+          h('svg', { width: 12, height: 12, viewBox: '0 0 16 16', fill: pinned ? 'currentColor' : 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' },
+            h('path', { d: 'M9.8 2.2l4 4-1.4 1.4-1.1-.4-2.8 2.8.4 2.1-1.3 1.3-2.4-2.4L2.5 13.7l-.2-.2L5.4 10.8 3 8.4l1.3-1.3 2.1.4 2.8-2.8-.4-1.1z' }),
+          ),
+          h('span', null, pinned ? '已固定' : '固定'),
+          ),
+          node.sessionId ? h('button', {
+            type: 'button',
+            className: 'dshwg-btn',
+            'data-size': 'xs',
+            'data-variant': 'primary',
+            onClick: () => onOpenSession(node.sessionId),
+          }, '全屏') : null,
+          h('button', {
+            type: 'button',
+            className: 'dshwg-btn',
+            'data-size': 'xs',
+            'data-variant': 'ghost',
+            title: '从画布隐藏（不会删除真实会话）',
+            onClick: () => onHideNode(node),
+          }, '隐藏'),
+          h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-variant': 'ghost', onClick: onClose }, '关闭'),
+        ),
+      ),
+    ),
+    // Center: 100% native host real-time conversation (includes native composer + UnifiedModelSelector!)
+    h('div', { className: 'dshwg-inspector-chat' },
+      canEmbedHostChat
+        ? h(WsgEmbeddedHostChat, {
+          key: `chat-${node.sessionId}`,
+          sessionId: node.sessionId,
+          getSessionsSvc,
+          sessionsSvc: activeSessionsSvc,
+          SessionProvider,
+          renderSlot,
+          childSlotName,
+          onFallback: fallbackComposer,
+        })
+        : fallbackComposer('当前视图未注入宿主会话渲染插槽，可点击上方「分栏」或「全屏」打开真实对话。'),
+    ),
+    // Only show bottom dock bar when falling back without native host composer.
+    !canEmbedHostChat && node.sessionId && modelDirectories
+      ? h('div', { className: 'dshwg-inspector-foot' },
+        h(WsgEmbeddedModelSelector, {
+          key: `ms-${node.sessionId}`,
+          sessionId: node.sessionId,
+          modelDirectories,
+          useProjection,
+          t,
+          fallbackSelection: (node.provider || node.model)
+            ? { provider: node.provider || undefined, model: node.model || undefined }
+            : undefined,
+        }),
+      )
+      : null,
   )
 }
