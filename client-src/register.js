@@ -24,9 +24,15 @@
           }
         }
 
-        // Resolve optional right-sidebar service without hard-requiring it so
-        // older builds and headless unit tests still load cleanly.
+        // Resolve optional right-sidebar & workspace navigation services without
+        // hard-requiring them so older builds and headless unit tests still load.
         let sidebarRightSvc = null
+        let uiWorkspaceSvc = null
+        let layoutSvc = null
+        let contextMenusSvc = null
+        const WSG_PANEL_ID = 'demiurge-ws-canvas'
+        const WSG_TAB_ID = 'demiurge-ws-tab'
+        const WSG_TAB_KIND = 'demiurge-ws-tab'
         if (typeof ctx.inject === 'function') {
           try {
             ctx.inject(['sidebarRight'], (scope) => {
@@ -34,6 +40,44 @@
               scope.effect(() => () => { sidebarRightSvc = null })
             })
           } catch { /* optional service */ }
+          try {
+            ctx.inject(['uiWorkspace'], (scope) => {
+              uiWorkspaceSvc = scope.uiWorkspace ?? null
+              scope.effect(() => () => { uiWorkspaceSvc = null })
+            })
+          } catch { /* optional service */ }
+          try {
+            ctx.inject(['layout'], (scope) => {
+              layoutSvc = scope.layout ?? null
+              scope.effect(() => () => { layoutSvc = null })
+            })
+          } catch { /* optional service */ }
+          try {
+            ctx.inject(['contextMenus'], (scope) => {
+              contextMenusSvc = scope.contextMenus ?? null
+              if (typeof contextMenusSvc?.register === 'function') {
+                scope.effect(() => contextMenusSvc.register({
+                  target: 'workspace',
+                  id: 'demiurge-open-ws-canvas',
+                  order: 40,
+                  label: () => '在编排画布中打开',
+                  onSelect: (target) => {
+                    if (target?.workspaceId) setPreferredWorkspaceId(target.workspaceId)
+                    try { layoutSvc?.selectPanel?.(WSG_PANEL_ID) } catch { /* ignore */ }
+                  },
+                }), 'demiurge: workspace context menu')
+              }
+              scope.effect(() => () => { contextMenusSvc = null })
+            })
+          } catch { /* optional service */ }
+        }
+
+        const openRealSession = (sessionId) => {
+          try {
+            if (typeof uiWorkspaceSvc?.openSession === 'function') {
+              uiWorkspaceSvc.openSession(sessionId)
+            }
+          } catch { /* ignore on older hosts */ }
         }
 
         const openNativeChat = (uri) => {
@@ -168,9 +212,51 @@
                 compact: false,
                 openNativeChat,
               })))), 'demiurge: blueprint right tab body')
+
+              scope.effect(() => scope.sidebarRightTabs.register({
+                id: WSG_TAB_ID,
+                kind: WSG_TAB_KIND,
+                keepMounted: true,
+                title: () => '编排画布',
+                guide: [{
+                  id: WSG_TAB_ID,
+                  order: 91,
+                  title: () => '编排画布',
+                  description: () => '按项目查看全部真实会话、拖线传递简介/全文与跨项目委派',
+                }],
+              }), 'demiurge: ws canvas right tab')
+
+              scope.effect(() => safeInject('sidebar.right.pane.tab', () => scope.slots.register({
+                name: 'sidebar.right.pane.tab',
+                key: WSG_TAB_ID,
+                locale: NS,
+              }, (props) => h(BlueprintErrorBoundary, null, h(WorkspaceOrchestrationView, {
+                ...props,
+                compact: true,
+                openSession: openRealSession,
+              })))), 'demiurge: ws canvas right tab body')
             })
           } catch { /* right sidebar unavailable on older hosts */ }
         }
+
+        // 5. Project-scoped full-screen Orchestration Canvas (`main` + `sidebar.panellist`)
+        safeInject('sidebar.panellist', () => ctx.slots.register({
+          name: 'sidebar.panellist',
+          id: WSG_PANEL_ID,
+          order: 35,
+          label: () => '编排画布',
+          locale: NS,
+        }, WorkspaceCanvasNavIcon))
+
+        safeInject('main', () => ctx.slots.register({
+          name: 'main',
+          key: WSG_PANEL_ID,
+          locale: NS,
+        }, (props) => h(BlueprintErrorBoundary, null, h(WorkspaceOrchestrationView, {
+          ...props,
+          compact: false,
+          openSession: openRealSession,
+        }))))
       },
     }
   },

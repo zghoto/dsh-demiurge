@@ -18,6 +18,10 @@ const MODULES = [
   'graph/store.js',
   'graph/tool-card.js',
   'graph/canvas.js',
+  'workspace-graph/styles.js',
+  'workspace-graph/store.js',
+  'workspace-graph/modals.js',
+  'workspace-graph/canvas.js',
 ]
 
 function stripModuleKeywords(source) {
