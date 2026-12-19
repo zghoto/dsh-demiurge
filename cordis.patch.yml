@@ -87,5 +87,9 @@
         # Session-scoped approval grants for the native CLI route. null uses
         # $DSH_HOME/backend-bridge/approvals.json.
         approvalStorePath: null
+        # Visual delegation blueprint: max concurrent nodes (1..8, default 3)
+        # and per-session storage directory. null uses $DSH_HOME/backend-bridge/graphs.
+        graphMaxParallel: 3
+        graphsDir: null
         # Extra named routes for /backend, merged over the built-ins.
         backends: {}
