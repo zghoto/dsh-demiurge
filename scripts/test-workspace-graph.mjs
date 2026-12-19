@@ -56,7 +56,7 @@ const full = compileFullContext({
 })
 assert.equal(full.mode, 'full')
 assert.match(full.text, /turns="1"/)
-assert.match(full.text, /Historical tool execution log/)
+assert.match(full.text, /源会话历史工具执行记录/)
 assert.doesNotMatch(full.text, /补一下登出逻辑/)
 
 // 3. Native UserMessage shape (never bare string)
@@ -186,5 +186,57 @@ const composeRes = await bridge.composeFromTurns({
   ],
 })
 assert.equal(composeRes.sessions.length, 1)
+
+// 7. Verify DSH 0.3.0-rc.4 SessionTitleObservationResult[] parsing
+const titleCatalog = new WorkspaceCatalog({
+  ctx: {
+    sessionQuery: {
+      readTitleSnapshots: async () => [
+        { status: 'fulfilled', sessionId: 's1', value: { session: { id: 's1' }, title: { title: '真实标题一' } } },
+        { status: 'rejected', sessionId: 's2', reason: new Error('nope') },
+      ],
+    },
+  },
+})
+const titleMap = await titleCatalog.readTitles(['s1', 's2'])
+assert.equal(titleMap.get('s1'), '真实标题一')
+assert.equal(titleMap.has('s2'), false)
+
+// 8. Verify `{ agent }` wrapper from DSH 0.3.0-rc.4 `sessionController.resolveAgent`
+let wrappedInjected = false
+const wrappedBridge = new WorkspaceGraphBridge({
+  ctx: {
+    sessionController: {
+      resolveAgent: async () => ({
+        agent: {
+          status: 'idle',
+          inject: async () => { wrappedInjected = true },
+        },
+      }),
+    },
+  },
+  catalog,
+  store,
+})
+const wrappedRes = await wrappedBridge.deliverMessage('s2', 'test', { mode: 'inject' })
+assert.equal(wrappedRes.delivered, 'inject')
+assert.equal(wrappedInjected, true)
+
+// 9. Verify `<system-reminder>` is stripped and source speaker labels are unambiguous
+const noisyEvents = [
+  { seq: 0, type: 'turn/start', data: { turn: 1 } },
+  { seq: 1, type: 'user/message', data: { content: [{ type: 'text', text: '<system-reminder>skills catalog ponytail</system-reminder>' }], source: { kind: 'user' } } },
+  { seq: 2, type: 'user/message', data: { content: [{ type: 'text', text: '跨项目测试专用，只回复我“111”' }], source: { kind: 'user' } } },
+  { seq: 3, type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '111' }] } } },
+  { seq: 4, type: 'turn/end', data: { turn: 1, reason: 'completed' } },
+]
+const cleanFull = compileFullContext({ events: noisyEvents, meta: { sessionId: 's9', title: '跨项目测试专用', workspaceTitle: '跨项目测试' } })
+assert.doesNotMatch(cleanFull.text, /ponytail/)
+assert.match(cleanFull.text, /\[源会话用户\]/)
+assert.match(cleanFull.text, /\[源会话助手\]/)
+assert.match(cleanFull.text, /单向/)
+
+// Mode mismatch must mark edge stale
+assert.equal(computeEdgeSyncState({ lastSyncedAt: 1000, lastSyncedSourceUpdatedAt: 1000, lastSyncedMode: 'brief', mode: 'full' }, 1000), 'stale')
 
 console.log('workspace-graph: all checks passed')

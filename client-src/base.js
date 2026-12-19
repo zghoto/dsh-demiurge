@@ -3,7 +3,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useSyncExternalStore, useState, useEffect, useRef } = React
+    const { useSyncExternalStore, useState, useEffect, useRef, useMemo, useCallback } = React
     const NS = 'dsh-demiurge'
     const en = {
       'quota.title': 'Account usage',

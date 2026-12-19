@@ -38,10 +38,11 @@ async function wsgFetchJson(url, opts = {}) {
 }
 
 export async function fetchWorkspaceProjects(force = false) {
-  if (!force && wsgProjectsCache.items.length > 0 && Date.now() - wsgProjectsCache.at < 8000) {
+  if (!force && wsgProjectsCache.items.length > 0 && Date.now() - wsgProjectsCache.at < 15_000) {
     return wsgProjectsCache.items
   }
-  const data = await wsgFetchJson('/api/backend-bridge/ws-graph/projects', { method: 'GET' })
+  const url = force ? '/api/backend-bridge/ws-graph/projects?force=1' : '/api/backend-bridge/ws-graph/projects'
+  const data = await wsgFetchJson(url, { method: 'GET' })
   const items = Array.isArray(data?.projects) ? data.projects : []
   wsgProjectsCache = { at: Date.now(), items }
   return items
@@ -128,6 +129,16 @@ export function getWorkspaceGraphStore(workspaceId) {
     return data
   }
 
+  // Apply instant local snapshot mutations for zero-latency dragging, edge toggle & delete.
+  const optimisticUpdate = (updater) => {
+    if (!state.snapshot) return
+    const nextSnap = updater(state.snapshot)
+    if (nextSnap) {
+      state = { ...state, snapshot: nextSnap }
+      emit()
+    }
+  }
+
   store = {
     getSnapshot: () => state,
     subscribe(listener) {
@@ -142,8 +153,41 @@ export function getWorkspaceGraphStore(workspaceId) {
       }
     },
     reload: load,
-    nodeAction: (payload) => post('/api/backend-bridge/ws-graph/node', payload),
-    edgeAction: (payload) => post('/api/backend-bridge/ws-graph/edge', payload),
+    optimisticUpdate,
+    nodeAction: (payload) => {
+      if (payload?.action === 'move' && Number.isFinite(payload.x) && Number.isFinite(payload.y)) {
+        optimisticUpdate((snap) => ({
+          ...snap,
+          nodes: snap.nodes.map((n) => n.id === payload.nodeId ? { ...n, x: Math.round(payload.x), y: Math.round(payload.y), pinnedPosition: true } : n),
+        }))
+      } else if (payload?.action === 'hide') {
+        optimisticUpdate((snap) => ({
+          ...snap,
+          nodes: snap.nodes.map((n) => n.id === payload.nodeId ? { ...n, hiddenOnCanvas: true } : n),
+        }))
+      }
+      return post('/api/backend-bridge/ws-graph/node', payload)
+    },
+    edgeAction: (payload) => {
+      if (payload?.action === 'disconnect') {
+        optimisticUpdate((snap) => ({
+          ...snap,
+          edges: snap.edges.filter((e) => !(e.from === payload.from && e.to === payload.to)),
+        }))
+      } else if (payload?.action === 'toggle-mode') {
+        optimisticUpdate((snap) => ({
+          ...snap,
+          edges: snap.edges.map((e) => {
+            if (!(e.from === payload.from && e.to === payload.to)) return e
+            const nextMode = payload.mode === 'full' || payload.mode === 'brief'
+              ? payload.mode
+              : (e.mode === 'full' ? 'brief' : 'full')
+            return { ...e, mode: nextMode }
+          }),
+        }))
+      }
+      return post('/api/backend-bridge/ws-graph/edge', payload)
+    },
     createSession: (payload) => post('/api/backend-bridge/ws-graph/session/create', payload),
     sendToSession: (payload) => post('/api/backend-bridge/ws-graph/session/send', payload),
     forkTurn: (payload) => post('/api/backend-bridge/ws-graph/turns/fork', payload),

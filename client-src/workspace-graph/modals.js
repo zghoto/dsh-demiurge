@@ -187,6 +187,7 @@ export function WsgInspector({
   node,
   edge,
   nodesById,
+  resolveTitle,
   previewText,
   onClose,
   onOpenSession,
@@ -201,6 +202,20 @@ export function WsgInspector({
 }) {
   const [quickPrompt, setQuickPrompt] = useState('')
   const [busy, setBusy] = useState(false)
+  const titleOf = (n, fallback) => (n ? (resolveTitle ? resolveTitle(n) : (n.alias || n.title || fallback)) : fallback)
+  const renderEndpoint = (n, fallback) => {
+    const isExt = n?.kind === 'external-session'
+    const projBadge = isExt
+      ? `跨项目 · ${n.sourceWorkspaceTitle || '其他项目'}`
+      : '本项目'
+    return h('div', { style: { display: 'flex', alignItems: 'center', gap: '5px', minWidth: 0 } },
+      h('span', { className: 'dshwg-pill', 'data-tone': isExt ? 'ext' : 'ok', style: { flexShrink: 0 } }, projBadge),
+      h('span', {
+        style: { fontSize: '12px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+        title: titleOf(n, fallback),
+      }, titleOf(n, fallback)),
+    )
+  }
 
   if (edge) {
     const fromNode = nodesById.get(edge.from)
@@ -210,8 +225,10 @@ export function WsgInspector({
         h('h4', null, '连线详情'),
         h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: onClose }, '关闭'),
       ),
-      h('div', { style: { fontSize: '12px' } },
-        `${fromNode?.alias || fromNode?.title || edge.from} → ${toNode?.alias || toNode?.title || edge.to}`,
+      h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px', padding: '7px 8px', borderRadius: '8px', border: '1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.22))', background: 'var(--dsw-alias-bg-base, #fff)' } },
+        renderEndpoint(fromNode, edge.from),
+        h('div', { style: { fontSize: '11px', opacity: 0.6, paddingLeft: '6px' } }, '↓ 传递上下文给'),
+        renderEndpoint(toNode, edge.to),
       ),
       h('div', { className: 'dshwg-field' },
         h('label', null, '上下文传递模式（点击连线也可切换）'),
@@ -238,8 +255,8 @@ export function WsgInspector({
         }),
         '源会话每轮完成后自动静默同步',
       ),
-      h('div', { style: { fontSize: '11px', opacity: 0.75 } },
-        `状态：${edge.syncState === 'synced' ? '已同步' : edge.syncState === 'stale' ? '源会话有新内容' : '未同步'} · 已注入 ${edge.lastInjectedBytes || 0} B`,
+      h('div', { style: { fontSize: '11px', opacity: 0.78 } },
+        `状态：${edge.syncState === 'synced' ? `已同步（${(edge.lastSyncedMode || edge.mode) === 'full' ? '实线全文' : '虚线简介'}）` : edge.syncState === 'stale' ? '待同步（模式或内容已更新）' : '未同步'} · 已注入 ${edge.lastInjectedBytes || 0} B`,
       ),
       h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
         h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', onClick: () => onSyncEdge(edge, false) }, '仅静默同步上下文 (inject)'),
@@ -267,7 +284,7 @@ export function WsgInspector({
 
   return h('div', { className: 'dshwg-inspector' },
     h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
-      h('h4', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, node.alias || node.title),
+      h('h4', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, titleOf(node, node.id)),
       h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: onClose }, '关闭'),
     ),
     h('div', { className: 'dshwg-node-meta' },

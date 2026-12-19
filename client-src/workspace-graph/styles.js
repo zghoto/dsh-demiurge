@@ -201,9 +201,10 @@ const WSG_CSS = `
 }
 .dshwg-port {
   position: absolute;
-  top: 50%;
+  top: 56px;
   width: 14px;
   height: 14px;
+  box-sizing: border-box;
   border-radius: 50%;
   transform: translateY(-50%);
   background: var(--dsw-alias-bg-base, #fff);

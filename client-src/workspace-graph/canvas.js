@@ -116,6 +116,16 @@ export function WorkspaceOrchestrationView(props) {
   }, [])
 
   const { workspaceId: autoWsId, currentSessionId: activeMainSessionId } = wsgDeriveCurrentWorkspaceId(useWorkspaces, useSessions, projects)
+  let hostSessionsById = {}
+  try {
+    if (typeof useSessions === 'function') hostSessionsById = useSessions((s) => s?.byId ?? {}) || {}
+  } catch { hostSessionsById = {} }
+  const resolveNodeTitle = (node) => {
+    if (node?.alias) return node.alias
+    const liveTitle = node?.sessionId ? (hostSessionsById[node.sessionId]?.title || hostSessionsById[node.sessionId]?.displayTitle) : ''
+    if (liveTitle && typeof liveTitle === 'string' && liveTitle.trim()) return liveTitle.trim()
+    return node?.title || node?.sessionId || ''
+  }
   const currentSessionId = propSessionId || activeMainSessionId || null
   const activeWorkspaceId = lockedWsId || preferredWs || autoWsId || ''
 
@@ -239,6 +249,7 @@ export function WorkspaceOrchestrationView(props) {
   }
 
   const onWheel = (e) => {
+    if (e.target?.closest?.('.dshwg-turns-rail, .dshwg-inspector, .dshwg-modal, .dshwg-composer-bar')) return
     const delta = e.deltaY > 0 ? 0.92 : 1.08
     setViewport((prev) => ({
       ...prev,
@@ -283,8 +294,11 @@ export function WorkspaceOrchestrationView(props) {
     try {
       const next = targetMode || (edge.mode === 'full' ? 'brief' : 'full')
       await store.edgeAction({ action: 'toggle-mode', from: edge.from, to: edge.to, mode: next })
-      showToast(next === 'full' ? '已切换为实线（全文）· 可点击同步更新目标' : '已切换为虚线（简介）')
       setPreviewText('')
+      // Auto-sync silently so the target session immediately receives the new brief/full payload.
+      const syncRes = await store.edgeAction({ action: 'sync', from: edge.from, to: edge.to, wake: false })
+      const bytes = syncRes?.result?.bytes ?? 0
+      showToast(next === 'full' ? `已切换为实线（全文）并同步 (${bytes} B)` : `已切换为虚线（简介）并同步 (${bytes} B)`)
     } catch (err) {
       showToast(String(err?.message ?? err))
     }
@@ -592,7 +606,7 @@ export function WorkspaceOrchestrationView(props) {
         }),
         h('div', { className: 'dshwg-node-head' },
           h('span', { className: 'dshwg-dot', 'data-status': node.status || 'idle' }),
-          h('span', { className: 'dshwg-node-title', title: node.alias || node.title }, node.alias || node.title),
+          h('span', { className: 'dshwg-node-title', title: resolveNodeTitle(node) }, resolveNodeTitle(node)),
         ),
         h('div', { className: 'dshwg-node-meta' },
           isExternal ? h('span', { className: 'dshwg-pill', 'data-tone': 'ext' }, node.sourceWorkspaceTitle) : null,
@@ -615,7 +629,11 @@ export function WorkspaceOrchestrationView(props) {
             onClick: (e) => { e.stopPropagation(); handleToggleTurns(node) },
           }, turnsOpen ? '收起轮次' : '展开轮次') : null,
         ),
-        turnsOpen ? h('div', { className: 'dshwg-turns-rail', onPointerDown: (e) => e.stopPropagation() },
+        turnsOpen ? h('div', {
+          className: 'dshwg-turns-rail',
+          onPointerDown: (e) => e.stopPropagation(),
+          onWheel: (e) => e.stopPropagation(),
+        },
           loading
             ? h('div', { style: { fontSize: '11px', opacity: 0.7 } }, '正在加载轮次…')
             : displayTurns.length === 0
@@ -692,6 +710,7 @@ export function WorkspaceOrchestrationView(props) {
           node: selectedNode,
           edge: selectedEdge,
           nodesById,
+          resolveTitle: resolveNodeTitle,
           previewText,
           onClose: () => { setSelectedNodeId(null); setSelectedEdgeId(null); setPreviewText('') },
           onOpenSession: (sid) => openSession?.(sid),
@@ -722,14 +741,15 @@ export function WorkspaceOrchestrationView(props) {
       onClose: () => setShowCrossModal(false),
       onAdd: async (proj, sess) => {
         try {
+          const realTitle = hostSessionsById[sess.sessionId]?.title || sess.title
           await store?.nodeAction({
             action: 'add-external',
             sourceWorkspaceId: proj.workspaceId,
             sourceWorkspaceTitle: proj.title,
             sessionId: sess.sessionId,
-            title: sess.title,
+            title: realTitle,
           })
-          showToast(`已引入跨项目会话「${sess.title}」`)
+          showToast(`已引入跨项目会话「${realTitle}」`)
           setShowCrossModal(false)
         } catch (err) {
           showToast(String(err?.message ?? err))
