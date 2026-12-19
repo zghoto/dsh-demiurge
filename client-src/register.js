@@ -85,10 +85,10 @@
             sidebarRightSvc?.openResource?.(uri, { kind: 'subagentchat', preferNewPane: true })
           } catch { /* ignore when right sidebar is unavailable */ }
         }
-        const openBlueprintAside = () => {
+        const openCanvasAside = () => {
           try {
             if (typeof sidebarRightSvc?.openTab === 'function') {
-              sidebarRightSvc.openTab(GRAPH_TAB_KIND, { revealIfOpened: true })
+              sidebarRightSvc.openTab(WSG_TAB_KIND, { revealIfOpened: true })
             }
           } catch (error) {
             try {
@@ -97,7 +97,7 @@
                 credentials: 'same-origin',
                 headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({
-                  seat: 'openBlueprintAside',
+                  seat: 'openCanvasAside',
                   message: String(error?.message ?? error).slice(0, 600),
                   stack: String(error?.stack ?? '').slice(0, 1200),
                 }),
@@ -154,65 +154,35 @@
           locale: NS,
         }, SubagentPanel))
 
-        // ── Visual Delegation Blueprint seats (zero-invasion native slots) ──
+        // ── Unified Orchestration Canvas seats (zero-invasion native slots) ──
 
-        // 1. Full-width conversation view tab ("委派图谱" / "Blueprint")
+        // 1. Full-width conversation view tab ("编排画布")
         safeInject('conversation.view', () => ctx.slots.register({
           name: 'conversation.view',
-          id: 'demiurge-blueprint',
+          id: WSG_PANEL_ID,
           order: 25,
           locale: NS,
-          label: () => tBound()('graph.tabLabel'),
-          inject: () => ({ openNativeChat }),
-        }, (props) => h(BlueprintErrorBoundary, null, h(DelegationBlueprintView, props))))
+          label: () => '编排画布',
+          inject: () => ({ openSession: openRealSession }),
+        }, (props) => h(WsgErrorBoundary, null, h(WorkspaceOrchestrationView, {
+          ...props,
+          compact: false,
+          openSession: openRealSession,
+        }))))
 
-        // 2. Session header trigger badge with live running/inbox counts
+        // 2. Session header trigger button opening the unified right-sidebar canvas
         safeInject('conversation.session.header.actions', () => ctx.slots.register({
           name: 'conversation.session.header.actions',
-          id: 'demiurge-blueprint-trigger',
+          id: 'demiurge-ws-canvas-trigger',
           order: 60,
           locale: NS,
-          inject: () => ({ openAside: openBlueprintAside }),
-        }, BlueprintHeaderAction))
+          inject: () => ({ openAside: openCanvasAside }),
+        }, WorkspaceCanvasHeaderAction))
 
-        // 3. Inline message-stream cards for delegate / propose_nodes / pass_note
-        for (const toolName of ['delegate', 'propose_nodes', 'pass_note']) {
-          safeInject('tool.call.toolview', () => ctx.slots.register({
-            name: 'tool.call.toolview',
-            key: toolName,
-            locale: NS,
-            inject: () => ({ openBlueprint: openBlueprintAside }),
-          }, BlueprintToolCard))
-        }
-
-        // 4. Right-sidebar dockable/floating companion pane (keepMounted + sessionId key)
+        // 3. Right-sidebar dockable/floating companion pane (single unified tab)
         if (typeof ctx.inject === 'function') {
           try {
             ctx.inject(['sidebarRightTabs'], (scope) => {
-              scope.effect(() => scope.sidebarRightTabs.register({
-                id: GRAPH_TAB_ID,
-                kind: GRAPH_TAB_KIND,
-                keepMounted: true,
-                title: () => tBound()('graph.tabLabel'),
-                guide: [{
-                  id: 'demiurge-blueprint',
-                  order: 90,
-                  title: () => tBound()('graph.tabLabel'),
-                  description: () => tBound()('graph.openAsideHint'),
-                }],
-              }), 'demiurge: blueprint right tab')
-
-              scope.effect(() => safeInject('sidebar.right.pane.tab', () => scope.slots.register({
-                name: 'sidebar.right.pane.tab',
-                key: GRAPH_TAB_ID,
-                locale: NS,
-              }, (props) => h(BlueprintErrorBoundary, null, h(DelegationBlueprintView, {
-                ...props,
-                key: (props && props.sessionId) || '__global__',
-                compact: false,
-                openNativeChat,
-              })))), 'demiurge: blueprint right tab body')
-
               scope.effect(() => scope.sidebarRightTabs.register({
                 id: WSG_TAB_ID,
                 kind: WSG_TAB_KIND,
@@ -220,7 +190,7 @@
                 title: () => '编排画布',
                 guide: [{
                   id: WSG_TAB_ID,
-                  order: 91,
+                  order: 90,
                   title: () => '编排画布',
                   description: () => '按项目查看全部真实会话、拖线传递简介/全文与跨项目委派',
                 }],
@@ -230,7 +200,7 @@
                 name: 'sidebar.right.pane.tab',
                 key: WSG_TAB_ID,
                 locale: NS,
-              }, (props) => h(BlueprintErrorBoundary, null, h(WorkspaceOrchestrationView, {
+              }, (props) => h(WsgErrorBoundary, null, h(WorkspaceOrchestrationView, {
                 ...props,
                 compact: true,
                 openSession: openRealSession,
@@ -239,7 +209,7 @@
           } catch { /* right sidebar unavailable on older hosts */ }
         }
 
-        // 5. Project-scoped full-screen Orchestration Canvas (`main` + `sidebar.panellist`)
+        // 4. Project-scoped full-screen Orchestration Canvas (`main` + `sidebar.panellist`)
         safeInject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist',
           id: WSG_PANEL_ID,
@@ -252,7 +222,7 @@
           name: 'main',
           key: WSG_PANEL_ID,
           locale: NS,
-        }, (props) => h(BlueprintErrorBoundary, null, h(WorkspaceOrchestrationView, {
+        }, (props) => h(WsgErrorBoundary, null, h(WorkspaceOrchestrationView, {
           ...props,
           compact: false,
           openSession: openRealSession,

@@ -11,6 +11,73 @@
 const WSG_CARD_W = 248
 const WSG_CARD_H = 112
 
+const WsgBaseComponent = (typeof React !== 'undefined' && React && React.Component) ? React.Component : class {}
+export class WsgErrorBoundary extends WsgBaseComponent {
+  constructor(props) {
+    super(props)
+    this.state = { error: null }
+  }
+  static getDerivedStateFromError(error) {
+    return { error }
+  }
+  componentDidCatch(error, info) {
+    try {
+      void window.fetch('/api/backend-bridge/client-error', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          seat: 'WorkspaceOrchestrationView',
+          message: String(error?.message ?? error).slice(0, 600),
+          stack: String(error?.stack ?? info?.componentStack ?? '').slice(0, 1200),
+        }),
+      }).catch(() => {})
+    } catch { /* ignore */ }
+  }
+  render() {
+    if (this.state?.error) {
+      return h('div', { style: { padding: '16px', fontSize: '12px', color: '#b91c1c' } },
+        h('div', { style: { fontWeight: 600, marginBottom: '6px' } }, `编排画布渲染异常：${String(this.state.error?.message ?? this.state.error)}`),
+        h('button', {
+          type: 'button',
+          className: 'dshwg-btn',
+          onClick: () => this.setState({ error: null }),
+        }, '重试'),
+      )
+    }
+    return this.props?.children ?? null
+  }
+}
+
+export function WorkspaceCanvasHeaderAction({ openAside }) {
+  return h('button', {
+    type: 'button',
+    onClick: (event) => {
+      event?.stopPropagation?.()
+      openAside?.()
+    },
+    title: '在右侧分屏打开编排画布',
+    style: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '5px',
+      height: '26px',
+      padding: '0 9px',
+      borderRadius: '7px',
+      border: '1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.3))',
+      background: 'var(--dsw-alias-bg-base, transparent)',
+      color: 'var(--dsw-alias-label-primary, inherit)',
+      fontSize: '12px',
+      fontWeight: 500,
+      cursor: 'pointer',
+      whiteSpace: 'nowrap',
+    },
+  },
+  h(WorkspaceCanvasNavIcon),
+  h('span', null, '编排画布'),
+  )
+}
+
 function wsgBezierPath(x1, y1, x2, y2) {
   const dx = Math.max(48, Math.abs(x2 - x1) * 0.45)
   return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`

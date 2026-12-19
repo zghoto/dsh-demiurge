@@ -13,11 +13,6 @@ const here = dirname(fileURLToPath(import.meta.url))
 const outFile = join(here, '..', 'client.js')
 
 const MODULES = [
-  'graph/layout.js',
-  'graph/styles.js',
-  'graph/store.js',
-  'graph/tool-card.js',
-  'graph/canvas.js',
   'workspace-graph/styles.js',
   'workspace-graph/store.js',
   'workspace-graph/modals.js',
