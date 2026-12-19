@@ -103,6 +103,16 @@ window.__ModuleLoader__.load({
       'providers.status.disabled': 'Disabled',
       'providers.detect': 'Check',
       'providers.detecting': 'Checking…',
+      'providers.detectAll': 'Check all',
+      'providers.detectingAll': 'Checking all…',
+      'providers.detectAllHint': 'Check every enabled ACP agent in turn.',
+      'providers.installNow': 'Install',
+      'providers.installing': 'Opening…',
+      'providers.installHint': 'Opens a terminal and runs the template install command.',
+      'providers.installOpened': 'A terminal was opened: {command}. When installation finishes, press Check.',
+      'providers.installFailed': 'Could not open a terminal. Run {command} yourself, then press Check.',
+      'providers.installUnavailable': 'No automatic install command is available for this agent; open Install guide to install it manually.',
+      'providers.installErrorMessage': 'Install failed: {error}',
       'providers.testRun': 'Test run',
       'providers.testing': 'Testing…',
       'providers.login': 'Sign in',
@@ -332,6 +342,16 @@ window.__ModuleLoader__.load({
       'providers.status.disabled': '已停用',
       'providers.detect': '检测',
       'providers.detecting': '检测中…',
+      'providers.detectAll': '自动检测全部',
+      'providers.detectingAll': '正在检测…',
+      'providers.detectAllHint': '依次检测所有已启用的 ACP Agent。',
+      'providers.installNow': '一键安装',
+      'providers.installing': '打开中…',
+      'providers.installHint': '打开终端并执行该模板的官方安装命令。',
+      'providers.installOpened': '已打开终端：{command}。安装完成后点「检测」。',
+      'providers.installFailed': '无法自动打开终端，请手动运行 {command}，完成后点「检测」。',
+      'providers.installUnavailable': '该 Agent 暂无自动安装命令，请点击「安装说明」按官方方式安装。',
+      'providers.installErrorMessage': '安装失败：{error}',
       'providers.testRun': '试跑',
       'providers.testing': '试跑中…',
       'providers.login': '登录',
@@ -1853,6 +1873,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const [agentChecks, setAgentChecks] = useState({})
       const [agentBusy, setAgentBusy] = useState({})
       const [agentNotices, setAgentNotices] = useState({})
+      const [detectingAll, setDetectingAll] = useState(false)
       const accepted = snapshot.value?.agents
       // providerId -> { status, route, at, cached }. One entry per route, so a
       // list is read once and survives switching to another route and back.
@@ -2358,6 +2379,61 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           })
         }
       }
+      const runAgentInstall = async (agent, template) => {
+        const signature = agentSignature(agent)
+        if (agentBusy[signature]) return
+        if (!template?.installCommand) {
+          if (template?.installUrl) {
+            window.open(template.installUrl, '_blank', 'noopener,noreferrer')
+          } else {
+            setAgentNotices((current) => ({ ...current, [signature]: t('providers.installUnavailable') }))
+          }
+          return
+        }
+        setAgentBusy((current) => ({ ...current, [signature]: 'install' }))
+        setAgentNotices((current) => ({ ...current, [signature]: '' }))
+        try {
+          const response = await window.fetch('/api/backend-bridge/agent-install', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ agent: checkPayloadOf(agent) }),
+          })
+          const payload = await response.json().catch(() => ({}))
+          if (!response.ok || payload?.ok === false) {
+            if (payload?.command) throw new Error(t('providers.installFailed', { command: payload.command }))
+            throw new Error(payload?.error ? String(payload.error) : `HTTP ${response.status}`)
+          }
+          setAgentNotices((current) => ({
+            ...current,
+            [signature]: t('providers.installOpened', { command: payload.command ?? template.installCommand }),
+          }))
+        } catch (error) {
+          setAgentNotices((current) => ({
+            ...current,
+            [signature]: t('providers.installErrorMessage', { error: String(error?.message ?? error) }),
+          }))
+        } finally {
+          setAgentBusy((current) => {
+            const next = { ...current }
+            delete next[signature]
+            return next
+          })
+        }
+      }
+      const runDetectAll = async () => {
+        if (detectingAll) return
+        const targets = draft.filter((agent) => agent?.enabled !== false && typeof agent?.command === 'string' && agent.command.trim().length > 0)
+        if (targets.length === 0) return
+        setDetectingAll(true)
+        try {
+          for (const agent of targets) {
+            await runAgentCheck(agent, 'detect')
+          }
+        } finally {
+          setDetectingAll(false)
+        }
+      }
       const runAgentLogin = async (agent) => {
         const signature = agentSignature(agent)
         if (agentBusy[signature]) return
@@ -2782,7 +2858,17 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 ? `${template.name} · ${t('providers.nativeTemplate')}`
                 : `${template.name}${existing ? ` · ${t('providers.addAccount')}` : ''}`)
           }),
-          h('option', { value: '__custom__' }, t('providers.customAgent'))))
+          h('option', { value: '__custom__' }, t('providers.customAgent'))),
+        draft.some((agent) => agent?.enabled !== false && typeof agent?.command === 'string' && agent.command.trim().length > 0)
+          ? button(detectingAll ? t('providers.detectingAll') : t('providers.detectAll'), 'secondary', {
+            'data-size': 'small',
+            'data-agent-detect-all': 'true',
+            disabled: saving || detectingAll,
+            title: t('providers.detectAllHint'),
+            style: { alignSelf: 'center' },
+            onClick: () => { void runDetectAll() },
+          })
+          : null)
 
       // A titled card. `summary` makes it collapsible and starts it closed, which
       // is what keeps the environment block from pushing the models off-screen.
@@ -3091,6 +3177,18 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         mcpError ? h('p', { role: 'alert', className: 'dshbb-notice', 'data-tone': 'error', 'data-mcp-error': 'true' }, mcpError) : null,
         h('div', { className: 'dshbb-mcpList', 'data-mcp-list': 'true' }, orderedMcpGroups.map((group, index) => mcpGroup(group, index))))
 
+      const codexTemplate = agentTemplates.find((entry) => entry.id === 'codex') ?? null
+      const codexInstallAgent = {
+        id: nativeId,
+        name: codex.displayName || 'Codex',
+        command: codex.bin.trim() || 'codex',
+        args: [],
+        env: {},
+        template: 'codex',
+      }
+      const codexInstallSig = agentSignature(codexInstallAgent)
+      const codexInstallBusy = agentBusy[codexInstallSig] ?? ''
+      const codexInstallNotice = agentNotices[codexInstallSig] ?? ''
       const codexPane = h('div', { className: 'dshbb-group', 'data-provider-pane': nativeId },
         card('status', t('providers.status'), h('div', { className: 'dshbb-group' },
           h('div', { className: 'dshbb-statusRow' },
@@ -3100,13 +3198,23 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             h('span', { className: 'dshbb-path' }, codexStatus?.status?.home ?? '')),
           h('p', { className: 'dshbb-hint', 'data-codex-multi-hint': 'true' }, t('providers.codexMultiHint')),
           h('div', { className: 'dshbb-agentActions' },
+            !codexVersion && codexTemplate?.installCommand
+              ? button(codexInstallBusy === 'install' ? t('providers.installing') : t('providers.installNow'), 'primary', {
+                'data-size': 'small',
+                'data-agent-install': nativeId,
+                disabled: saving || Boolean(codexInstallBusy),
+                title: codexTemplate.installCommand,
+                onClick: () => { void runAgentInstall(codexInstallAgent, codexTemplate) },
+              })
+              : null,
             button(t('providers.addCodexAccount'), 'secondary', {
               'data-size': 'small',
               'data-codex-add-account': 'true',
               disabled: saving,
               title: t('providers.codexMultiHint'),
               onClick: () => addAgentFromTemplate('codex-acp'),
-            })))),
+            })),
+          codexInstallNotice ? h('p', { className: 'dshbb-hint', role: 'status', 'data-agent-notice': 'true' }, codexInstallNotice) : null)),
         card('basics', t('providers.basics'), h('div', { className: 'dshbb-grid' },
           textField(t('providers.displayName'), codex.displayName, (value) => updateCodex({ displayName: value })),
           h('label', { className: 'dshbb-toggle' },
@@ -3251,6 +3359,23 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                   title: t('providers.detectHint'),
                   onClick: () => { void runAgentCheck(agent, 'detect') },
                 }),
+                template?.installCommand && (statusKey === 'not-installed' || statusKey === 'untested')
+                  ? button(busy === 'install' ? t('providers.installing') : t('providers.installNow'), statusKey === 'not-installed' ? 'primary' : 'secondary', {
+                    'data-size': 'small',
+                    'data-agent-install': agent.id,
+                    disabled: saving || Boolean(busy),
+                    title: `${t('providers.installHint')} (${template.installCommand})`,
+                    onClick: () => { void runAgentInstall(agent, template) },
+                  })
+                  : (!template?.installCommand && template?.installUrl && statusKey === 'not-installed'
+                    ? button(t('providers.install'), 'primary', {
+                      'data-size': 'small',
+                      'data-agent-install-guide': agent.id,
+                      disabled: saving,
+                      title: template.installUrl,
+                      onClick: () => { void runAgentInstall(agent, template) },
+                    })
+                    : null),
                 button(busy === 'login' ? t('providers.openingLogin') : t('providers.login'), 'secondary', {
                   'data-size': 'small',
                   'data-agent-login': agent.id,
