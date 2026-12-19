@@ -46,7 +46,7 @@ export function BlueprintHeaderAction(props = {}) {
     type: 'button',
     'data-demiurge-blueprint-trigger': 'true',
     title: t('graph.openAsideHint'),
-    onClick: openAside,
+    onClick: (event) => { event.stopPropagation(); openAside(sessionId) },
     style: {
       display: 'inline-flex',
       alignItems: 'center',
@@ -72,6 +72,48 @@ export function BlueprintHeaderAction(props = {}) {
       fontWeight: 650,
     },
   }, String(pending)) : null)
+}
+
+const BaseComponent = React.Component ?? class {}
+class BlueprintErrorBoundary extends BaseComponent {
+  constructor(props) {
+    super(props)
+    this.state = { error: null }
+  }
+  static getDerivedStateFromError(error) {
+    return { error }
+  }
+  componentDidCatch(error) {
+    try {
+      void window.fetch('/api/backend-bridge/client-error', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          seat: 'demiurge-blueprint',
+          message: String(error?.message ?? error).slice(0, 600),
+          stack: String(error?.stack ?? '').slice(0, 1200),
+        }),
+      }).catch(() => {})
+    } catch { /* ignore reporting errors */ }
+  }
+  render() {
+    if (this.state.error) {
+      return h('div', {
+        className: 'dshbg-root',
+        role: 'alert',
+        style: { padding: 16, gap: 10, justifyContent: 'center', alignItems: 'center' },
+      },
+      h('p', { style: { margin: 0, color: '#dc2626', fontSize: 13 } },
+        `委派图谱渲染异常：${String(this.state.error?.message ?? this.state.error)}`),
+      h('button', {
+        type: 'button',
+        className: 'dshbg-btn',
+        onClick: () => this.setState({ error: null }),
+      }, '重试'))
+    }
+    return this.props.children
+  }
 }
 
 export function DelegationBlueprintView(props = {}) {
@@ -219,10 +261,11 @@ export function DelegationBlueprintView(props = {}) {
   }
 
   const handleViewportPointerMove = (event) => {
-    if (panStartRef.current) {
-      const dx = event.clientX - panStartRef.current.x
-      const dy = event.clientY - panStartRef.current.y
-      setViewport((cur) => ({ ...cur, tx: Math.round(panStartRef.current.tx + dx), ty: Math.round(panStartRef.current.ty + dy) }))
+    const start = panStartRef.current
+    if (start) {
+      const nextTx = Math.round(start.tx + (event.clientX - start.x))
+      const nextTy = Math.round(start.ty + (event.clientY - start.y))
+      setViewport((cur) => ({ ...cur, tx: nextTx, ty: nextTy }))
       return
     }
     if (dragState) {
@@ -230,8 +273,10 @@ export function DelegationBlueprintView(props = {}) {
       if (!rect) return
       const sx = (event.clientX - rect.left - viewport.tx) / viewport.zoom
       const sy = (event.clientY - rect.top - viewport.ty) / viewport.zoom
+      const moved = Math.hypot(sx - dragState.startX, sy - dragState.startY)
+      if (!dragState.active && moved < 6) return
       const drop = resolveDropTarget(dragState.nodeId, sx, sy, nodes, layout.positions, layoutMode)
-      setDragState({ ...dragState, x: sx, y: sy, drop })
+      setDragState({ ...dragState, active: true, x: sx, y: sy, drop })
     }
   }
 
@@ -241,9 +286,9 @@ export function DelegationBlueprintView(props = {}) {
       setPanning(false)
     }
     if (dragState) {
-      const { nodeId, drop } = dragState
+      const { nodeId, drop, active } = dragState
       setDragState(null)
-      if (drop && store) {
+      if (active && drop && store) {
         if (drop.kind === 'reparent') {
           void runAction('move', () => store.mutateNode({ action: 'move', nodeId, parentId: drop.parentId }))
         } else if (drop.kind === 'reorder') {
@@ -406,8 +451,8 @@ export function DelegationBlueprintView(props = {}) {
       // Node cards layer
       nodes.filter((node) => layout.positions.has(node.id)).map((node) => {
         const box = layout.positions.get(node.id)
-        const isDragging = dragState?.nodeId === node.id
-        const isDropTarget = dragState?.drop?.kind === 'reparent' && dragState.drop.parentId === node.id
+        const isDragging = dragState?.active === true && dragState?.nodeId === node.id
+        const isDropTarget = dragState?.active === true && dragState?.drop?.kind === 'reparent' && dragState.drop.parentId === node.id
         const preview = state.streamPreviews[node.id] || node.latestSummary || node.brief || ''
         const activity = state.streamActivities[node.id] || node.activity || ''
         const elapsed = formatElapsed(node.startedAt, node.endedAt)
@@ -437,7 +482,7 @@ export function DelegationBlueprintView(props = {}) {
             if (node.kind === 'root' || event.button !== 0 || event.target?.closest?.('button')) return
             event.stopPropagation()
             setSelectedId(node.id)
-            setDragState({ nodeId: node.id, x: box.cx, y: box.cy, drop: null })
+            setDragState({ nodeId: node.id, active: false, startX: box.cx, startY: box.cy, x: box.cx, y: box.cy, drop: null })
           },
         },
         node.pendingInboxCount > 0 ? h('span', { className: 'dshbg-inboxBadge' }, `${t('graph.waitingShort')} ${node.pendingInboxCount}`) : null,

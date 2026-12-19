@@ -43,8 +43,23 @@
         }
         const openBlueprintAside = () => {
           try {
-            sidebarRightSvc?.openTab?.({ id: GRAPH_TAB_ID, kind: GRAPH_TAB_KIND })
-          } catch { /* ignore when right sidebar is unavailable */ }
+            if (typeof sidebarRightSvc?.openTab === 'function') {
+              sidebarRightSvc.openTab(GRAPH_TAB_KIND, { revealIfOpened: true })
+            }
+          } catch (error) {
+            try {
+              void window.fetch('/api/backend-bridge/client-error', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({
+                  seat: 'openBlueprintAside',
+                  message: String(error?.message ?? error).slice(0, 600),
+                  stack: String(error?.stack ?? '').slice(0, 1200),
+                }),
+              }).catch(() => {})
+            } catch { /* ignore */ }
+          }
         }
 
         safeInject('settings.section', () => ctx.slots.register({
@@ -105,7 +120,7 @@
           locale: NS,
           label: () => tBound()('graph.tabLabel'),
           inject: () => ({ openNativeChat }),
-        }, DelegationBlueprintView))
+        }, (props) => h(BlueprintErrorBoundary, null, h(DelegationBlueprintView, props))))
 
         // 2. Session header trigger badge with live running/inbox counts
         safeInject('conversation.session.header.actions', () => ctx.slots.register({
@@ -135,18 +150,24 @@
                 kind: GRAPH_TAB_KIND,
                 keepMounted: true,
                 title: () => tBound()('graph.tabLabel'),
+                guide: [{
+                  id: 'demiurge-blueprint',
+                  order: 90,
+                  title: () => tBound()('graph.tabLabel'),
+                  description: () => tBound()('graph.openAsideHint'),
+                }],
               }), 'demiurge: blueprint right tab')
 
               scope.effect(() => safeInject('sidebar.right.pane.tab', () => scope.slots.register({
                 name: 'sidebar.right.pane.tab',
                 key: GRAPH_TAB_ID,
                 locale: NS,
-              }, (props) => h(DelegationBlueprintView, {
+              }, (props) => h(BlueprintErrorBoundary, null, h(DelegationBlueprintView, {
                 ...props,
                 key: (props && props.sessionId) || '__global__',
                 compact: false,
                 openNativeChat,
-              }))), 'demiurge: blueprint right tab body')
+              })))), 'demiurge: blueprint right tab body')
             })
           } catch { /* right sidebar unavailable on older hosts */ }
         }

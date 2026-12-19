@@ -4741,7 +4741,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         type: 'button',
         'data-demiurge-blueprint-trigger': 'true',
         title: t('graph.openAsideHint'),
-        onClick: openAside,
+        onClick: (event) => { event.stopPropagation(); openAside(sessionId) },
         style: {
           display: 'inline-flex',
           alignItems: 'center',
@@ -4767,6 +4767,48 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           fontWeight: 650,
         },
       }, String(pending)) : null)
+    }
+
+    const BaseComponent = React.Component ?? class {}
+    class BlueprintErrorBoundary extends BaseComponent {
+      constructor(props) {
+        super(props)
+        this.state = { error: null }
+      }
+      static getDerivedStateFromError(error) {
+        return { error }
+      }
+      componentDidCatch(error) {
+        try {
+          void window.fetch('/api/backend-bridge/client-error', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              seat: 'demiurge-blueprint',
+              message: String(error?.message ?? error).slice(0, 600),
+              stack: String(error?.stack ?? '').slice(0, 1200),
+            }),
+          }).catch(() => {})
+        } catch { /* ignore reporting errors */ }
+      }
+      render() {
+        if (this.state.error) {
+          return h('div', {
+            className: 'dshbg-root',
+            role: 'alert',
+            style: { padding: 16, gap: 10, justifyContent: 'center', alignItems: 'center' },
+          },
+          h('p', { style: { margin: 0, color: '#dc2626', fontSize: 13 } },
+            `委派图谱渲染异常：${String(this.state.error?.message ?? this.state.error)}`),
+          h('button', {
+            type: 'button',
+            className: 'dshbg-btn',
+            onClick: () => this.setState({ error: null }),
+          }, '重试'))
+        }
+        return this.props.children
+      }
     }
 
     function DelegationBlueprintView(props = {}) {
@@ -4914,10 +4956,11 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       }
 
       const handleViewportPointerMove = (event) => {
-        if (panStartRef.current) {
-          const dx = event.clientX - panStartRef.current.x
-          const dy = event.clientY - panStartRef.current.y
-          setViewport((cur) => ({ ...cur, tx: Math.round(panStartRef.current.tx + dx), ty: Math.round(panStartRef.current.ty + dy) }))
+        const start = panStartRef.current
+        if (start) {
+          const nextTx = Math.round(start.tx + (event.clientX - start.x))
+          const nextTy = Math.round(start.ty + (event.clientY - start.y))
+          setViewport((cur) => ({ ...cur, tx: nextTx, ty: nextTy }))
           return
         }
         if (dragState) {
@@ -4925,8 +4968,10 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           if (!rect) return
           const sx = (event.clientX - rect.left - viewport.tx) / viewport.zoom
           const sy = (event.clientY - rect.top - viewport.ty) / viewport.zoom
+          const moved = Math.hypot(sx - dragState.startX, sy - dragState.startY)
+          if (!dragState.active && moved < 6) return
           const drop = resolveDropTarget(dragState.nodeId, sx, sy, nodes, layout.positions, layoutMode)
-          setDragState({ ...dragState, x: sx, y: sy, drop })
+          setDragState({ ...dragState, active: true, x: sx, y: sy, drop })
         }
       }
 
@@ -4936,9 +4981,9 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           setPanning(false)
         }
         if (dragState) {
-          const { nodeId, drop } = dragState
+          const { nodeId, drop, active } = dragState
           setDragState(null)
-          if (drop && store) {
+          if (active && drop && store) {
             if (drop.kind === 'reparent') {
               void runAction('move', () => store.mutateNode({ action: 'move', nodeId, parentId: drop.parentId }))
             } else if (drop.kind === 'reorder') {
@@ -5101,8 +5146,8 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           // Node cards layer
           nodes.filter((node) => layout.positions.has(node.id)).map((node) => {
             const box = layout.positions.get(node.id)
-            const isDragging = dragState?.nodeId === node.id
-            const isDropTarget = dragState?.drop?.kind === 'reparent' && dragState.drop.parentId === node.id
+            const isDragging = dragState?.active === true && dragState?.nodeId === node.id
+            const isDropTarget = dragState?.active === true && dragState?.drop?.kind === 'reparent' && dragState.drop.parentId === node.id
             const preview = state.streamPreviews[node.id] || node.latestSummary || node.brief || ''
             const activity = state.streamActivities[node.id] || node.activity || ''
             const elapsed = formatElapsed(node.startedAt, node.endedAt)
@@ -5132,7 +5177,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 if (node.kind === 'root' || event.button !== 0 || event.target?.closest?.('button')) return
                 event.stopPropagation()
                 setSelectedId(node.id)
-                setDragState({ nodeId: node.id, x: box.cx, y: box.cy, drop: null })
+                setDragState({ nodeId: node.id, active: false, startX: box.cx, startY: box.cy, x: box.cx, y: box.cy, drop: null })
               },
             },
             node.pendingInboxCount > 0 ? h('span', { className: 'dshbg-inboxBadge' }, `${t('graph.waitingShort')} ${node.pendingInboxCount}`) : null,
@@ -5493,8 +5538,23 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         }
         const openBlueprintAside = () => {
           try {
-            sidebarRightSvc?.openTab?.({ id: GRAPH_TAB_ID, kind: GRAPH_TAB_KIND })
-          } catch { /* ignore when right sidebar is unavailable */ }
+            if (typeof sidebarRightSvc?.openTab === 'function') {
+              sidebarRightSvc.openTab(GRAPH_TAB_KIND, { revealIfOpened: true })
+            }
+          } catch (error) {
+            try {
+              void window.fetch('/api/backend-bridge/client-error', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({
+                  seat: 'openBlueprintAside',
+                  message: String(error?.message ?? error).slice(0, 600),
+                  stack: String(error?.stack ?? '').slice(0, 1200),
+                }),
+              }).catch(() => {})
+            } catch { /* ignore */ }
+          }
         }
 
         safeInject('settings.section', () => ctx.slots.register({
@@ -5555,7 +5615,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           locale: NS,
           label: () => tBound()('graph.tabLabel'),
           inject: () => ({ openNativeChat }),
-        }, DelegationBlueprintView))
+        }, (props) => h(BlueprintErrorBoundary, null, h(DelegationBlueprintView, props))))
 
         // 2. Session header trigger badge with live running/inbox counts
         safeInject('conversation.session.header.actions', () => ctx.slots.register({
@@ -5585,18 +5645,24 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 kind: GRAPH_TAB_KIND,
                 keepMounted: true,
                 title: () => tBound()('graph.tabLabel'),
+                guide: [{
+                  id: 'demiurge-blueprint',
+                  order: 90,
+                  title: () => tBound()('graph.tabLabel'),
+                  description: () => tBound()('graph.openAsideHint'),
+                }],
               }), 'demiurge: blueprint right tab')
 
               scope.effect(() => safeInject('sidebar.right.pane.tab', () => scope.slots.register({
                 name: 'sidebar.right.pane.tab',
                 key: GRAPH_TAB_ID,
                 locale: NS,
-              }, (props) => h(DelegationBlueprintView, {
+              }, (props) => h(BlueprintErrorBoundary, null, h(DelegationBlueprintView, {
                 ...props,
                 key: (props && props.sessionId) || '__global__',
                 compact: false,
                 openNativeChat,
-              }))), 'demiurge: blueprint right tab body')
+              })))), 'demiurge: blueprint right tab body')
             })
           } catch { /* right sidebar unavailable on older hosts */ }
         }
