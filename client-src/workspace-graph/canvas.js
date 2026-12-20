@@ -8,55 +8,26 @@
 //   - P3: lazy L2 turn rail (collapsible >6 turns), one-click fork from any turn,
 //         floating multi-turn cross-session composer bar
 
-const WSG_CARD_W = 248
-const WSG_CARD_H = 112
+const WSG_CARD_W = 268
+const WSG_CARD_H = 136
+const WSG_DRAFT_H = 208
+const WSG_NOOP_LIST_HOOK = () => []
+const WSG_NOOP_MAP_HOOK = () => ({})
+const WSG_NOOP_SUBSCRIBE = () => () => {}
 
-const WsgBaseComponent = (typeof React !== 'undefined' && React && React.Component) ? React.Component : class {}
-export class WsgErrorBoundary extends WsgBaseComponent {
-  constructor(props) {
-    super(props)
-    this.state = { error: null }
-  }
-  static getDerivedStateFromError(error) {
-    return { error }
-  }
-  componentDidCatch(error, info) {
-    try {
-      void window.fetch('/api/backend-bridge/client-error', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          seat: 'WorkspaceOrchestrationView',
-          message: String(error?.message ?? error).slice(0, 600),
-          stack: String(error?.stack ?? info?.componentStack ?? '').slice(0, 1200),
-        }),
-      }).catch(() => {})
-    } catch { /* ignore */ }
-  }
-  render() {
-    if (this.state?.error) {
-      return h('div', { style: { padding: '16px', fontSize: '12px', color: '#b91c1c' } },
-        h('div', { style: { fontWeight: 600, marginBottom: '6px' } }, `编排画布渲染异常：${String(this.state.error?.message ?? this.state.error)}`),
-        h('button', {
-          type: 'button',
-          className: 'dshwg-btn',
-          onClick: () => this.setState({ error: null }),
-        }, '重试'),
-      )
-    }
-    return this.props?.children ?? null
-  }
+function wsgNormPath(p) {
+  const raw = String(p || '').replace(/\\/g, '/').replace(/\/+$/, '')
+  return /^[a-zA-Z]:\//.test(raw) ? raw.toLowerCase() : raw
 }
 
-export function WorkspaceCanvasHeaderAction({ openAside }) {
+export function WorkspaceCanvasHeaderAction({ openCanvas }) {
   return h('button', {
     type: 'button',
     onClick: (event) => {
       event?.stopPropagation?.()
-      openAside?.()
+      openCanvas?.()
     },
-    title: '在右侧分屏打开编排画布',
+    title: '打开全屏编排画布',
     style: {
       display: 'inline-flex',
       alignItems: 'center',
@@ -64,8 +35,8 @@ export function WorkspaceCanvasHeaderAction({ openAside }) {
       height: '26px',
       padding: '0 9px',
       borderRadius: '7px',
-      border: '1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.3))',
-      background: 'var(--dsw-alias-bg-base, transparent)',
+      border: '1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.26))',
+      background: 'var(--dsw-alias-button-elevated-fill, var(--dsw-alias-bg-base, transparent))',
       color: 'var(--dsw-alias-label-primary, inherit)',
       fontSize: '12px',
       fontWeight: 500,
@@ -78,25 +49,71 @@ export function WorkspaceCanvasHeaderAction({ openAside }) {
   )
 }
 
-function wsgBezierPath(x1, y1, x2, y2) {
+/**
+ * Lightweight redirector for the `conversation.view` ("编排画布") tab:
+ * jumps straight into the unified full-screen `main` canvas panel, with a
+ * short cooldown guard so returning to chat never bounces back.
+ */
+let wsgLastExitedCanvasAt = 0
+export function markExitedFullscreenCanvas() {
+  wsgLastExitedCanvasAt = Date.now()
+}
+
+export function WsgFullscreenTabRedirect({ openFullscreenCanvas }) {
+  useEffect(() => {
+    // Reset the underlying conversation tab back to "对话" (always the first fixed tab
+    // in `[data-conversation-tabs]`) so clicking "← 返回对话" lands directly on chat.
+    try {
+      const chatTab = typeof document !== 'undefined'
+        ? document.querySelector('[data-conversation-tabs] button[role="tab"]')
+        : null
+      if (chatTab && chatTab.getAttribute('aria-selected') !== 'true') {
+        chatTab.click()
+      }
+    } catch { /* ignore */ }
+    if (Date.now() - wsgLastExitedCanvasAt < 900) return
+    openFullscreenCanvas?.()
+  }, [openFullscreenCanvas])
+
+  return h('div', { className: 'dshwg-empty', style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', paddingTop: '64px' } },
+    h('div', null, '正在打开全屏编排画布…'),
+    h('button', {
+      type: 'button',
+      className: 'dshwg-btn',
+      'data-variant': 'primary',
+      onClick: () => openFullscreenCanvas?.(),
+    }, '打开全屏编排画布'),
+  )
+}
+
+function wsgBezierPath(x1, y1, x2, y2, isFeedback = false) {
+  if (isFeedback) {
+    // Arc feedback loop cleanly above both cards so it never overlaps forward edges.
+    const topY = Math.min(y1, y2) - 96
+    return `M ${x1} ${y1} C ${x1} ${topY}, ${x2} ${topY}, ${x2} ${y2}`
+  }
   const dx = Math.max(48, Math.abs(x2 - x1) * 0.45)
   return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
 }
 
-function wsgDeriveCurrentWorkspaceId(useWorkspacesHook, useSessionsHook, fallbackProjects) {
-  let wsItems = []
-  let sessById = {}
-  try {
-    if (typeof useWorkspacesHook === 'function') {
-      wsItems = useWorkspacesHook((s) => s?.items ?? []) || []
-    }
-  } catch { wsItems = [] }
-  try {
-    if (typeof useSessionsHook === 'function') {
-      sessById = useSessionsHook((s) => s?.byId ?? {}) || {}
-    }
-  } catch { sessById = {} }
+const WSG_RUN_STATUS_LABELS = {
+  planning: '规划中',
+  awaiting_approval: '待审批规划',
+  executing: '并行执行中',
+  reviewing: '汇聚审查中',
+  deciding: '主决策评估中',
+  paused: '已暂停',
+  completed: '已结案',
+  stopped: '已急停',
+}
 
+const WSG_AUTO_MODES = [
+  ['manual', '手动'],
+  ['semi_auto', '审批建点'],
+  ['full_auto', '全自动'],
+]
+
+function wsgDeriveCurrentWorkspace(wsItems, sessById, fallbackProjects) {
   const rows = Object.values(sessById || {})
   let current = rows.find((r) => (r?.retainedBy?.mainView ?? 0) > 0) || null
   // Walk up parentId for subagent/side sessions.
@@ -110,14 +127,14 @@ function wsgDeriveCurrentWorkspaceId(useWorkspacesHook, useSessionsHook, fallbac
     const found = wsItems.find((w) => Array.isArray(w.sessionIds) && w.sessionIds.includes(currentSessionId))
     if (found) workspaceId = found.workspaceId
     else if (current?.cwd) {
-      const norm = String(current.cwd).replace(/\\/g, '/').replace(/\/+$/, '')
-      const byPath = wsItems.find((w) => String(w.path || '').replace(/\\/g, '/').replace(/\/+$/, '') === norm)
+      const norm = wsgNormPath(current.cwd)
+      const byPath = wsItems.find((w) => wsgNormPath(w.path) === norm)
       if (byPath) workspaceId = byPath.workspaceId
     }
   }
   if (!workspaceId && wsItems.length > 0) workspaceId = wsItems[0].workspaceId
   if (!workspaceId && fallbackProjects.length > 0) workspaceId = fallbackProjects[0].workspaceId
-  return { workspaceId, currentSessionId, wsItems }
+  return { workspaceId, currentSessionId }
 }
 
 export function WorkspaceCanvasNavIcon() {
@@ -133,6 +150,7 @@ export function WorkspaceOrchestrationView(props) {
   const {
     openSession,
     openNativeAside,
+    closeFullscreenCanvas,
     getSessionsSvc,
     sessionsSvc,
     modelDirectories,
@@ -144,7 +162,6 @@ export function WorkspaceOrchestrationView(props) {
     useWorkspaces,
     useSessions,
     sessionId: propSessionId,
-    compact = false,
   } = props || {}
   const [projects, setProjects] = useState([])
   const [preferredWs, setPreferredWs] = useState(() => getPreferredWorkspaceId())
@@ -154,9 +171,30 @@ export function WorkspaceOrchestrationView(props) {
   const [selectedNodeId, setSelectedNodeId] = useState(null)
   const [selectedEdgeId, setSelectedEdgeId] = useState(null)
   const [inspectorPinned, setInspectorPinned] = useState(false)
+  const [inspectorWidth, setInspectorWidth] = useState(() => {
+    try {
+      const saved = Number(window?.localStorage?.getItem('dsh.demiurge.wsg.inspectorWidth'))
+      if (Number.isFinite(saved) && saved >= 300 && saved <= 1200) return saved
+    } catch { /* ignore */ }
+    return 480
+  })
+  const [resizing, setResizing] = useState(false)
+  const bodyRef = useRef(null)
+  const viewportElRef = useRef(null)
+  const resizerCleanupRef = useRef(null)
+  const externalAgentList = useSyncExternalStore(
+    typeof subscribeAgents === 'function' ? subscribeAgents : WSG_NOOP_SUBSCRIBE,
+    () => (typeof agents !== 'undefined' ? agents : null),
+    () => null,
+  )
   const [previewText, setPreviewText] = useState('')
   const [showCrossModal, setShowCrossModal] = useState(false)
   const [showCreateModal, setShowCreateModal] = useState(false)
+  const [createPreset, setCreatePreset] = useState(null) // { upstreamId, role, pos }
+  const [showPlanModal, setShowPlanModal] = useState(false)
+  const [showRoutingModal, setShowRoutingModal] = useState(false)
+  const [nodeSizes, setNodeSizes] = useState({}) // nodeId -> { w, h } measured from real DOM
+  const nodeElsRef = useRef(new Map())
   const [toast, setToast] = useState('')
   const [panning, setPanning] = useState(false)
   const [dragLink, setDragLink] = useState(null) // { fromId, x1, y1, x2, y2 }
@@ -184,6 +222,7 @@ export function WorkspaceOrchestrationView(props) {
 
   useEffect(() => {
     ensureWorkspaceGraphStyles()
+    try { if (typeof loadAgents === 'function') loadAgents() } catch { /* ignore */ }
     let alive = true
     fetchWorkspaceProjects(false).then((list) => { if (alive) setProjects(list) }).catch(() => {})
     const unsub = subscribePreferredWorkspace(() => {
@@ -195,19 +234,47 @@ export function WorkspaceOrchestrationView(props) {
       alive = false
       unsub()
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+      resizerCleanupRef.current?.()
     }
   }, [])
 
-  const { workspaceId: autoWsId, currentSessionId: activeMainSessionId, wsItems } = wsgDeriveCurrentWorkspaceId(useWorkspaces, useSessions, projects)
-  let hostSessionsById = {}
-  try {
-    if (typeof useSessions === 'function') hostSessionsById = useSessions((s) => s?.byId ?? {}) || {}
-  } catch { hostSessionsById = {} }
+  // Unconditional React Hook invocations (satisfies Rules of Hooks even when optional host hooks are absent).
+  const useWorkspacesHook = typeof useWorkspaces === 'function' ? useWorkspaces : WSG_NOOP_LIST_HOOK
+  const useSessionsHook = typeof useSessions === 'function' ? useSessions : WSG_NOOP_MAP_HOOK
+  const wsItems = useWorkspacesHook((s) => s?.items ?? []) || []
+  const hostSessionsById = useSessionsHook((s) => s?.byId ?? {}) || {}
+  const { workspaceId: autoWsId, currentSessionId: activeMainSessionId } = wsgDeriveCurrentWorkspace(wsItems, hostSessionsById, projects)
   const resolveNodeTitle = (node) => {
     if (node?.alias) return node.alias
     const liveTitle = node?.sessionId ? (hostSessionsById[node.sessionId]?.displayTitle || hostSessionsById[node.sessionId]?.title) : ''
     if (liveTitle && typeof liveTitle === 'string' && liveTitle.trim()) return liveTitle.trim()
     return node?.title || node?.sessionId || ''
+  }
+  const resolveNodeModelLabel = (node) => {
+    const isDraft = node?.kind === 'planned-node'
+    const liveRow = !isDraft && node?.sessionId ? hostSessionsById[node.sessionId] : null
+    const sel = liveRow?.projectionValues?.modelSelection
+    const livePick = sel?.next ?? sel?.lastUsed ?? null
+    const rawProvider = isDraft
+      ? (node?.route?.providerId || node?.provider || 'dsh')
+      : (livePick?.provider || node?.provider || node?.route?.providerId || 'dsh')
+    const rawModel = isDraft
+      ? (node?.route?.model || node?.model || null)
+      : (livePick?.model || node?.model || node?.route?.model || null)
+    const extList = Array.isArray(externalAgentList) ? externalAgentList : []
+    const matchedExternal = extList.find((a) => a?.provider === rawProvider)
+    let agentLabel
+    if (matchedExternal?.label) {
+      agentLabel = matchedExternal.label
+    } else if (rawProvider === 'codex-native' || (typeof nativeProviderId === 'string' && rawProvider === nativeProviderId)) {
+      agentLabel = 'Codex'
+    } else if (!rawProvider || rawProvider === 'dsh') {
+      agentLabel = 'DSH本体'
+    } else {
+      // Any provider not in Demiurge's external agents list runs through DSH host native runtime.
+      agentLabel = 'DSH本体'
+    }
+    return rawModel ? `${agentLabel} · ${rawModel}` : agentLabel
   }
   const currentSessionId = propSessionId || activeMainSessionId || null
   const activeWorkspaceId = lockedWsId || preferredWs || autoWsId || ''
@@ -233,7 +300,15 @@ export function WorkspaceOrchestrationView(props) {
   const [storeState, setStoreState] = useState(() => (store ? store.getSnapshot() : { status: 'idle', error: '', snapshot: null }))
 
   useEffect(() => {
-    if (!store) return undefined
+    setSelectedNodeId(null)
+    setSelectedEdgeId(null)
+    setPreviewText('')
+    setLocalCoords({})
+    setShowPlanModal(false)
+    if (!store) {
+      setStoreState({ status: 'idle', error: '', snapshot: null })
+      return undefined
+    }
     setStoreState(store.getSnapshot())
     return store.subscribe(() => setStoreState(store.getSnapshot()))
   }, [store])
@@ -286,6 +361,51 @@ export function WorkspaceOrchestrationView(props) {
   const visibleEdges = useMemo(() => allEdges.filter((e) => visibleIdSet.has(e.from) && visibleIdSet.has(e.to)), [allEdges, visibleIdSet])
 
   const getNodePos = (node) => localCoords[node.id] || { x: node.x || 0, y: node.y || 0 }
+  const getNodeSize = (node) => {
+    const measured = nodeSizes[node?.id]
+    if (measured && measured.w > 0 && measured.h > 0) return measured
+    return { w: WSG_CARD_W, h: node?.kind === 'planned-node' ? WSG_DRAFT_H : WSG_CARD_H }
+  }
+
+  // Measure real rendered DOM card sizes so group frames, ports, and edges align precisely.
+  useEffect(() => {
+    const measureAll = () => {
+      let changed = false
+      const next = {}
+      for (const [id, el] of nodeElsRef.current.entries()) {
+        if (!el || !el.isConnected) continue
+        const w = el.offsetWidth
+        const h = el.offsetHeight
+        if (w > 0 && h > 0) next[id] = { w, h }
+      }
+      setNodeSizes((prev) => {
+        const prevKeys = Object.keys(prev)
+        const nextKeys = Object.keys(next)
+        if (prevKeys.length === nextKeys.length) {
+          for (const k of nextKeys) {
+            if (!prev[k] || Math.abs(prev[k].w - next[k].w) > 1 || Math.abs(prev[k].h - next[k].h) > 1) {
+              changed = true
+              break
+            }
+          }
+          if (!changed) return prev
+        }
+        return next
+      })
+    }
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(measureAll) : null
+    if (typeof ResizeObserver !== 'function') {
+      return () => { if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf) }
+    }
+    const ro = new ResizeObserver(measureAll)
+    for (const el of nodeElsRef.current.values()) {
+      if (el && el.isConnected) ro.observe(el)
+    }
+    return () => {
+      if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf)
+      ro.disconnect()
+    }
+  }, [visibleNodes, activeWorkspaceId, expandedTurns])
 
   // Convert screen pointer coords to canvas stage coordinates.
   const screenToStage = (clientX, clientY, rect) => {
@@ -344,73 +464,121 @@ export function WorkspaceOrchestrationView(props) {
     }
   }
 
-  // Always release active drag/pan/link even if pointerup happens over the newly opened right panel or outside the window.
+  // Always track & release active drag/pan/link globally even if cursor leaves the viewport onto toolbar/inspector.
   useEffect(() => {
     if (typeof window === 'undefined') return undefined
+    const onGlobalMove = (e) => {
+      if (!panStartRef.current && !nodeDragRef.current && !linkDragRef.current) return
+      if (e.buttons === 0) {
+        finalizePointerInteraction(null, null)
+        return
+      }
+      const pan = panStartRef.current
+      if (pan) {
+        const nextTx = pan.tx + (e.clientX - pan.x)
+        const nextTy = pan.ty + (e.clientY - pan.y)
+        setViewport((prev) => ({ ...prev, tx: nextTx, ty: nextTy }))
+        return
+      }
+      const drag = nodeDragRef.current
+      if (drag) {
+        const dx = (e.clientX - drag.startX) / viewportRef.current.scale
+        const dy = (e.clientY - drag.startY) / viewportRef.current.scale
+        if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= 5) {
+          drag.moved = true
+        }
+        if (drag.moved) {
+          const nextX = Math.round(drag.origX + dx)
+          const nextY = Math.round(drag.origY + dy)
+          drag.lastX = nextX
+          drag.lastY = nextY
+          setLocalCoords((prev) => ({ ...prev, [drag.nodeId]: { x: nextX, y: nextY } }))
+        }
+        return
+      }
+      const link = linkDragRef.current
+      if (link && viewportElRef.current) {
+        const rect = viewportElRef.current.getBoundingClientRect()
+        const pt = screenToStage(e.clientX, e.clientY, rect)
+        setDragLink({ ...link, x2: pt.x, y2: pt.y })
+      }
+    }
     const onGlobalUp = (e) => {
       if (panStartRef.current || nodeDragRef.current || linkDragRef.current) {
         finalizePointerInteraction(e?.clientX ?? null, e?.clientY ?? null)
       }
     }
     const onBlur = () => finalizePointerInteraction(null, null)
+    window.addEventListener('pointermove', onGlobalMove, true)
     window.addEventListener('pointerup', onGlobalUp, true)
     window.addEventListener('pointercancel', onGlobalUp, true)
     window.addEventListener('blur', onBlur)
     return () => {
+      window.removeEventListener('pointermove', onGlobalMove, true)
       window.removeEventListener('pointerup', onGlobalUp, true)
       window.removeEventListener('pointercancel', onGlobalUp, true)
       window.removeEventListener('blur', onBlur)
     }
   }, [store])
 
-  const onViewportPointerMove = (e) => {
-    // Safety net: if mouse button is no longer pressed, stop sticky drag immediately.
-    if ((panStartRef.current || nodeDragRef.current || linkDragRef.current) && e.buttons === 0) {
-      finalizePointerInteraction(null, null)
-      return
-    }
-    const pan = panStartRef.current
-    if (pan) {
-      const nextTx = pan.tx + (e.clientX - pan.x)
-      const nextTy = pan.ty + (e.clientY - pan.y)
-      setViewport((prev) => ({ ...prev, tx: nextTx, ty: nextTy }))
-      return
-    }
-    const drag = nodeDragRef.current
-    if (drag) {
-      const dx = (e.clientX - drag.startX) / viewportRef.current.scale
-      const dy = (e.clientY - drag.startY) / viewportRef.current.scale
-      if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= 5) {
-        drag.moved = true
+  // Native non-passive wheel handler for smooth cursor-centered zoom (macOS trackpad pinch/pan + Windows wheel)
+  // and Cmd/Ctrl + 0/+/- view shortcuts without zooming the whole Electron page.
+  useEffect(() => {
+    const el = viewportElRef.current
+    if (!el) return undefined
+    const handleWheel = (e) => {
+      if (e.target?.closest?.('.dshwg-turns-rail, .dshwg-inspector, .dshwg-modal, .dshwg-composer-bar')) return
+      e.preventDefault()
+      const lineScale = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? 400 : 1)
+      const dx = e.deltaX * lineScale
+      const dy = e.deltaY * lineScale
+      const isPinchOrCtrl = e.ctrlKey || e.metaKey
+      // macOS two-finger scroll typically has non-zero deltaX or small pixel-mode deltaY;
+      // treat horizontal/trackpad-scroll without ctrl as pan, and mouse wheel / ctrl+pinch as cursor-centered zoom.
+      const isTrackpadPan = !isPinchOrCtrl && e.deltaMode === 0 && (Math.abs(dx) > 0 || Math.abs(dy) < 40)
+      if (isTrackpadPan) {
+        setViewport((prev) => ({ ...prev, tx: prev.tx - dx, ty: prev.ty - dy }))
+        return
       }
-      if (drag.moved) {
-        const nextX = Math.round(drag.origX + dx)
-        const nextY = Math.round(drag.origY + dy)
-        drag.lastX = nextX
-        drag.lastY = nextY
-        setLocalCoords((prev) => ({ ...prev, [drag.nodeId]: { x: nextX, y: nextY } }))
+      const rect = el.getBoundingClientRect()
+      const cx = e.clientX - rect.left
+      const cy = e.clientY - rect.top
+      const intensity = isPinchOrCtrl ? 0.008 : 0.0018
+      const factor = Math.exp(-dy * intensity)
+      setViewport((prev) => {
+        const nextScale = Math.max(0.35, Math.min(2.0, Number((prev.scale * factor).toFixed(3))))
+        const ratio = nextScale / prev.scale
+        return {
+          scale: nextScale,
+          tx: cx - (cx - prev.tx) * ratio,
+          ty: cy - (cy - prev.ty) * ratio,
+        }
+      })
+    }
+    const handleKeyDown = (e) => {
+      if (!(e.metaKey || e.ctrlKey)) return
+      if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return
+      if (e.key === '0') {
+        e.preventDefault()
+        setViewport({ tx: 24, ty: 24, scale: 1 })
+      } else if (e.key === '=' || e.key === '+') {
+        e.preventDefault()
+        setViewport((prev) => ({ ...prev, scale: Math.min(2.0, Number((prev.scale * 1.12).toFixed(2))) }))
+      } else if (e.key === '-') {
+        e.preventDefault()
+        setViewport((prev) => ({ ...prev, scale: Math.max(0.35, Number((prev.scale * 0.89).toFixed(2))) }))
       }
-      return
     }
-    const link = linkDragRef.current
-    if (link) {
-      const rect = e.currentTarget.getBoundingClientRect()
-      const pt = screenToStage(e.clientX, e.clientY, rect)
-      setDragLink({ ...link, x2: pt.x, y2: pt.y })
+    el.addEventListener('wheel', handleWheel, { passive: false })
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      el.removeEventListener('wheel', handleWheel)
+      window.removeEventListener('keydown', handleKeyDown)
     }
-  }
+  }, [])
 
   const onViewportPointerUp = (e) => {
     finalizePointerInteraction(e.clientX, e.clientY)
-  }
-
-  const onWheel = (e) => {
-    if (e.target?.closest?.('.dshwg-turns-rail, .dshwg-inspector, .dshwg-modal, .dshwg-composer-bar')) return
-    const delta = e.deltaY > 0 ? 0.92 : 1.08
-    setViewport((prev) => ({
-      ...prev,
-      scale: Math.max(0.35, Math.min(2.0, Number((prev.scale * delta).toFixed(2)))),
-    }))
   }
 
   const startNodeDrag = (e, node) => {
@@ -434,15 +602,42 @@ export function WorkspaceOrchestrationView(props) {
   const startPortLink = (e, node) => {
     e.stopPropagation()
     const pos = getNodePos(node)
+    const size = getNodeSize(node)
     const link = {
       fromId: node.id,
-      x1: pos.x + WSG_CARD_W,
-      y1: pos.y + WSG_CARD_H / 2,
-      x2: pos.x + WSG_CARD_W + 24,
-      y2: pos.y + WSG_CARD_H / 2,
+      x1: pos.x + size.w,
+      y1: pos.y + size.h / 2,
+      x2: pos.x + size.w + 24,
+      y2: pos.y + size.h / 2,
     }
     linkDragRef.current = link
     setDragLink(link)
+  }
+
+  const openAddNextNodeModal = (node) => {
+    const pos = getNodePos(node)
+    const size = getNodeSize(node)
+    const nextRole = node.role === 'decision'
+      ? 'implementer'
+      : (['implementer', 'researcher', 'tester'].includes(node.role) ? 'reviewer' : 'implementer')
+    const baseX = pos.x + size.w + 76
+    let baseY = pos.y
+    const existing = visibleNodes.filter((n) => n.id !== node.id)
+    for (let i = 0; i < 12; i += 1) {
+      const collides = existing.some((other) => {
+        const op = getNodePos(other)
+        const os = getNodeSize(other)
+        return Math.abs(op.x - baseX) < size.w + 20 && Math.abs(op.y - baseY) < os.h + 20
+      })
+      if (!collides) break
+      baseY += Math.max(168, size.h + 28)
+    }
+    setCreatePreset({
+      upstreamId: node.id,
+      role: nextRole,
+      pos: { x: Math.round(baseX), y: Math.round(baseY) },
+    })
+    setShowCreateModal(true)
   }
 
   const handleToggleEdgeMode = async (edge, targetMode = null) => {
@@ -481,6 +676,38 @@ export function WorkspaceOrchestrationView(props) {
     }
   }
 
+  const handleRemoveExternalNode = (node) => {
+    if (!store || !node?.id) return
+    const nid = node.id
+    const sid = node.sessionId
+    store.optimisticUpdate?.((snap) => ({
+      ...snap,
+      nodes: (snap.nodes || []).filter((n) => n.id !== nid),
+      edges: (snap.edges || []).filter((e) => e.from !== nid && e.to !== nid),
+    }))
+    if (selectedNodeId === nid) setSelectedNodeId(null)
+    if (selectedEdgeId && selectedEdge && (selectedEdge.from === nid || selectedEdge.to === nid)) {
+      setSelectedEdgeId(null)
+      setPreviewText('')
+    }
+    if (sid) {
+      setPickedTurns((prev) => {
+        const next = { ...prev }
+        let changed = false
+        for (const key of Object.keys(next)) {
+          if (key.startsWith(`${sid}:`)) {
+            delete next[key]
+            changed = true
+          }
+        }
+        return changed ? next : prev
+      })
+    }
+    store.nodeAction({ action: 'remove-external', nodeId: nid })
+      .then(() => showToast('已从当前画布移除跨项目节点（不影响原项目与原会话）'))
+      .catch((err) => showToast(String(err?.message ?? err)))
+  }
+
   const handleToggleTurns = async (node) => {
     if (!node.sessionId) return
     const nextOpen = !expandedTurns[node.id]
@@ -504,7 +731,7 @@ export function WorkspaceOrchestrationView(props) {
       await store.forkTurn({
         sessionId: node.sessionId,
         atSeq: turn.endSeq,
-        title: `${node.title.slice(0, 18)} · 从第${turn.turn}轮分叉`,
+        title: `${String(resolveNodeTitle(node) || node.sessionId).slice(0, 18)} · 从第${turn.turn}轮分叉`,
       })
       showToast(`已从第 ${turn.turn} 轮分叉创建真实新会话`)
     } catch (err) {
@@ -548,11 +775,15 @@ export function WorkspaceOrchestrationView(props) {
     }
   }
 
+  const plannedNodes = useMemo(() => allNodes.filter((n) => n.kind === 'planned-node' && !n.hiddenOnCanvas), [allNodes])
   const selectedNode = selectedNodeId ? nodesById.get(selectedNodeId) : null
   const selectedEdge = selectedEdgeId ? allEdges.find((e) => e.id === selectedEdgeId) : null
   const staleCount = snapshot?.stats?.staleEdges ?? 0
+  const automationMode = snapshot?.automationMode || 'semi_auto'
+  const activeRun = snapshot?.activeRun || null
+  const pendingPlan = activeRun?.activePlan?.status === 'pending' ? activeRun.activePlan : null
 
-  // Compute bounding boxes for CanvasGroup frames.
+  // Compute bounding boxes for CanvasGroup frames using real measured card dimensions.
   const groupBoxes = useMemo(() => {
     const boxes = []
     for (const grp of allGroups) {
@@ -561,19 +792,61 @@ export function WorkspaceOrchestrationView(props) {
       let minX = Infinity; let minY = Infinity; let maxX = -Infinity; let maxY = -Infinity
       for (const m of members) {
         const p = getNodePos(m)
+        const s = getNodeSize(m)
         minX = Math.min(minX, p.x)
         minY = Math.min(minY, p.y)
-        maxX = Math.max(maxX, p.x + WSG_CARD_W)
-        maxY = Math.max(maxY, p.y + WSG_CARD_H)
+        maxX = Math.max(maxX, p.x + s.w)
+        maxY = Math.max(maxY, p.y + s.h)
       }
-      boxes.push({ ...grp, x: minX - 18, y: minY - 22, w: maxX - minX + 36, h: maxY - minY + 38 })
+      boxes.push({ ...grp, x: minX - 24, y: minY - 28, w: maxX - minX + 56, h: maxY - minY + 52 })
     }
     return boxes
-  }, [allGroups, visibleNodes, localCoords])
+  }, [allGroups, visibleNodes, localCoords, nodeSizes])
+
+  const startResizerDrag = (e) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    resizerCleanupRef.current?.()
+    const startX = e.clientX
+    const startWidth = inspectorWidth
+    let latestWidth = startWidth
+    const bodyRect = bodyRef.current?.getBoundingClientRect?.()
+    const maxW = bodyRect ? Math.max(360, Math.round(bodyRect.width * 0.75)) : 960
+    setResizing(true)
+    const onMove = (ev) => {
+      if (ev.buttons === 0) {
+        cleanup()
+        return
+      }
+      latestWidth = Math.max(300, Math.min(maxW, Math.round(startWidth + (startX - ev.clientX))))
+      setInspectorWidth(latestWidth)
+    }
+    const cleanup = () => {
+      resizerCleanupRef.current = null
+      setResizing(false)
+      try { window?.localStorage?.setItem('dsh.demiurge.wsg.inspectorWidth', String(latestWidth)) } catch { /* ignore */ }
+      window.removeEventListener('pointermove', onMove, true)
+      window.removeEventListener('pointerup', cleanup, true)
+      window.removeEventListener('pointercancel', cleanup, true)
+      window.removeEventListener('blur', cleanup)
+    }
+    resizerCleanupRef.current = cleanup
+    window.addEventListener('pointermove', onMove, true)
+    window.addEventListener('pointerup', cleanup, true)
+    window.addEventListener('pointercancel', cleanup, true)
+    window.addEventListener('blur', cleanup)
+  }
 
   return h('div', { className: 'dshwg-root' },
     // Top Toolbar
     h('div', { className: 'dshwg-toolbar' },
+      closeFullscreenCanvas ? h('button', {
+        type: 'button',
+        className: 'dshwg-btn',
+        title: '返回当前对话',
+        onClick: () => closeFullscreenCanvas(),
+      }, '← 返回对话') : null,
       h('select', {
         className: 'dshwg-select',
         value: activeWorkspaceId,
@@ -587,7 +860,7 @@ export function WorkspaceOrchestrationView(props) {
         type: 'button',
         className: 'dshwg-btn',
         'data-variant': 'primary',
-        onClick: () => setShowCreateModal(true),
+        onClick: () => { setCreatePreset(null); setShowCreateModal(true) },
       }, '+ 新建/委派会话'),
       h('button', {
         type: 'button',
@@ -601,14 +874,31 @@ export function WorkspaceOrchestrationView(props) {
       h('button', {
         type: 'button',
         className: 'dshwg-btn',
-        onClick: () => store?.nodeAction({ action: 'auto-layout', mode: 'dag-lr' }),
+        onClick: () => store?.nodeAction({ action: 'auto-layout', mode: 'dag-lr' }).catch((e) => showToast(String(e?.message ?? e))),
       }, '自动整理'),
+      h('button', {
+        type: 'button',
+        className: 'dshwg-btn',
+        title: '配置主决策/执行/审查角色的默认智能体与强/小模型分层策略',
+        onClick: () => setShowRoutingModal(true),
+      }, '路由策略'),
       staleCount > 0 ? h('button', {
         type: 'button',
         className: 'dshwg-btn',
         'data-active': 'true',
-        onClick: () => store?.edgeAction({ action: 'sync-all-stale' }).then((r) => showToast(`已同步 ${r?.result?.count ?? 0} 条连线`)),
+        onClick: () => store?.edgeAction({ action: 'sync-all-stale' }).then((r) => showToast(`已同步 ${r?.result?.count ?? 0} 条连线`)).catch((e) => showToast(String(e?.message ?? e))),
       }, `↻ 同步待更新 (${staleCount})`) : null,
+      h('div', { style: { display: 'inline-flex', gap: '4px', alignItems: 'center' } },
+        WSG_AUTO_MODES.map(([m, label]) => h('button', {
+          key: m,
+          type: 'button',
+          className: 'dshwg-btn',
+          'data-size': 'xs',
+          'data-active': automationMode === m ? 'true' : 'false',
+          title: m === 'manual' ? '全部手动放行' : m === 'semi_auto' ? '决策出规划需确认，执行→审查→回流自动流转' : '决策自动建点并自动闭环（受轮次与节点数上限保护）',
+          onClick: () => store?.runAction({ action: 'mode', automationMode: m }).then(() => showToast(`已切换为「${label}」模式`)).catch((e) => showToast(String(e?.message ?? e))),
+        }, label)),
+      ),
       h('div', { style: { display: 'inline-flex', gap: '4px', marginLeft: 'auto' } },
         [['all', '全部'], ['working', '运行中'], ['external', '跨项目']].map(([k, label]) =>
           h('button', {
@@ -632,22 +922,55 @@ export function WorkspaceOrchestrationView(props) {
       ),
     ),
 
+    // Active Closed-Loop Orchestration Run Status Bar
+    activeRun ? h('div', { className: 'dshwg-runbar' },
+      h('span', { className: 'dshwg-pill', 'data-tone': activeRun.status === 'completed' ? 'ok' : (activeRun.status === 'paused' || activeRun.status === 'stopped' ? 'warn' : 'run') },
+        `闭环 · 第 ${activeRun.round}/${activeRun.maxRounds} 轮 · ${WSG_RUN_STATUS_LABELS[activeRun.status] || activeRun.status}`,
+      ),
+      h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '280px', opacity: 0.85 }, title: activeRun.goal }, activeRun.goal),
+      pendingPlan || plannedNodes.length > 0 ? h('div', { style: { display: 'inline-flex', gap: '4px', alignItems: 'center' } },
+        plannedNodes.length > 0 ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, `待审批草稿 ${plannedNodes.length} 张`) : null,
+        pendingPlan ? h('button', {
+          type: 'button',
+          className: 'dshwg-btn',
+          'data-size': 'xs',
+          'data-variant': 'primary',
+          onClick: () => {
+            store?.runAction({ action: 'approve-plan', proposalId: pendingPlan.id })
+              .then((res) => showToast(`已全部批准并启动 ${res?.result?.workerNodeIds?.length ?? 0} 个执行节点`))
+              .catch((e) => showToast(String(e?.message ?? e)))
+          },
+        }, '全部批准启动') : null,
+        pendingPlan ? h('button', {
+          type: 'button',
+          className: 'dshwg-btn',
+          'data-size': 'xs',
+          onClick: () => setShowPlanModal(true),
+        }, '总览/编辑') : null,
+      ) : null,
+      !['completed', 'stopped'].includes(activeRun.status) ? h('div', { style: { display: 'inline-flex', gap: '4px', marginLeft: 'auto' } },
+        activeRun.status === 'paused'
+          ? h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: () => store?.runAction({ action: 'resume' }).catch((e) => showToast(String(e?.message ?? e))) }, '继续 (+1轮)')
+          : h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: () => store?.runAction({ action: 'pause' }).catch((e) => showToast(String(e?.message ?? e))) }, '暂停'),
+        h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: () => store?.runAction({ action: 'stop' }).catch((e) => showToast(String(e?.message ?? e))) }, '急停'),
+      ) : null,
+    ) : null,
+
     toast ? h('div', { className: 'dshwg-toast' }, toast) : null,
 
-    h('div', { className: 'dshwg-body' },
+    h('div', { className: 'dshwg-body', ref: bodyRef },
       // Infinite Canvas Viewport
       h('div', {
+        ref: viewportElRef,
         className: 'dshwg-viewport',
         'data-panning': panning ? 'true' : 'false',
         onPointerDown: onViewportPointerDown,
-        onPointerMove: onViewportPointerMove,
         onPointerUp: onViewportPointerUp,
         onPointerCancel: onViewportPointerUp,
-        onWheel,
       },
       h('div', {
         className: 'dshwg-stage',
-        style: { transform: `translate(${viewport.tx}px, ${viewport.ty}px) scale(${viewport.scale})` },
+        style: { transform: `translate3d(${viewport.tx}px, ${viewport.ty}px, 0) scale(${viewport.scale})` },
       },
       // Group frames
       groupBoxes.map((grp) => h('div', {
@@ -656,25 +979,30 @@ export function WorkspaceOrchestrationView(props) {
         style: { left: `${grp.x}px`, top: `${grp.y}px`, width: `${grp.w}px`, height: `${grp.h}px` },
       }, h('span', { className: 'dshwg-group-label' }, grp.title))),
 
-      // SVG Edge paths
-      h('svg', { className: 'dshwg-edges-svg', width: 4000, height: 4000 },
+      // SVG Edge paths (1x1 with overflow:visible avoids 4000x4000 high-DPI texture overhead)
+      h('svg', { className: 'dshwg-edges-svg', width: 1, height: 1, style: { overflow: 'visible' } },
         visibleEdges.map((edge) => {
           const fromNode = nodesById.get(edge.from)
           const toNode = nodesById.get(edge.to)
           if (!fromNode || !toNode) return null
           const p1 = getNodePos(fromNode)
           const p2 = getNodePos(toNode)
-          const d = wsgBezierPath(p1.x + WSG_CARD_W, p1.y + WSG_CARD_H / 2, p2.x, p2.y + WSG_CARD_H / 2)
+          const s1 = getNodeSize(fromNode)
+          const s2 = getNodeSize(toNode)
           const isFull = edge.mode === 'full'
+          const isFeedback = edge.kind === 'feedback'
           const isStale = edge.syncState === 'stale'
-          const stroke = isStale ? '#d97706' : (isFull ? '#2563eb' : '#64748b')
+          const d = isFeedback
+            ? wsgBezierPath(p1.x + s1.w / 2, p1.y, p2.x + s2.w / 2, p2.y, true)
+            : wsgBezierPath(p1.x + s1.w, p1.y + s1.h / 2, p2.x, p2.y + s2.h / 2, false)
+          const stroke = isFeedback ? '#d97706' : (isStale ? '#d97706' : (isFull ? '#2563eb' : '#64748b'))
           return h('path', {
             key: edge.id,
             d,
             fill: 'none',
             stroke,
-            strokeWidth: isFull ? 2.4 : 1.8,
-            strokeDasharray: isFull ? undefined : '6 5',
+            strokeWidth: isFeedback ? 2.2 : (isFull ? 2.4 : 1.8),
+            strokeDasharray: isFeedback ? '4 3' : (isFull ? undefined : '6 5'),
           })
         }),
         dragLink ? h('path', {
@@ -693,24 +1021,34 @@ export function WorkspaceOrchestrationView(props) {
         if (!fromNode || !toNode) return null
         const p1 = getNodePos(fromNode)
         const p2 = getNodePos(toNode)
-        const mx = (p1.x + WSG_CARD_W + p2.x) / 2
-        const my = (p1.y + WSG_CARD_H / 2 + p2.y + WSG_CARD_H / 2) / 2
+        const s1 = getNodeSize(fromNode)
+        const s2 = getNodeSize(toNode)
+        const isFeedback = edge.kind === 'feedback'
+        const mx = isFeedback
+          ? (p1.x + s1.w / 2 + p2.x + s2.w / 2) / 2
+          : (p1.x + s1.w + p2.x) / 2
+        const my = isFeedback
+          ? Math.min(p1.y, p2.y) - 70
+          : (p1.y + s1.h / 2 + p2.y + s2.h / 2) / 2
         const isFull = edge.mode === 'full'
         return h('div', {
           key: `pill-${edge.id}`,
           className: 'dshwg-edge-pill',
           'data-mode': edge.mode,
+          'data-kind': edge.kind || 'context',
           'data-state': edge.syncState,
           style: { left: `${mx}px`, top: `${my}px` },
-          title: '点击切换 虚线（简介） / 实线（全文）',
+          title: isFeedback ? '闭环回流边：点击查看或修改回流设置' : '点击切换 虚线（简介） / 实线（全文）',
           onClick: (e) => {
             e.stopPropagation()
             setSelectedEdgeId(edge.id)
             setSelectedNodeId(null)
-            handleToggleEdgeMode(edge)
+            if (!isFeedback) handleToggleEdgeMode(edge)
           },
         },
-        h('span', null, isFull ? '━ 全文' : '┄ 简介'),
+        h('span', null, isFeedback
+          ? `↺ 回流 ${edge.loopCount || 0}/${edge.maxLoops || 3}`
+          : `${edge.trigger === 'auto_wake' ? '⚡ ' : ''}${isFull ? '━ 全文' : '┄ 简介'}`),
         edge.sourceTurns?.length ? h('span', { style: { opacity: 0.85 } }, `[T${edge.sourceTurns.join(',')}]`) : null,
         edge.syncState === 'stale' ? h('button', {
           type: 'button',
@@ -724,18 +1062,20 @@ export function WorkspaceOrchestrationView(props) {
           title: '断开连线',
           onClick: (e) => {
             e.stopPropagation()
-            store?.edgeAction({ action: 'disconnect', from: edge.from, to: edge.to })
+            store?.edgeAction({ action: 'disconnect', from: edge.from, to: edge.to }).catch((err) => showToast(String(err?.message ?? err)))
           },
         }, '×'),
         )
       }),
 
-      // Session Node Cards
+      // Session & Draft Node Cards
       visibleNodes.map((node) => {
         const pos = getNodePos(node)
         const isCurrent = Boolean(currentSessionId && node.sessionId === currentSessionId)
         const isSelected = selectedNodeId === node.id
         const isExternal = node.kind === 'external-session'
+        const isPlanned = node.kind === 'planned-node'
+        const isActiveLead = Boolean(activeRun && !['completed', 'stopped'].includes(activeRun.status) && activeRun.leadNodeId === node.id)
         const turnsOpen = Boolean(expandedTurns[node.id])
         const turns = node.sessionId ? (turnsCache[node.sessionId] || []) : []
         const loading = node.sessionId ? Boolean(turnsLoading[node.sessionId]) : false
@@ -745,12 +1085,17 @@ export function WorkspaceOrchestrationView(props) {
 
         return h('div', {
           key: node.id,
+          ref: (el) => {
+            if (el) nodeElsRef.current.set(node.id, el)
+            else nodeElsRef.current.delete(node.id)
+          },
           className: 'dshwg-node',
           'data-node-id': node.id,
           'data-selected': isSelected ? 'true' : 'false',
           'data-current': isCurrent ? 'true' : 'false',
           'data-external': isExternal ? 'true' : 'false',
-          style: { left: `${pos.x}px`, top: `${pos.y}px` },
+          'data-planned': isPlanned ? 'true' : 'false',
+          style: { left: 0, top: 0, transform: `translate3d(${pos.x}px, ${pos.y}px, 0)` },
           onPointerDown: (e) => startNodeDrag(e, node),
         },
         h('div', { className: 'dshwg-port', 'data-side': 'left', title: '接收上游上下文' }),
@@ -760,18 +1105,83 @@ export function WorkspaceOrchestrationView(props) {
           title: '拖拽到其他会话创建虚线（简介）连线',
           onPointerDown: (e) => startPortLink(e, node),
         }),
+        !isPlanned ? h('button', {
+          type: 'button',
+          className: 'dshwg-node-add-next',
+          title: '在此节点后新增并连接一个真实会话节点',
+          'aria-label': '添加后续节点',
+          onPointerDown: (e) => e.stopPropagation(),
+          onClick: (e) => {
+            e.stopPropagation()
+            openAddNextNodeModal(node)
+          },
+        }, '+') : null,
         h('div', { className: 'dshwg-node-head' },
-          h('span', { className: 'dshwg-dot', 'data-status': node.status || 'idle' }),
+          h('span', { className: 'dshwg-dot', 'data-status': isPlanned ? 'pending' : (node.status || 'idle') }),
           h('span', { className: 'dshwg-node-title', title: resolveNodeTitle(node) }, resolveNodeTitle(node)),
+          (isExternal || isPlanned) ? h('button', {
+            type: 'button',
+            className: 'dshwg-node-remove',
+            title: isPlanned ? '跳过并移除此待审批草稿节点' : '从当前画布移除此跨项目节点（不影响原项目与原会话）',
+            'aria-label': isPlanned ? '跳过并移除草稿' : '从当前画布移除',
+            onPointerDown: (e) => e.stopPropagation(),
+            onClick: (e) => {
+              e.stopPropagation()
+              if (isPlanned) {
+                store?.runAction({ action: 'reject-node', nodeId: node.id })
+                  .then(() => { if (selectedNodeId === node.id) setSelectedNodeId(null); showToast(`已跳过草稿「${node.title}」`) })
+                  .catch((err) => showToast(String(err?.message ?? err)))
+              } else {
+                handleRemoveExternalNode(node)
+              }
+            },
+          }, '×') : null,
         ),
         h('div', { className: 'dshwg-node-meta' },
+          isPlanned ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, node.reuseNodeId ? '待审批返工' : '待审批') : null,
           isExternal ? h('span', { className: 'dshwg-pill', 'data-tone': 'ext' }, node.sourceWorkspaceTitle) : null,
           isCurrent ? h('span', { className: 'dshwg-pill', 'data-tone': 'ok' }, '当前会话') : null,
-          h('span', { className: 'dshwg-pill', title: '会话角色' }, WSG_ROLE_LABELS[node.role || 'general'] || '通用'),
-          h('span', { className: 'dshwg-pill' }, `${node.provider || 'dsh'}${node.model ? ` · ${node.model}` : ''}`),
+          h('span', { className: 'dshwg-pill', 'data-tone': node.role === 'decision' ? 'run' : (node.role === 'reviewer' ? 'warn' : undefined), title: '会话角色' }, WSG_ROLE_LABELS[node.role || 'general'] || '通用'),
+          isActiveLead ? h('span', { className: 'dshwg-pill', 'data-tone': 'run', title: '当前闭环编排主控节点' }, `闭环主控 · 第 ${activeRun.round}/${activeRun.maxRounds} 轮`) : null,
+          node.orchestrationState === 'waiting_upstream' ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, '等待汇聚') : null,
+          node.orchestrationState === 'pending_handoff' ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, '待交接') : null,
+          node.orchestrationState === 'blocked' ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, '阻塞') : null,
+          h('span', { className: 'dshwg-pill', title: '当前 Agent 与模型' }, resolveNodeModelLabel(node)),
           node.isolation === 'worktree' ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, 'WT') : null,
         ),
-        h('div', { className: 'dshwg-node-actions' },
+        isPlanned && (node.prompt || node.reviewCriteria)
+          ? h('div', { className: 'dshwg-node-prompt-preview', title: node.reviewCriteria || node.prompt }, node.reviewCriteria || node.prompt)
+          : null,
+        isPlanned
+          ? h('div', { className: 'dshwg-node-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dshwg-btn',
+              'data-size': 'xs',
+              'data-variant': 'primary',
+              onClick: (e) => {
+                e.stopPropagation()
+                store?.runAction({ action: 'approve-node', nodeId: node.id })
+                  .then((res) => {
+                    const realId = res?.result?.nodeId
+                    if (realId && selectedNodeId === node.id) setSelectedNodeId(realId)
+                    showToast(`已批准「${node.title}」并升级为真实会话`)
+                  })
+                  .catch((err) => showToast(String(err?.message ?? err)))
+              },
+            }, node.role === 'reviewer' ? '批准挂接' : '批准并执行'),
+            h('button', {
+              type: 'button',
+              className: 'dshwg-btn',
+              'data-size': 'xs',
+              onClick: (e) => {
+                e.stopPropagation()
+                setSelectedEdgeId(null)
+                setSelectedNodeId(node.id)
+              },
+            }, '编辑配置'),
+          )
+          : h('div', { className: 'dshwg-node-actions' },
           node.sessionId ? h('button', {
             type: 'button',
             className: 'dshwg-btn',
@@ -785,6 +1195,53 @@ export function WorkspaceOrchestrationView(props) {
             'data-active': turnsOpen ? 'true' : 'false',
             onClick: (e) => { e.stopPropagation(); handleToggleTurns(node) },
           }, turnsOpen ? '收起轮次' : '展开轮次') : null,
+          (node.orchestrationState === 'pending_handoff' || (node.orchestrationState === 'running' && node.status !== 'running' && ['implementer', 'researcher', 'tester', 'reviewer'].includes(node.role))) ? h('button', {
+            type: 'button',
+            className: 'dshwg-btn',
+            'data-size': 'xs',
+            'data-variant': 'primary',
+            title: '确认本节点已完成，放行推送给下游节点/审查节点',
+            onClick: (e) => {
+              e.stopPropagation()
+              store?.runAction({ action: 'handoff', nodeId: node.id, status: 'done', forceWake: true })
+                .then(() => showToast('已放行交接并触发下游'))
+                .catch((err) => showToast(String(err?.message ?? err)))
+            },
+          }, '放行交接') : null,
+          node.role === 'reviewer' && node.orchestrationState === 'waiting_upstream' ? h('button', {
+            type: 'button',
+            className: 'dshwg-btn',
+            'data-size': 'xs',
+            title: '跳过剩余上游等待，立即唤醒审查节点开始汇总审查',
+            onClick: (e) => {
+              e.stopPropagation()
+              const upstreamEdge = allEdges.find((ed) => ed.to === node.id && ed.kind !== 'feedback')
+              if (!upstreamEdge) { showToast('未找到上游执行节点连线'); return }
+              const upNode = nodesById.get(upstreamEdge.from)
+              store?.runAction({
+                action: 'handoff',
+                nodeId: upstreamEdge.from,
+                status: 'done',
+                summary: upNode?.lastHandoff?.summary || '（用户手动触发立即开始审查）',
+                forceWake: true,
+              })
+                .then(() => showToast('已立即唤醒审查节点'))
+                .catch((err) => showToast(String(err?.message ?? err)))
+            },
+          }, '立即审查') : null,
+          node.role === 'decision' && (!activeRun || ['completed', 'stopped'].includes(activeRun.status)) ? h('button', {
+            type: 'button',
+            className: 'dshwg-btn',
+            'data-size': 'xs',
+            'data-variant': 'primary',
+            title: '以此节点为主决策节点开启闭环编排',
+            onClick: (e) => {
+              e.stopPropagation()
+              store?.runAction({ action: 'start', leadNodeId: node.id, goal: resolveNodeTitle(node) })
+                .then(() => showToast('已开启闭环编排，主决策节点可调用 ws_propose_plan 拆解任务'))
+                .catch((err) => showToast(String(err?.message ?? err)))
+            },
+          }, '启动闭环') : null,
         ),
         turnsOpen ? h('div', {
           className: 'dshwg-turns-rail',
@@ -795,35 +1252,35 @@ export function WorkspaceOrchestrationView(props) {
             ? h('div', { style: { fontSize: '11px', opacity: 0.7 } }, '正在加载轮次…')
             : displayTurns.length === 0
               ? h('div', { style: { fontSize: '11px', opacity: 0.7 } }, '暂无历史轮次')
-              : displayTurns.map((t, idx) => {
-                if (t.__fold) {
+              : displayTurns.map((turnItem, idx) => {
+                if (turnItem.__fold) {
                   return h('button', {
                     key: `fold-${idx}`,
                     type: 'button',
                     className: 'dshwg-btn',
                     'data-size': 'xs',
                     onClick: () => setExpandedMiddle((prev) => ({ ...prev, [node.id]: true })),
-                  }, `展开中间 ${t.__fold} 轮`)
+                  }, `展开中间 ${turnItem.__fold} 轮`)
                 }
-                const pickKey = `${node.sessionId}:${t.turn}`
+                const pickKey = `${node.sessionId}:${turnItem.turn}`
                 const isPicked = Boolean(pickedTurns[pickKey])
-                return h('div', { key: t.turn, className: 'dshwg-turn-chip', 'data-picked': isPicked ? 'true' : 'false' },
+                return h('div', { key: turnItem.turn, className: 'dshwg-turn-chip', 'data-picked': isPicked ? 'true' : 'false' },
                   h('input', {
                     type: 'checkbox',
                     checked: isPicked,
                     title: '勾选用于跨轮次组合新建会话',
-                    onChange: () => togglePickTurn(node, t),
+                    onChange: () => togglePickTurn(node, turnItem),
                   }),
                   h('div', { style: { minWidth: 0, flex: 1 } },
-                    h('div', { style: { fontWeight: 600 } }, `T${t.turn}: ${t.promptPreview || '(空)'}`),
-                    t.responsePreview ? h('div', { style: { opacity: 0.72, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, t.responsePreview) : null,
+                    h('div', { style: { fontWeight: 600 } }, `T${turnItem.turn}: ${turnItem.promptPreview || '(空)'}`),
+                    turnItem.responsePreview ? h('div', { style: { opacity: 0.72, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, turnItem.responsePreview) : null,
                   ),
                   h('button', {
                     type: 'button',
                     className: 'dshwg-btn',
                     'data-size': 'xs',
                     title: '从此轮精确分叉出新会话',
-                    onClick: () => handleForkTurn(node, t),
+                    onClick: () => handleForkTurn(node, turnItem),
                   }, '分叉'),
                 )
               }),
@@ -861,52 +1318,82 @@ export function WorkspaceOrchestrationView(props) {
       ) : null,
       ),
 
-      // Right-side Inspector (hidden in compact right-pane mode unless explicitly selected)
-      (!compact || selectedNode || selectedEdge) && (selectedNode || selectedEdge)
-        ? h(WsgInspector, {
-          node: selectedNode,
-          edge: selectedEdge,
-          nodesById,
-          resolveTitle: resolveNodeTitle,
-          previewText,
-          getSessionsSvc,
-          sessionsSvc,
-          modelDirectories,
-          SessionProvider,
-          renderSlot,
-          childSlotName,
-          useProjection,
-          t,
-          onClose: () => { setSelectedNodeId(null); setSelectedEdgeId(null); setPreviewText('') },
-          onOpenSession: (sid) => openSession?.(sid),
-          pinned: inspectorPinned,
-          onTogglePin: () => setInspectorPinned((v) => !v),
-          onSendPrompt: async (sid, text) => {
-            await store?.sendToSession({ sessionId: sid, text })
-            showToast('消息已发送到目标会话')
-          },
-          onUpdateNodeMeta: (node, patch) => {
-            if (patch?.role) {
-              store?.optimisticUpdate?.((snap) => ({
-                ...snap,
-                nodes: snap.nodes.map((n) => n.id === node.id ? { ...n, role: patch.role } : n),
-              }))
-            }
-            return store?.nodeAction({ action: 'update-meta', nodeId: node.id, patch })
-          },
-          onHideNode: (node) => {
-            store?.nodeAction({ action: 'hide', nodeId: node.id })
-            setSelectedNodeId(null)
-          },
-          onToggleEdgeMode: handleToggleEdgeMode,
-          onUpdateEdge: (edge, patch) => store?.edgeAction({ action: 'update', from: edge.from, to: edge.to, patch }),
-          onSyncEdge: handleSyncEdge,
-          onPreviewEdge: handlePreviewEdge,
-          onDisconnectEdge: (edge) => {
-            store?.edgeAction({ action: 'disconnect', from: edge.from, to: edge.to })
-            setSelectedEdgeId(null)
-          },
-        })
+      // Draggable split resizer + Right-side Inspector
+      (selectedNode || selectedEdge)
+        ? h(React.Fragment, null,
+          selectedNode ? h('div', {
+            className: 'dshwg-resizer',
+            'data-dragging': resizing ? 'true' : 'false',
+            title: '左右拖动调整会话面板宽度（双击恢复默认）',
+            onPointerDown: startResizerDrag,
+            onDoubleClick: () => {
+              setInspectorWidth(480)
+              try { window?.localStorage?.removeItem('dsh.demiurge.wsg.inspectorWidth') } catch { /* ignore */ }
+            },
+          }) : null,
+          h(WsgInspector, {
+            node: selectedNode,
+            edge: selectedEdge,
+            nodesById,
+            resolveTitle: resolveNodeTitle,
+            previewText,
+            getSessionsSvc,
+            sessionsSvc,
+            modelDirectories,
+            refSessionId: currentSessionId || allNodes.find((n) => n.sessionId)?.sessionId || '',
+            SessionProvider,
+            renderSlot,
+            childSlotName,
+            useProjection,
+            t,
+            onClose: () => { setSelectedNodeId(null); setSelectedEdgeId(null); setPreviewText('') },
+            onOpenSession: (sid) => openSession?.(sid),
+            onOpenNativeAside: (sid) => openNativeAside?.(sid),
+            pinned: inspectorPinned,
+            onTogglePin: () => setInspectorPinned((v) => !v),
+            panelWidth: selectedNode ? inspectorWidth : null,
+            onSendPrompt: async (sid, text) => {
+              await store?.sendToSession({ sessionId: sid, text })
+              showToast('消息已发送到目标会话')
+            },
+            onUpdateNodeMeta: (node, patch) => {
+              if (patch?.role) {
+                store?.optimisticUpdate?.((snap) => ({
+                  ...snap,
+                  nodes: snap.nodes.map((n) => n.id === node.id ? { ...n, role: patch.role } : n),
+                }))
+              }
+              return store?.nodeAction({ action: 'update-meta', nodeId: node.id, patch }).catch((e) => showToast(String(e?.message ?? e)))
+            },
+            onHideNode: (node) => {
+              store?.nodeAction({ action: 'hide', nodeId: node.id }).catch((e) => showToast(String(e?.message ?? e)))
+              setSelectedNodeId(null)
+            },
+            onUpdatePlannedNode: async (node, patch) => {
+              await store?.runAction({ action: 'update-planned-node', nodeId: node.id, patch })
+              showToast(`已保存草稿「${patch.title || node.title}」配置`)
+            },
+            onApprovePlannedNode: async (node) => {
+              const res = await store?.runAction({ action: 'approve-node', nodeId: node.id })
+              const realId = res?.result?.nodeId
+              if (realId) setSelectedNodeId(realId)
+              showToast(`已批准「${node.title}」并启动真实会话`)
+            },
+            onRejectPlannedNode: async (node) => {
+              await store?.runAction({ action: 'reject-node', nodeId: node.id })
+              setSelectedNodeId(null)
+              showToast(`已跳过草稿「${node.title}」`)
+            },
+            onToggleEdgeMode: handleToggleEdgeMode,
+            onUpdateEdge: (edge, patch) => store?.edgeAction({ action: 'update', from: edge.from, to: edge.to, patch }).catch((e) => showToast(String(e?.message ?? e))),
+            onSyncEdge: handleSyncEdge,
+            onPreviewEdge: handlePreviewEdge,
+            onDisconnectEdge: (edge) => {
+              store?.edgeAction({ action: 'disconnect', from: edge.from, to: edge.to }).catch((e) => showToast(String(e?.message ?? e)))
+              setSelectedEdgeId(null)
+            },
+          }),
+        )
         : null,
     ),
 
@@ -936,12 +1423,47 @@ export function WorkspaceOrchestrationView(props) {
       projects,
       currentWorkspaceId: activeWorkspaceId,
       nodes: allNodes,
-      defaultUpstreamId: selectedNodeId || (currentSessionId ? `sess:${currentSessionId}` : ''),
-      onClose: () => setShowCreateModal(false),
+      defaultUpstreamId: createPreset?.upstreamId ?? (selectedNodeId || (currentSessionId ? `sess:${currentSessionId}` : '')),
+      defaultRole: createPreset?.role || 'general',
+      defaultPos: createPreset?.pos || null,
+      routingPolicy: snapshot?.routingPolicy || null,
+      modelDirectories,
+      refSessionId: currentSessionId || allNodes.find((n) => n.sessionId)?.sessionId || '',
+      onClose: () => { setShowCreateModal(false); setCreatePreset(null) },
       onCreate: async (payload) => {
         const res = await store?.createSession(payload)
         const count = res?.result?.sessions?.length ?? 1
-        showToast(count > 1 ? `已并发创建 ${count} 个真实对比会话` : '已创建并挂载真实会话')
+        showToast(
+          res?.result?.run
+            ? '已创建真实会话并启用闭环编排'
+            : (count > 1 ? `已并发创建 ${count} 个真实对比会话` : '已创建并挂载真实会话'),
+        )
+      },
+    }) : null,
+    showPlanModal && pendingPlan ? h(WsgPlanApprovalModal, {
+      proposal: pendingPlan,
+      run: activeRun,
+      modelDirectories,
+      refSessionId: currentSessionId || allNodes[0]?.sessionId || '',
+      onClose: () => setShowPlanModal(false),
+      onApprove: async (payload) => {
+        const res = await store?.runAction({ action: 'approve-plan', ...payload })
+        const count = res?.result?.workerNodeIds?.length ?? 0
+        showToast(`已按规划启动 ${count} 个执行节点`)
+      },
+      onReject: async (reason) => {
+        await store?.runAction({ action: 'reject-plan', reason })
+        showToast('已拒绝本次规划')
+      },
+    }) : null,
+    showRoutingModal ? h(WsgRoutingPolicyModal, {
+      policy: snapshot?.routingPolicy || null,
+      modelDirectories,
+      refSessionId: currentSessionId || allNodes.find((n) => n.sessionId)?.sessionId || '',
+      onClose: () => setShowRoutingModal(false),
+      onSave: async (policy) => {
+        await store?.runAction({ action: 'routing-policy', policy })
+        showToast('已保存角色默认路由分层策略')
       },
     }) : null,
   )

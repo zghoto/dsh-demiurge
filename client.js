@@ -3,7 +3,9 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useSyncExternalStore, useState, useEffect, useRef, useMemo, useCallback } = React
+    const { useSyncExternalStore, useState, useEffect, useRef } = React
+    const useMemo = typeof React.useMemo === 'function' ? React.useMemo : (fn) => fn()
+    const useCallback = typeof React.useCallback === 'function' ? React.useCallback : (fn) => fn
     const NS = 'dsh-demiurge'
     const en = {
       'quota.title': 'Account usage',
@@ -258,71 +260,9 @@ window.__ModuleLoader__.load({
       'mcp.toolsEmpty': 'The server returned no tools.',
       'mcp.toolsFrom': 'Tools reported by the {source} definition',
       'mcp.toolsHint': 'Tools reported by this MCP server',
-      'graph.tabLabel': 'Blueprint',
-      'graph.title': 'Delegation Blueprint',
-      'graph.openCanvas': 'Open blueprint',
-      'graph.openAsideHint': 'Open or focus the Delegation Blueprint panel',
-      'graph.noSession': 'Open a conversation to view its delegation blueprint.',
-      'graph.concurrency': 'Concurrency',
-      'graph.maxParallel': 'Max parallel blueprint nodes',
+      'graph.title': 'Orchestration Canvas',
+      'graph.maxParallel': 'Max parallel orchestration nodes',
       'graph.maxParallelHint': 'How many delegated task nodes may run at the same time (1–8, default 3).',
-      'graph.runAll': 'Run blueprint',
-      'graph.addNode': 'Add task',
-      'graph.addChild': 'Add child task',
-      'graph.newTaskTitle': 'New task',
-      'graph.layoutHorizontal': 'Horizontal',
-      'graph.layoutVertical': 'Vertical',
-      'graph.trash': 'Trash',
-      'graph.restore': 'Restore',
-      'graph.rootLabel': 'Main conversation',
-      'graph.status.idle': 'Idle',
-      'graph.status.waiting_deps': 'Waiting',
-      'graph.status.running': 'Running',
-      'graph.status.waiting_user': 'Needs reply',
-      'graph.status.paused': 'Paused',
-      'graph.status.completed': 'Done',
-      'graph.status.failed': 'Failed',
-      'graph.engine.dsh': 'DSH host (continuable)',
-      'graph.edgeBriefHint': 'Dashed edge: budgeted summary (click to switch to full context)',
-      'graph.edgeFullHint': 'Solid edge: full output/context (click to switch to budgeted summary)',
-      'graph.waitingShort': 'Reply',
-      'graph.inbox': 'Inbox',
-      'graph.inboxPending': 'Waiting for your reply',
-      'graph.inboxReplyPlaceholder': 'Type a reply to resume this node…',
-      'graph.reply': 'Reply',
-      'graph.proposalPending': 'Pending approval',
-      'graph.proposalConfirmRun': 'Confirm & run',
-      'graph.proposalConfirm': 'Confirm only',
-      'graph.proposalRetract': 'Retract',
-      'graph.start': 'Start',
-      'graph.resume': 'Resume',
-      'graph.stop': 'Stop',
-      'graph.newVersion': 'New version',
-      'graph.openChat': 'Open chat',
-      'graph.delete': 'Delete',
-      'graph.fieldTitle': 'Title',
-      'graph.fieldRoute': 'Agent route',
-      'graph.fieldModel': 'Model',
-      'graph.fieldPrompt': 'Task instructions',
-      'graph.toggleFlag': 'Toggle flag',
-      'graph.deps': 'Upstream dependencies',
-      'graph.modeBrief': 'Brief',
-      'graph.modeFull': 'Full',
-      'graph.switchMode': 'Toggle',
-      'graph.addDepPlaceholder': 'Add upstream node…',
-      'graph.versions': 'Versions',
-      'graph.noOutput': 'No output yet.',
-      'graph.followUpPlaceholder': 'Send a follow-up to continue this node…',
-      'graph.send': 'Send',
-      'graph.passNote': 'Pass note to another node',
-      'graph.noteTargetPlaceholder': 'Select target node…',
-      'graph.wantReply': 'Auto-reply',
-      'graph.notePlaceholder': 'Write a note (steers if running, wakes if idle)…',
-      'graph.sendNote': 'Pass note',
-      'graph.nodesUnit': 'node(s)',
-      'graph.tool.delegate': 'Delegated task',
-      'graph.tool.propose': 'Blueprint proposal',
-      'graph.tool.note': 'Node note',
     }
     const zh = {
       'quota.title': '账号额度',
@@ -577,71 +517,9 @@ window.__ModuleLoader__.load({
       'mcp.toolsEmpty': '该服务没有返回任何工具。',
       'mcp.toolsFrom': '工具清单来自 {source} 来源定义',
       'mcp.toolsHint': '该 MCP 服务上报的工具',
-      'graph.tabLabel': '委派图谱',
-      'graph.title': '可视化委派蓝图',
-      'graph.openCanvas': '查看蓝图',
-      'graph.openAsideHint': '打开或定位右侧可视化委派蓝图面板',
-      'graph.noSession': '请先打开一个对话以查看它的委派蓝图。',
-      'graph.concurrency': '并发',
-      'graph.maxParallel': '蓝图最大并发节点数',
+      'graph.title': '编排画布并发控制',
+      'graph.maxParallel': '最大并发编排节点数',
       'graph.maxParallelHint': '同一时间最多并行运行的委派任务节点数（1–8，默认 3）。',
-      'graph.runAll': '运行蓝图',
-      'graph.addNode': '新建任务',
-      'graph.addChild': '新增子节点',
-      'graph.newTaskTitle': '新任务节点',
-      'graph.layoutHorizontal': '横排',
-      'graph.layoutVertical': '竖排',
-      'graph.trash': '回收站',
-      'graph.restore': '恢复',
-      'graph.rootLabel': '主对话',
-      'graph.status.idle': '未开始',
-      'graph.status.waiting_deps': '等待前置',
-      'graph.status.running': '运行中',
-      'graph.status.waiting_user': '等你回复',
-      'graph.status.paused': '已暂停',
-      'graph.status.completed': '已完成',
-      'graph.status.failed': '失败',
-      'graph.engine.dsh': 'DSH 宿主原生（可续聊）',
-      'graph.edgeBriefHint': '虚线：仅传递预算摘要（点击切换为实线全文）',
-      'graph.edgeFullHint': '实线：传递完整输出/上下文（点击切换为虚线摘要）',
-      'graph.waitingShort': '等你',
-      'graph.inbox': '收件箱',
-      'graph.inboxPending': '等待你的回复',
-      'graph.inboxReplyPlaceholder': '输入回复并继续该节点…',
-      'graph.reply': '回复',
-      'graph.proposalPending': '待确认方案',
-      'graph.proposalConfirmRun': '确认并运行',
-      'graph.proposalConfirm': '仅确认入图',
-      'graph.proposalRetract': '撤回',
-      'graph.start': '启动',
-      'graph.resume': '继续',
-      'graph.stop': '停止',
-      'graph.newVersion': '开新版本',
-      'graph.openChat': '打开对话',
-      'graph.delete': '删除',
-      'graph.fieldTitle': '节点标题',
-      'graph.fieldRoute': '委派路由（Agent）',
-      'graph.fieldModel': '模型',
-      'graph.fieldPrompt': '任务指令',
-      'graph.toggleFlag': '切换标记',
-      'graph.deps': '上游依赖连线',
-      'graph.modeBrief': '摘要',
-      'graph.modeFull': '全文',
-      'graph.switchMode': '切换虚/实',
-      'graph.addDepPlaceholder': '添加上游依赖节点…',
-      'graph.versions': '版本记录',
-      'graph.noOutput': '暂无输出。',
-      'graph.followUpPlaceholder': '输入追问以续聊该节点…',
-      'graph.send': '发送',
-      'graph.passNote': '跨节点递纸条',
-      'graph.noteTargetPlaceholder': '选择接收节点…',
-      'graph.wantReply': '完成后回传',
-      'graph.notePlaceholder': '写一张纸条（在跑会实时插话，空闲会唤醒）…',
-      'graph.sendNote': '递纸条',
-      'graph.nodesUnit': '个节点',
-      'graph.tool.delegate': '委派任务',
-      'graph.tool.propose': '蓝图规划方案',
-      'graph.tool.note': '跨节点纸条',
     }
 
     // The settings page is drawn with the Host's own settings metrics and
@@ -662,7 +540,7 @@ window.__ModuleLoader__.load({
 @media (hover:hover){.dshbb-tab:hover{color:var(--dsw-alias-label-primary)}}
 .dshbb-tab[aria-selected=true]{background:var(--dsw-alias-settings-card-fill);color:var(--dsw-alias-label-primary);box-shadow:0 0 0 .5px var(--dsw-alias-border-l4)}
 .dshbb-strip{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
-.dshbb-item{display:grid;gap:2px;min-width:168px;padding:8px 12px;text-align:start;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsh-alias-bg-layer-1);color:inherit;font:inherit;cursor:pointer}
+.dshbb-item{display:grid;gap:2px;min-width:168px;padding:8px 12px;text-align:start;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;cursor:pointer}
 @media (hover:hover){.dshbb-item:hover{background:var(--dsw-alias-interactive-bg-hover)}}
 .dshbb-item[aria-current=true]{border-color:var(--dsw-alias-state-business-primary);box-shadow:inset 0 0 0 .5px var(--dsw-alias-state-business-primary)}
 .dshbb-itemWrap{position:relative;display:flex;min-width:168px}
@@ -683,13 +561,12 @@ button.dshbb-cardHead{cursor:pointer}
 .dshbb-chip{display:inline-flex;align-items:center;padding:2px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:999px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .dshbb-chip[data-tone=ok]{color:var(--dsw-alias-state-success-primary)}
 .dshbb-chip[data-tone=warn]{color:var(--dsw-alias-state-error-primary)}
-.dshbb-path{font-family:var(--ds-font-family-code,monospace);font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);word-break:break-all}
+.dshbb-path{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);word-break:break-all}
 .dshbb-group{display:flex;flex-direction:column;gap:12px}
 .dshbb-groupTitle{margin:0;font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .dshbb-field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .dshbb-label{font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .dshbb-hint{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
-.dshbb-value{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary)}
 .dshbb-input{box-sizing:border-box;width:100%;height:32px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px}
 .dshbb-input:focus{border-color:var(--dsw-alias-state-business-primary);outline:none}
 .dshbb-input::placeholder{color:var(--dsw-alias-label-dimmed)}
@@ -703,7 +580,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 .dshbb-agentTemplate{display:flex;flex-direction:column;gap:4px;padding:10px 14px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
 .dshbb-agentTemplateHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .dshbb-link{font-size:12px;line-height:18px;color:var(--dsw-alias-state-business-primary);text-decoration:underline}
-.dshbb-code{font-family:var(--ds-font-family-code,monospace);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.dshbb-code{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .dshbb-agentDetails{display:flex;flex-direction:column;gap:4px}
 .dshbb-checkbox{width:16px;height:16px;accent-color:var(--dsw-alias-state-business-primary);cursor:pointer}
 .dshbb-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:36px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);font:inherit;font-size:14px;line-height:22px;cursor:pointer}
@@ -732,7 +609,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 .dshbb-switch input:checked~.dshbb-switchTrack{background:var(--dsw-alias-state-business-primary)}
 .dshbb-switch input:checked~.dshbb-switchThumb{transform:translateX(14px)}
 .dshbb-switch input:disabled~.dshbb-switchTrack{opacity:.5}
-.dshbb-modelName{font-family:var(--ds-font-family-code,monospace);font-size:13px;line-height:20px}
+.dshbb-modelName{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:13px;line-height:20px}
 .dshbb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
 .dshbb-mcpList{display:flex;flex-direction:column;gap:10px}
 .dshbb-mcpRow{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 14px;border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill)}
@@ -743,7 +620,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 .dshbb-mcpMove{display:inline-flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:22px;cursor:pointer}
 @media (hover:hover){.dshbb-mcpMove:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
 .dshbb-mcpMove:disabled{opacity:.3;cursor:default}
-.dshbb-mcpName{font-family:var(--ds-font-family-code,monospace);font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary)}
+.dshbb-mcpName{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary)}
 .dshbb-mcpMeta{display:flex;gap:6px;flex-wrap:wrap;min-width:0;max-width:100%;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere;word-break:break-word}
 .dshbb-mcpMeta>span{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 .dshbb-mcpAgents{display:flex;flex-wrap:wrap;gap:6px}
@@ -772,7 +649,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 .dshbb-mcpToolsArrow[data-open=true]{transform:rotate(180deg)}
 .dshbb-mcpToolsStatus{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
 .dshbb-mcpToolsPanel{display:flex;flex-wrap:wrap;gap:5px;max-height:240px;overflow:auto;box-sizing:border-box;width:100%;padding:6px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1)}
-.dshbb-mcpToolChip{display:inline-flex;align-items:center;max-width:100%;padding:2px 7px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-settings-card-fill);color:var(--dsw-alias-label-secondary);font-family:var(--ds-font-family-code,monospace);font-size:11px;line-height:16px;overflow-wrap:anywhere;word-break:break-word}
+.dshbb-mcpToolChip{display:inline-flex;align-items:center;max-width:100%;padding:2px 7px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-settings-card-fill);color:var(--dsw-alias-label-secondary);font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:11px;line-height:16px;overflow-wrap:anywhere;word-break:break-word}
 .dshbb-mcpToolNote{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
 .dshbb-mcpSource{display:inline-flex;align-items:center;padding:1px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:999px;background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}`
     const ensureStyle = () => {
@@ -798,53 +675,54 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     const snapshots = new Map()
     const DEFAULT_QUOTA_PROVIDER = 'codex-native'
     let wanted = DEFAULT_QUOTA_PROVIDER
-    let inFlight = null
+    const inFlightByProvider = new Map()
     let timer = null
     const listeners = new Set()
-    const getSnapshot = () => snapshots.get(wanted) ?? null
+    const getSnapshotFor = (provider) => snapshots.get(provider || DEFAULT_QUOTA_PROVIDER) ?? null
     const getServerSnapshot = () => null
     const notify = () => { for (const listener of [...listeners]) listener() }
     const refresh = (provider = wanted) => {
-      if (inFlight !== null) return inFlight
+      const target = typeof provider === 'string' && provider.length > 0 ? provider : wanted
+      const active = inFlightByProvider.get(target)
+      if (active) return active
       if (typeof window.fetch !== 'function') return Promise.resolve()
-      inFlight = (async () => {
+      const promise = (async () => {
         try {
-          const response = await window.fetch(`/api/backend-bridge/quota?provider=${encodeURIComponent(provider)}`, {
+          const response = await window.fetch(`/api/backend-bridge/quota?provider=${encodeURIComponent(target)}`, {
             cache: 'no-store',
             credentials: 'same-origin',
           })
           if (!response.ok) return
           const next = await response.json()
           if (next && typeof next === 'object') {
-            snapshots.set(next.providerId ?? provider, next)
-            if ((next.providerId ?? provider) === wanted) notify()
+            const key = next.providerId ?? target
+            snapshots.set(key, next)
+            if (key !== target) snapshots.set(target, next)
+            notify()
           }
         } catch {
           // Keep the last snapshot; a temporary disconnect must not blank the badge.
         } finally {
-          inFlight = null
+          if (inFlightByProvider.get(target) === promise) inFlightByProvider.delete(target)
         }
       })()
-      return inFlight
+      inFlightByProvider.set(target, promise)
+      return promise
     }
-    // Called during render: idempotent, and after the first load the snapshot is
-    // already present so no second request is made for the same route.
     const wantProvider = (provider) => {
-      if (provider === wanted) return
+      if (typeof provider !== 'string' || provider.length === 0) return
       wanted = provider
-      notify()
-      refresh(provider)
+      void refresh(provider)
     }
-    const onVisibility = () => { if (document.visibilityState === 'visible') refresh() }
-    // The event object would land in `provider` and ask for an account that
-    // does not exist, while holding the in-flight slot a real refresh needs.
-    const onFocus = () => { refresh() }
+    const onVisibility = () => { if (document.visibilityState === 'visible') void refresh(wanted) }
+    const onFocus = () => { void refresh(wanted) }
     const start = () => {
       if (timer !== null) return
-      timer = setInterval(refresh, 30_000)
+      timer = setInterval(() => { void refresh(wanted) }, 30_000)
+      timer?.unref?.()
       window.addEventListener('focus', onFocus)
       document.addEventListener('visibilitychange', onVisibility)
-      refresh()
+      void refresh(wanted)
     }
     const stop = () => {
       if (timer === null) return
@@ -925,10 +803,12 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     }
 
     function QuotaBadge({ provider, t }) {
-      // The selected route decides which account is read; without a projection
-      // the badge falls back to the one subscription route this build knows.
-      if (typeof provider === 'string' && provider.length > 0) wantProvider(provider)
-      const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
+      const targetProvider = typeof provider === 'string' && provider.length > 0 ? provider : DEFAULT_QUOTA_PROVIDER
+      useEffect(() => {
+        wantProvider(targetProvider)
+      }, [targetProvider])
+      const getProviderSnapshot = useCallback(() => getSnapshotFor(targetProvider), [targetProvider])
+      const snapshot = useSyncExternalStore(subscribe, getProviderSnapshot, getServerSnapshot)
       if (!snapshot) return null
       // Two windows for Codex/MiniMax (5h, 7d); OpenCode Go adds the monthly one.
       const windows = [snapshot.primary, snapshot.secondary, snapshot.tertiary].filter(Boolean)
@@ -1260,6 +1140,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 
     const EMPTY_SUBAGENTS = { list: [], status: 'idle', error: '', detail: {} }
     const subagentSnapshots = new Map()
+    const subagentInFlight = new Map()
     const subagentListeners = new Set()
     const notifySubagents = () => { for (const listener of [...subagentListeners]) listener() }
     const subagentSnapshot = (sessionId) => subagentSnapshots.get(sessionId) ?? EMPTY_SUBAGENTS
@@ -1268,27 +1149,42 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       notifySubagents()
     }
     const loadSubagents = async (sessionId) => {
-      if (typeof window.fetch !== 'function') return
-      try {
-        const response = await window.fetch(`/api/backend-bridge/subagents?sessionId=${encodeURIComponent(sessionId)}`, {
-          cache: 'no-store',
-          credentials: 'same-origin',
-        })
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        const payload = await response.json()
-        setSubagents(sessionId, {
-          list: Array.isArray(payload?.subagents) ? payload.subagents : [],
-          status: 'ready',
-          error: '',
-        })
-      } catch (error) {
-        // Keep the last list; a temporary disconnect must not blank the panel.
-        setSubagents(sessionId, { status: 'error', error: error?.message ?? String(error) })
-      }
+      if (!sessionId || typeof window.fetch !== 'function') return
+      const existing = subagentInFlight.get(sessionId)
+      if (existing) return existing
+      const promise = (async () => {
+        try {
+          const response = await window.fetch(`/api/backend-bridge/subagents?sessionId=${encodeURIComponent(sessionId)}`, {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          })
+          if (!response.ok) throw new Error(`HTTP ${response.status}`)
+          const payload = await response.json()
+          const nextList = Array.isArray(payload?.subagents) ? payload.subagents : []
+          const prev = subagentSnapshot(sessionId)
+          if (prev.status === 'ready' && prev.error === '' && JSON.stringify(prev.list) === JSON.stringify(nextList)) {
+            return
+          }
+          setSubagents(sessionId, {
+            list: nextList,
+            status: 'ready',
+            error: '',
+          })
+        } catch (error) {
+          // Keep the last list; a temporary disconnect must not blank the panel.
+          setSubagents(sessionId, { status: 'error', error: error?.message ?? String(error) })
+        } finally {
+          if (subagentInFlight.get(sessionId) === promise) subagentInFlight.delete(sessionId)
+        }
+      })()
+      subagentInFlight.set(sessionId, promise)
+      return promise
     }
     const loadSubagentDetail = async (sessionId, id) => {
-      const detail = { ...subagentSnapshot(sessionId).detail, [id]: { status: 'loading', updates: [], reason: null } }
-      setSubagents(sessionId, { detail })
+      setSubagents(sessionId, {
+        detail: { ...subagentSnapshot(sessionId).detail, [id]: { status: 'loading', updates: [], reason: null } },
+      })
+      let nextEntry
       try {
         const response = await window.fetch(`/api/backend-bridge/subagents?sessionId=${encodeURIComponent(sessionId)}&id=${encodeURIComponent(id)}`, {
           cache: 'no-store',
@@ -1297,26 +1193,29 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         const payload = await response.json()
         const transcript = payload?.transcript ?? {}
-        detail[id] = transcript.available === true
+        nextEntry = transcript.available === true
           ? { status: 'ready', updates: Array.isArray(transcript.updates) ? transcript.updates : [], reason: null }
           : { status: 'unavailable', updates: [], reason: typeof transcript.reason === 'string' ? transcript.reason : 'unknown' }
       } catch {
-        detail[id] = { status: 'unavailable', updates: [], reason: 'request-failed' }
+        nextEntry = { status: 'unavailable', updates: [], reason: 'request-failed' }
       }
-      setSubagents(sessionId, { detail: { ...detail } })
+      // Merge against the latest snapshot so concurrent detail fetches never overwrite each other.
+      setSubagents(sessionId, {
+        detail: { ...subagentSnapshot(sessionId).detail, [id]: nextEntry },
+      })
     }
-    const subscribeSubagents = (sessionId, listener) => {
+    const subscribeSubagents = (listener) => {
       subagentListeners.add(listener)
-      if (subagentListeners.size === 1) void loadSubagents(sessionId)
       return () => { subagentListeners.delete(listener) }
     }
 
     function SubagentPanel(props = {}) {
       const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
       const t = typeof props.t === 'function' ? props.t : (key) => key
+      const getSubagentSnap = useCallback(() => subagentSnapshot(sessionId), [sessionId])
       const snapshot = useSyncExternalStore(
-        (listener) => subscribeSubagents(sessionId, listener),
-        () => subagentSnapshot(sessionId),
+        subscribeSubagents,
+        getSubagentSnap,
         () => EMPTY_SUBAGENTS,
       )
       const [expandedId, setExpandedId] = useState(null)
@@ -1471,6 +1370,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     // calls the host's own model selection, so the session keeps its history.
 
     let agents = null
+    let nativeCatalogGroups = []
     let nativeProviderId = null
     // null until a payload arrives; false when the Host could not read its own
     // model catalog, which must not be reported as "unregistered".
@@ -1496,6 +1396,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           const payload = await response.json()
           if (!payload || typeof payload !== 'object') throw new Error('invalid agents response')
           agents = Array.isArray(payload.agents) ? payload.agents : []
+          if (Array.isArray(payload.nativeGroups)) nativeCatalogGroups = payload.nativeGroups
           if (typeof payload.nativeProviderId === 'string') nativeProviderId = payload.nativeProviderId
           if (typeof payload.catalog === 'boolean') catalogReadable = payload.catalog
           agentsStatus = 'ready'
@@ -1570,17 +1471,14 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       ?? (model?.reasoningEfforts ?? []).map((id) => ({ id, name: id }))
     const findModel = (models, provider, id) => models.find((model) => model.provider === provider && model.id === id)
 
-    function UnifiedModelSelector({ sessionId, directory, load, select, useProjection, t, locked }) {
+    function UnifiedModelSelector({ directory, load, select, useProjection, t, locked }) {
       const list = useSyncExternalStore(subscribeAgents, () => agents, () => null)
       const agentsState = useSyncExternalStore(subscribeAgents, () => agentsStatus, () => 'idle')
-      const agentsFailure = useSyncExternalStore(subscribeAgents, () => agentsError, () => '')
       const disabledModels = useSyncExternalStore(subscribeVisibility, () => modelVisibility, () => EMPTY_VISIBILITY)
       const modelOrders = useSyncExternalStore(subscribeVisibility, () => modelOrderState, () => EMPTY_VISIBILITY)
-      const state = useSyncExternalStore(
-        (listener) => directory.subscribe(listener),
-        () => directory.getSnapshot(),
-        () => directory.getSnapshot(),
-      )
+      const subscribeDir = useCallback((listener) => directory.subscribe(listener), [directory])
+      const getDirSnap = useCallback(() => directory.getSnapshot(), [directory])
+      const state = useSyncExternalStore(subscribeDir, getDirSnap, getDirSnap)
       const selection = useProjection('modelSelection')
       const [open, setOpen] = useState(false)
       const [pane, setPane] = useState('agents')
@@ -1907,7 +1805,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                   ? h('div', null,
                     catalogLoading ? statusLine(t('agents.loading')) : null,
                     state.error ? statusLine(state.error, () => Promise.resolve(load()).catch(() => {})) : null,
-                    (state.failures ?? []).map((failure) => statusLine(`${failure.name}: ${failure.message}`)),
+                    (state.failures ?? []).map((failure, idx) => h(React.Fragment, { key: `${failure.name || 'fail'}-${idx}` }, statusLine(`${failure.name}: ${failure.message}`))),
                     catalogReady && visibleNativeGroups.length === 0 ? statusLine(t('agents.noModels')) : null,
                     visibleNativeGroups.map((group) => h('div', { key: group.id },
                       h('div', { style: { padding: '7px 7px 2px', fontSize: 12, lineHeight: '18px', fontWeight: 500, color: 'var(--dsw-alias-label-secondary, #64748b)' } }, group.name),
@@ -2016,11 +1914,9 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     // route runs in. Everything writes through the same revision-fenced form.
     function BackendBridgeSettingsPage({ form, t }) {
       ensureStyle()
-      const snapshot = useSyncExternalStore(
-        (listener) => form.subscribe(listener),
-        () => form.getSnapshot(),
-        () => form.getSnapshot(),
-      )
+      const subscribeForm = useCallback((listener) => form.subscribe(listener), [form])
+      const getFormSnap = useCallback(() => form.getSnapshot(), [form])
+      const snapshot = useSyncExternalStore(subscribeForm, getFormSnap, getFormSnap)
       const [draft, setDraft] = useState([])
       const [codex, setCodex] = useState(emptyCodex)
       const [selected, setSelected] = useState(CODEX_PROVIDER)
@@ -2050,6 +1946,8 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const [modelDisabled, setModelDisabled] = useState({})
       const [modelOrder, setModelOrder] = useState({})
       const [openModels, setOpenModels] = useState({})
+      const [effortsTextDraft, setEffortsTextDraft] = useState({})
+      const [agentTextDraft, setAgentTextDraft] = useState({})
       const [tab, setTab] = useState('providers')
       const [mcp, setMcp] = useState(null)
       const [mcpStatus, setMcpStatus] = useState('idle')
@@ -2078,6 +1976,11 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         setModelDisabled(snapshot.value?.modelDisabled ?? {})
         setModelOrder(snapshot.value?.modelOrder ?? {})
         setMcpOrder(Array.isArray(snapshot.value?.mcpOrder) ? snapshot.value.mcpOrder : [])
+        const rawParallel = Number(snapshot.value?.graphMaxParallel)
+        setGraphMaxParallel(Number.isFinite(rawParallel) ? Math.max(1, Math.min(8, Math.round(rawParallel))) : 3)
+        setGraphParallelEdited(false)
+        setEffortsTextDraft({})
+        setAgentTextDraft({})
         setDraftRevision(snapshot.revision)
       }, [accepted, dirty, snapshot.revision])
 
@@ -2742,18 +2645,35 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           h('option', { value: 'no' }, t('models.no')))))
         }
         if (can('reasoningEfforts')) {
+          const effortKey = `${provider}\u0000${row.id}`
+          const effortValue = Object.prototype.hasOwnProperty.call(effortsTextDraft, effortKey)
+            ? effortsTextDraft[effortKey]
+            : (override.reasoningEfforts ?? []).join(',')
           fields.push(field(t('models.efforts'), h('input', {
-            value: (override.reasoningEfforts ?? []).join(','),
+            value: effortValue,
             placeholder: (row.official?.reasoningEfforts ?? []).join(',') || t('models.officialNone'),
             disabled: saving,
             className: 'dshbb-input',
-            onChange: (event) => setOverride(provider, row.id, 'reasoningEfforts',
-              event.target.value.split(',').map((id) => id.trim()).filter((id) => id.length > 0)),
+            onChange: (event) => {
+              const raw = event.target.value
+              setEffortsTextDraft((prev) => ({ ...prev, [effortKey]: raw }))
+              setOverride(provider, row.id, 'reasoningEfforts',
+                raw.split(',').map((id) => id.trim()).filter((id) => id.length > 0))
+            },
+            onBlur: () => {
+              setEffortsTextDraft((prev) => {
+                if (!Object.prototype.hasOwnProperty.call(prev, effortKey)) return prev
+                const next = { ...prev }
+                delete next[effortKey]
+                return next
+              })
+            },
           })))
         }
         // One line per model: a caret that opens the parameters, the name, and
         // the switch that decides whether the picker offers the model at all.
         return h('div', {
+          key: `${provider}/${row.id}`,
           'data-model-row': `${provider}/${row.id}`,
           'data-model-active': active ? 'true' : 'false',
           className: 'dshbb-modelRow',
@@ -3573,7 +3493,10 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             statusCard(agent, template, templateLoginHint),
             card('basics', t('providers.basics'), h('div', { className: 'dshbb-grid' },
               textField(t('settings.name'), agent.name, (value) => updateAgent(agentIndex, { name: value })),
-              textField(t('settings.id'), agent.id, (value) => updateAgent(agentIndex, { id: value })),
+              textField(t('settings.id'), agent.id, (value) => {
+                updateAgent(agentIndex, { id: value })
+                setSelected(value)
+              }),
               h('label', { className: 'dshbb-toggle', style: { gridColumn: '1 / -1' } },
                 h('span', { className: 'dshbb-field' },
                   h('span', { className: 'dshbb-label' }, t('providers.enabled')),
@@ -3588,11 +3511,34 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 })))),
             card(`env:${agent.id}`, t('providers.environment'), h('div', { className: 'dshbb-group' },
               textField(t('settings.command'), agent.command, (value) => updateAgent(agentIndex, { command: value }), t('providers.binHint')),
-              areaField(t('settings.args'), textLines(agent.args), (value) => updateAgent(agentIndex, { args: parseLines(value) }), 2),
-              areaField(t('settings.env'), Object.entries(agent.env ?? {}).map(([key, entry]) => `${key}=${entry}`).join('\n'),
-                (value) => updateAgent(agentIndex, { env: parseEnv(value) }), 3),
-              areaField(t('settings.models'), (agent.models ?? []).map((model) => [model.id, model.name ?? '', (model.reasoningEfforts ?? []).join(',')].join('|')).join('\n'),
-                (value) => updateAgent(agentIndex, { models: parseModels(value) }), 3, t('providers.modelsHint'))),
+              areaField(
+                t('settings.args'),
+                agentTextDraft[`${agentIndex}:args`] ?? textLines(agent.args),
+                (value) => {
+                  setAgentTextDraft((prev) => ({ ...prev, [`${agentIndex}:args`]: value }))
+                  updateAgent(agentIndex, { args: parseLines(value) })
+                },
+                2,
+              ),
+              areaField(
+                t('settings.env'),
+                agentTextDraft[`${agentIndex}:env`] ?? Object.entries(agent.env ?? {}).map(([key, entry]) => `${key}=${entry}`).join('\n'),
+                (value) => {
+                  setAgentTextDraft((prev) => ({ ...prev, [`${agentIndex}:env`]: value }))
+                  updateAgent(agentIndex, { env: parseEnv(value) })
+                },
+                3,
+              ),
+              areaField(
+                t('settings.models'),
+                agentTextDraft[`${agentIndex}:models`] ?? (agent.models ?? []).map((model) => [model.id, model.name ?? '', (model.reasoningEfforts ?? []).join(',')].join('|')).join('\n'),
+                (value) => {
+                  setAgentTextDraft((prev) => ({ ...prev, [`${agentIndex}:models`]: value }))
+                  updateAgent(agentIndex, { models: parseModels(value) })
+                },
+                3,
+                t('providers.modelsHint'),
+              )),
             agent.command || '—'))
         })()
 
@@ -3632,7 +3578,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           providerStrip,
           codex.enabled && nativeEdited ? h('p', { className: 'dshbb-hint', role: 'status' }, t('providers.saveFirst')) : null,
           activeId === nativeId ? codexPane : agentPane,
-          modelsPane(activeId),
+          activeId ? modelsPane(activeId) : null,
           card('blueprint-concurrency', t('graph.title'), h('div', { className: 'dshbb-grid' },
             field(t('graph.maxParallel'), h('select', {
               className: 'dshbb-input',
@@ -3864,7 +3810,8 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     }
     .dshwg-node {
       position: absolute;
-      width: 248px;
+      box-sizing: border-box;
+      width: 268px;
       border-radius: 12px;
       border: 1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.24));
       background: var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1, #fff));
@@ -3891,6 +3838,26 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     .dshwg-node[data-external="true"] {
       border-style: dashed;
       border-color: var(--dsw-alias-state-business-primary, rgba(124,58,237,.5));
+    }
+    .dshwg-node[data-planned="true"] {
+      border-style: dashed;
+      border-color: var(--dsw-alias-state-warning-primary, #d97706);
+      background: var(--dsw-alias-bg-layer-2, #fffbeb);
+      box-shadow: 0 0 0 1px rgba(217,119,6,.16), 0 4px 12px rgba(217,119,6,.08);
+    }
+    .dshwg-node-prompt-preview {
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--dsw-alias-label-secondary, #64748b);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+    .dshwg-dot[data-status="pending"] {
+      background: var(--dsw-alias-state-warning-primary, #d97706);
+      box-shadow: 0 0 0 3px rgba(217,119,6,.18);
     }
     .dshwg-node-head {
       display: flex;
@@ -3921,6 +3888,28 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .dshwg-node-remove {
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      margin: -2px -4px -2px 0;
+      padding: 0;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--dsw-alias-label-tertiary, #94a3b8);
+      font-size: 15px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background .12s ease, color .12s ease;
+    }
+    .dshwg-node-remove:hover {
+      background: var(--dsw-alias-state-error-tertiary, rgba(220,38,38,.12));
+      color: var(--dsw-alias-state-error-primary, #dc2626);
+    }
     .dshwg-node-meta {
       display: flex;
       flex-wrap: wrap;
@@ -3938,7 +3927,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     }
     .dshwg-port {
       position: absolute;
-      top: 56px;
+      top: 50%;
       width: 12px;
       height: 12px;
       box-sizing: border-box;
@@ -3956,6 +3945,40 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     }
     .dshwg-port[data-side="left"] { left: -6px; }
     .dshwg-port[data-side="right"] { right: -6px; }
+    .dshwg-node-add-next {
+      position: absolute;
+      right: -28px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.32));
+      background: var(--dsw-alias-bg-base, #fff);
+      color: var(--dsw-alias-label-secondary, #475569);
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 4;
+      opacity: 0.72;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      transition: opacity .12s ease, transform .12s ease, background .12s ease, color .12s ease, border-color .12s ease;
+    }
+    .dshwg-node:hover .dshwg-node-add-next,
+    .dshwg-node-add-next:hover {
+      opacity: 1;
+    }
+    .dshwg-node-add-next:hover {
+      transform: translateY(-50%) scale(1.12);
+      border-color: var(--dsw-alias-brand-primary, #4d6bfe);
+      background: var(--dsw-alias-brand-primary, #4d6bfe);
+      color: #fff;
+    }
     .dshwg-edge-pill {
       position: absolute;
       transform: translate(-50%, -50%);
@@ -3981,8 +4004,24 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary, #4d6bfe));
       color: var(--dsw-alias-label-on-color, #fff);
     }
+    .dshwg-edge-pill[data-kind="feedback"] {
+      border-color: var(--dsw-alias-state-warn-primary, #d97706);
+      background: var(--dsw-alias-state-warn-tertiary, rgba(217,119,6,.12));
+      color: var(--dsw-alias-state-warn-label, #b45309);
+    }
     .dshwg-edge-pill[data-state="stale"] {
       border-color: var(--dsw-alias-state-warn-primary, #d97706);
+    }
+    .dshwg-runbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-bottom: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.18));
+      background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.04));
+      font-size: 12px;
+      z-index: 5;
     }
     .dshwg-edge-pill-act {
       border: none;
@@ -4039,6 +4078,32 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       overflow: hidden;
       gap: 0;
       background: var(--dsw-alias-bg-base, #fff);
+      border-left: none;
+    }
+    .dshwg-resizer {
+      width: 6px;
+      flex-shrink: 0;
+      cursor: col-resize;
+      position: relative;
+      background: transparent;
+      z-index: 15;
+      touch-action: none;
+    }
+    .dshwg-resizer::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 2px;
+      width: 1px;
+      background: var(--dsw-alias-border-l4, rgba(127,127,127,.22));
+      transition: width .12s ease, background .12s ease, left .12s ease;
+    }
+    .dshwg-resizer:hover::before,
+    .dshwg-resizer[data-dragging="true"]::before {
+      left: 1px;
+      width: 3px;
+      background: var(--dsw-alias-brand-primary, #4d6bfe);
     }
     .dshwg-inspector-head {
       padding: 8px 12px;
@@ -4054,12 +4119,6 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       position: relative;
       z-index: 20;
       overflow: visible;
-    }
-    .dshwg-inspector-controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
     }
     .dshwg-inspector-chat {
       flex: 1;
@@ -4158,6 +4217,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       border: 1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.2));
       background: var(--dsw-alias-bg-base, #fff);
       color: var(--dsw-alias-label-primary, inherit);
+      font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
       font-size: 11px;
       line-height: 1.45;
       white-space: pre-wrap;
@@ -4260,6 +4320,50 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       document.head.appendChild(style)
     }
 
+    // ── workspace-graph/error-boundary.js ──
+    // Shared error reporting & React error boundary for Workspace Graph views.
+    // Placed before modals.js & canvas.js in build.mjs to prevent forward-reference TDZ issues.
+
+    function reportClientError(seat, error) {
+      try {
+        if (typeof window === 'undefined' || typeof window.fetch !== 'function') return
+        void window.fetch('/api/backend-bridge/client-error', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            seat: String(seat || 'workspace-graph').slice(0, 120),
+            message: String(error?.message ?? error).slice(0, 600),
+            stack: String(error?.stack ?? '').slice(0, 1200),
+          }),
+        }).catch(() => {})
+      } catch { /* reporting must never throw */ }
+    }
+
+    const WsgBaseComponent = (typeof React !== 'undefined' && React && React.Component) ? React.Component : class {}
+
+    class WsgErrorBoundary extends WsgBaseComponent {
+      constructor(props) {
+        super(props)
+        this.state = { error: null }
+      }
+      static getDerivedStateFromError(error) {
+        return { error }
+      }
+      componentDidCatch(error) {
+        reportClientError(this.props?.seat || 'workspace-graph-render', error)
+      }
+      render() {
+        if (this.state?.error) {
+          return h('div', { style: { padding: '16px', fontSize: '12px', color: 'var(--dsw-alias-state-error-primary, #dc2626)' } },
+            h('div', { style: { fontWeight: 600, marginBottom: '6px' } }, `编排画布渲染异常：${String(this.state.error?.message ?? this.state.error)}`),
+            h('button', { type: 'button', className: 'dshwg-btn', onClick: () => this.setState({ error: null }) }, '重试'),
+          )
+        }
+        return this.props?.children ?? null
+      }
+    }
+
     // ── workspace-graph/store.js ──
     // Browser store for Workspace Graph v2 (`/api/backend-bridge/ws-graph*`).
     // Subscribes via SSE keyed by `workspaceId` with exponential backoff reconnect.
@@ -4272,6 +4376,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 
     const wsgStores = new Map()
     let wsgProjectsCache = { at: 0, items: [] }
+    let wsgProjectsInFlight = null
     let wsgPreferredWorkspaceId = null
     const wsgPrefListeners = new Set()
 
@@ -4290,10 +4395,15 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     }
 
     async function wsgFetchJson(url, opts = {}) {
+      const { headers: customHeaders, ...rest } = opts
+      const method = String(rest.method || 'GET').toUpperCase()
+      const baseHeaders = method === 'GET' || method === 'HEAD'
+        ? {}
+        : { 'content-type': 'application/json' }
       const res = await window.fetch(url, {
         credentials: 'same-origin',
-        headers: { 'content-type': 'application/json', ...(opts.headers ?? {}) },
-        ...opts,
+        ...rest,
+        headers: { ...baseHeaders, ...(customHeaders ?? {}) },
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`)
@@ -4304,11 +4414,17 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       if (!force && wsgProjectsCache.items.length > 0 && Date.now() - wsgProjectsCache.at < 15_000) {
         return wsgProjectsCache.items
       }
+      if (!force && wsgProjectsInFlight) return wsgProjectsInFlight
       const url = force ? '/api/backend-bridge/ws-graph/projects?force=1' : '/api/backend-bridge/ws-graph/projects'
-      const data = await wsgFetchJson(url, { method: 'GET' })
-      const items = Array.isArray(data?.projects) ? data.projects : []
-      wsgProjectsCache = { at: Date.now(), items }
-      return items
+      const promise = wsgFetchJson(url, { method: 'GET' }).then((data) => {
+        const items = Array.isArray(data?.projects) ? data.projects : []
+        wsgProjectsCache = { at: Date.now(), items }
+        return items
+      }).finally(() => {
+        if (wsgProjectsInFlight === promise) wsgProjectsInFlight = null
+      })
+      if (!force) wsgProjectsInFlight = promise
+      return promise
     }
 
     async function fetchSessionTurns(sessionId) {
@@ -4331,9 +4447,9 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         for (const fn of [...listeners]) fn()
       }
 
-      const applySnapshot = (snapshot) => {
+      const applySnapshot = (snapshot, { force = false } = {}) => {
         if (!snapshot || typeof snapshot !== 'object') return
-        if (state.snapshot && Number(snapshot.rev) < Number(state.snapshot.rev)) return
+        if (!force && state.snapshot && Number(snapshot.rev) < Number(state.snapshot.rev)) return
         state = { status: 'ready', error: '', snapshot }
         emit()
       }
@@ -4346,10 +4462,12 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         }
         try {
           const snap = await wsgFetchJson(`/api/backend-bridge/ws-graph?workspaceId=${encodeURIComponent(key)}`, { method: 'GET' })
-          applySnapshot(snap)
+          applySnapshot(snap, { force: true })
         } catch (error) {
-          state = { ...state, status: 'error', error: String(error?.message ?? error) }
-          emit()
+          if (!state.snapshot) {
+            state = { ...state, status: 'error', error: String(error?.message ?? error) }
+            emit()
+          }
         }
       }
 
@@ -4383,23 +4501,35 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         }
       }
 
-      const post = async (path, body) => {
-        const data = await wsgFetchJson(path, {
-          method: 'POST',
-          body: JSON.stringify({ workspaceId: key, ...body }),
-        })
-        if (data?.snapshot) applySnapshot(data.snapshot)
-        return data
+      const post = async (path, body, rollbackSnapshot = null) => {
+        try {
+          const data = await wsgFetchJson(path, {
+            method: 'POST',
+            body: JSON.stringify({ workspaceId: key, ...body }),
+          })
+          if (data?.snapshot) applySnapshot(data.snapshot)
+          return data
+        } catch (error) {
+          if (rollbackSnapshot) {
+            state = { ...state, snapshot: rollbackSnapshot }
+            emit()
+            void load()
+          }
+          throw error
+        }
       }
 
       // Apply instant local snapshot mutations for zero-latency dragging, edge toggle & delete.
       const optimisticUpdate = (updater) => {
-        if (!state.snapshot) return
-        const nextSnap = updater(state.snapshot)
+        if (!state.snapshot) return null
+        const prev = state.snapshot
+        const nextSnap = updater(prev)
         if (nextSnap) {
           state = { ...state, snapshot: nextSnap }
           emit()
+          return prev
         }
+        return null
       }
 
       store = {
@@ -4418,27 +4548,29 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         reload: load,
         optimisticUpdate,
         nodeAction: (payload) => {
+          let prev = null
           if (payload?.action === 'move' && Number.isFinite(payload.x) && Number.isFinite(payload.y)) {
-            optimisticUpdate((snap) => ({
+            prev = optimisticUpdate((snap) => ({
               ...snap,
               nodes: snap.nodes.map((n) => n.id === payload.nodeId ? { ...n, x: Math.round(payload.x), y: Math.round(payload.y), pinnedPosition: true } : n),
             }))
           } else if (payload?.action === 'hide') {
-            optimisticUpdate((snap) => ({
+            prev = optimisticUpdate((snap) => ({
               ...snap,
               nodes: snap.nodes.map((n) => n.id === payload.nodeId ? { ...n, hiddenOnCanvas: true } : n),
             }))
           }
-          return post('/api/backend-bridge/ws-graph/node', payload)
+          return post('/api/backend-bridge/ws-graph/node', payload, prev)
         },
         edgeAction: (payload) => {
+          let prev = null
           if (payload?.action === 'disconnect') {
-            optimisticUpdate((snap) => ({
+            prev = optimisticUpdate((snap) => ({
               ...snap,
               edges: snap.edges.filter((e) => !(e.from === payload.from && e.to === payload.to)),
             }))
           } else if (payload?.action === 'toggle-mode') {
-            optimisticUpdate((snap) => ({
+            prev = optimisticUpdate((snap) => ({
               ...snap,
               edges: snap.edges.map((e) => {
                 if (!(e.from === payload.from && e.to === payload.to)) return e
@@ -4449,16 +4581,493 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               }),
             }))
           }
-          return post('/api/backend-bridge/ws-graph/edge', payload)
+          return post('/api/backend-bridge/ws-graph/edge', payload, prev)
         },
         createSession: (payload) => post('/api/backend-bridge/ws-graph/session/create', payload),
         sendToSession: (payload) => post('/api/backend-bridge/ws-graph/session/send', payload),
         forkTurn: (payload) => post('/api/backend-bridge/ws-graph/turns/fork', payload),
         composeTurns: (payload) => post('/api/backend-bridge/ws-graph/turns/compose', payload),
+        runAction: (payload) => post('/api/backend-bridge/ws-graph/run', payload),
       }
 
       wsgStores.set(key, store)
       return store
+    }
+
+    // ── workspace-graph/agent-picker.js ──
+    // Shared Agent Provider + Model cascading dropdown selector for Workspace Graph modals.
+    //
+    // Reads directly from the plugin's registered agent registry (`/api/backend-bridge/agents`),
+    // DSH's live `modelDirectories` store, and settings-page visibility/order overrides so
+    // modal dropdowns always stay 100% in sync with the composer's UnifiedModelSelector.
+
+    const WSG_PICKER_NOOP_SUBSCRIBE = () => () => {}
+    const WSG_PICKER_EMPTY_DIR_SNAP = { groups: [] }
+
+    function wsgOrderModels(provider, models, modelOrders) {
+      const order = modelOrders?.[provider]
+      if (!Array.isArray(order) || order.length === 0) return models
+      const rank = new Map(order.map((id, index) => [id, index]))
+      return [...models].sort((a, b) => (rank.get(a.id) ?? order.length) - (rank.get(b.id) ?? order.length))
+    }
+
+    /**
+     * Subscribe to the registered agent providers (DSH host + Codex native + ACP agents)
+     * and their enabled/ordered models.
+     */
+    function useWsgAgentCatalog(modelDirectories, refSessionId) {
+      const agentList = useSyncExternalStore(subscribeAgents, () => agents, () => null)
+      const backendNativeGroups = useSyncExternalStore(subscribeAgents, () => nativeCatalogGroups, () => [])
+      const disabledModels = useSyncExternalStore(subscribeVisibility, () => modelVisibility, () => EMPTY_VISIBILITY)
+      const modelOrders = useSyncExternalStore(subscribeVisibility, () => modelOrderState, () => EMPTY_VISIBILITY)
+
+      const dirObj = useMemo(() => {
+        if (!modelDirectories || typeof modelDirectories.directoryFor !== 'function' || !refSessionId) return null
+        try { return modelDirectories.directoryFor(refSessionId) ?? null } catch { return null }
+      }, [modelDirectories, refSessionId])
+
+      const subscribeDir = useCallback((listener) => (
+        dirObj?.store?.subscribe ? dirObj.store.subscribe(listener) : WSG_PICKER_NOOP_SUBSCRIBE(listener)
+      ), [dirObj])
+      const getDirSnap = useCallback(() => (
+        dirObj?.store?.getSnapshot ? (dirObj.store.getSnapshot() ?? WSG_PICKER_EMPTY_DIR_SNAP) : WSG_PICKER_EMPTY_DIR_SNAP
+      ), [dirObj])
+      const dirState = useSyncExternalStore(subscribeDir, getDirSnap, getDirSnap)
+
+      useEffect(() => {
+        void loadAgents()
+        void loadModelVisibility()
+        if (dirObj && typeof dirObj.load === 'function') {
+          Promise.resolve(dirObj.load()).catch(() => {})
+        }
+      }, [dirObj])
+
+      return useMemo(() => {
+        const externalRaw = Array.isArray(agentList) ? agentList : []
+        const externalIds = new Set([nativeProviderId, ...externalRaw.map((a) => a.provider)].filter(Boolean))
+        const isDisabled = (prov, id) => (disabledModels?.[prov] ?? []).includes(id)
+
+        // Merge DSH host native groups from live `modelDirectories` first, falling back to `/api/backend-bridge/agents`.
+        const dirGroups = Array.isArray(dirState?.groups) ? dirState.groups : []
+        const rawNativeSource = dirGroups.length > 0 ? dirGroups : (Array.isArray(backendNativeGroups) ? backendNativeGroups : [])
+        const nativeGroups = rawNativeSource
+          .filter((g) => g?.id && !externalIds.has(g.id))
+          .map((g) => ({
+            id: g.id,
+            name: g.name || g.id,
+            models: wsgOrderModels(
+              g.id,
+              (g.models ?? []).filter((m) => m?.id && !isDisabled(g.id, m.id)).map((m) => ({ id: m.id, name: m.name || m.id })),
+              modelOrders,
+            ),
+          }))
+          .filter((g) => g.models.length > 0)
+
+        const nativeProviderSet = new Set(nativeGroups.map((g) => g.id))
+
+        const externalAgents = externalRaw.map((agent) => {
+          const dirMatch = dirGroups.find((g) => g?.id === agent.provider)
+          const sourceModels = (agent.models?.length ? agent.models : (dirMatch?.models ?? []))
+          const filtered = wsgOrderModels(
+            agent.provider,
+            sourceModels.filter((m) => m?.id && !isDisabled(agent.provider, m.id)).map((m) => ({ id: m.id, name: m.name || m.id })),
+            modelOrders,
+          )
+          return {
+            key: agent.provider,
+            provider: agent.provider,
+            label: agent.label || agent.provider,
+            isDsh: false,
+            models: filtered,
+          }
+        })
+
+        const providers = [
+          {
+            key: 'dsh',
+            provider: 'dsh',
+            label: 'DSH 宿主本体',
+            isDsh: true,
+            nativeGroups,
+            models: nativeGroups.flatMap((g) => g.models.map((m) => ({
+              id: `${g.id}::${m.id}`,
+              rawProvider: g.id,
+              rawModel: m.id,
+              groupName: g.name,
+              name: m.name,
+            }))),
+          },
+          ...externalAgents,
+        ]
+
+        return {
+          providers,
+          nativeGroups,
+          nativeProviderSet,
+          externalIds,
+        }
+      }, [agentList, backendNativeGroups, dirState, disabledModels, modelOrders])
+    }
+
+    /**
+     * Cascading Agent Provider + Model dropdown pair.
+     *
+     * Props:
+     *   - catalog: result of `useWsgAgentCatalog(...)`
+     *   - provider: current provider id ('dsh' | native provider id like 'xing' | external agent id like 'codex-native')
+     *   - model: current model id (or '' / null)
+     *   - onChange: ({ provider, model }) => void
+     *   - layout: 'labeled' (two `.dshwg-field` columns) | 'compact' (inline `.dshwg-select` pair)
+     *   - disabled: boolean
+     */
+    function WsgAgentModelSelect({
+      catalog,
+      provider,
+      model,
+      onChange,
+      layout = 'labeled',
+      disabled = false,
+    }) {
+      const providers = catalog?.providers ?? []
+      const nativeProviderSet = catalog?.nativeProviderSet ?? new Set()
+      const rawProvider = String(provider || 'dsh').trim() || 'dsh'
+      const rawModel = String(model || '').trim()
+
+      // Resolve which top-level Agent Provider option is selected.
+      const isNativeSubProvider = rawProvider !== 'dsh' && nativeProviderSet.has(rawProvider)
+      const selectedAgentKey = isNativeSubProvider ? 'dsh' : rawProvider
+      const matchedAgent = providers.find((p) => p.key === selectedAgentKey) || null
+      const isDshSelected = selectedAgentKey === 'dsh'
+
+      // Current value for the Model <select>.
+      const selectedModelValue = isDshSelected
+        ? (isNativeSubProvider && rawModel ? `${rawProvider}::${rawModel}` : '')
+        : rawModel
+
+      // Detect if current value is not in the active model options (preserve custom/legacy value safely).
+      const hasCurrentModelOption = !selectedModelValue || (
+        isDshSelected
+          ? (matchedAgent?.nativeGroups ?? []).some((g) => g.id === rawProvider && g.models.some((m) => m.id === rawModel))
+          : (matchedAgent?.models ?? []).some((m) => m.id === rawModel)
+      )
+
+      const handleAgentChange = (nextKey) => {
+        if (nextKey === 'dsh') {
+          onChange({ provider: 'dsh', model: '' })
+          return
+        }
+        const target = providers.find((p) => p.key === nextKey)
+        const firstModel = target?.models?.[0]?.id ?? ''
+        onChange({ provider: nextKey, model: firstModel })
+      }
+
+      const handleModelChange = (nextVal) => {
+        if (isDshSelected) {
+          if (!nextVal) {
+            onChange({ provider: 'dsh', model: '' })
+            return
+          }
+          const sep = nextVal.indexOf('::')
+          if (sep > 0) {
+            onChange({ provider: nextVal.slice(0, sep), model: nextVal.slice(sep + 2) })
+          } else {
+            onChange({ provider: 'dsh', model: nextVal })
+          }
+          return
+        }
+        onChange({ provider: selectedAgentKey, model: nextVal })
+      }
+
+      const selectClass = layout === 'compact' ? 'dshwg-select' : 'dshwg-input'
+      const compactStyle = layout === 'compact' ? { flex: 1, minWidth: 0, height: '26px', maxWidth: 'none' } : undefined
+
+      const agentSelect = h('select', {
+        className: selectClass,
+        style: compactStyle,
+        value: selectedAgentKey,
+        disabled,
+        'aria-label': '智能体提供方',
+        title: '智能体提供方',
+        onChange: (e) => handleAgentChange(e.target.value),
+      },
+      providers.map((p) => h('option', { key: p.key, value: p.key }, p.label)),
+      !matchedAgent ? h('option', { value: selectedAgentKey }, `${selectedAgentKey}（自定义）`) : null,
+      )
+
+      const modelOptions = isDshSelected
+        ? [
+            h('option', { key: '__default__', value: '' }, '跟随 DSH 默认模型'),
+            ...(matchedAgent?.nativeGroups ?? []).map((g) => h('optgroup', { key: g.id, label: g.name },
+              g.models.map((m) => h('option', { key: `${g.id}::${m.id}`, value: `${g.id}::${m.id}` }, m.name)),
+            )),
+          ]
+        : [
+            h('option', { key: '__default__', value: '' }, matchedAgent?.models?.length ? '使用该智能体默认模型' : '默认模型（暂无缓存列表）'),
+            ...(matchedAgent?.models ?? []).map((m) => h('option', { key: m.id, value: m.id }, m.name)),
+          ]
+
+      const modelSelect = h('select', {
+        className: selectClass,
+        style: compactStyle,
+        value: selectedModelValue,
+        disabled,
+        'aria-label': '模型',
+        title: '模型',
+        onChange: (e) => handleModelChange(e.target.value),
+      },
+      ...modelOptions,
+      !hasCurrentModelOption ? h('option', { value: selectedModelValue }, isDshSelected ? `${rawProvider} · ${rawModel}` : rawModel) : null,
+      )
+
+      if (layout === 'compact') {
+        return h('div', { style: { display: 'flex', gap: '6px', flex: 1, minWidth: 0 } },
+          agentSelect,
+          modelSelect,
+        )
+      }
+
+      return h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+        h('div', { className: 'dshwg-field', style: { flex: 1, minWidth: '140px' } },
+          h('label', null, '智能体提供方'),
+          agentSelect,
+        ),
+        h('div', { className: 'dshwg-field', style: { flex: 1, minWidth: '140px' } },
+          h('label', null, '模型'),
+          modelSelect,
+        ),
+      )
+    }
+
+    // ── workspace-graph/plan-drawer.js ──
+    // Plan proposal approval modal for closed-loop orchestration (`ws_propose_plan`).
+    // Lets the user inspect, edit (title / role / provider / model / worktree / prompt),
+    // add/remove workers, and approve-to-launch in one click.
+
+    const WSG_WORKER_ROLES = [
+      ['implementer', '实现'],
+      ['researcher', '调研'],
+      ['tester', '测试'],
+    ]
+
+    function WsgPlanApprovalModal({ proposal, run, modelDirectories, refSessionId, onClose, onApprove, onReject }) {
+      const agentCatalog = useWsgAgentCatalog(modelDirectories, refSessionId)
+      const workerSeqRef = useRef((proposal?.workers?.length ?? 0) + 1)
+      const [workers, setWorkers] = useState(() => (proposal?.workers || []).map((w) => ({ ...w })))
+      const [reviewerEnabled, setReviewerEnabled] = useState(() => Boolean(proposal?.reviewer))
+      const [reviewer, setReviewer] = useState(() => ({
+        title: proposal?.reviewer?.title || '审查节点',
+        provider: proposal?.reviewer?.provider || 'dsh',
+        model: proposal?.reviewer?.model || '',
+        criteria: proposal?.reviewer?.criteria || '核对全部上游执行节点的产出、运行验证并给出 approve 或 request_changes 裁决。',
+        contextMode: proposal?.reviewer?.contextMode || 'full',
+        reuseNodeId: proposal?.reviewer?.reuseNodeId || null,
+      }))
+      const [busy, setBusy] = useState(false)
+      const [err, setErr] = useState('')
+
+      useEffect(() => {
+        setWorkers((proposal?.workers || []).map((w) => ({ ...w })))
+        workerSeqRef.current = (proposal?.workers?.length ?? 0) + 1
+        setReviewerEnabled(Boolean(proposal?.reviewer))
+        setReviewer({
+          title: proposal?.reviewer?.title || '审查节点',
+          provider: proposal?.reviewer?.provider || 'dsh',
+          model: proposal?.reviewer?.model || '',
+          criteria: proposal?.reviewer?.criteria || '核对全部上游执行节点的产出、运行验证并给出 approve 或 request_changes 裁决。',
+          contextMode: proposal?.reviewer?.contextMode || 'full',
+          reuseNodeId: proposal?.reviewer?.reuseNodeId || null,
+        })
+        setErr('')
+      }, [proposal?.id])
+
+      useEffect(() => {
+        const onKeyDown = (e) => {
+          if (e.key === 'Escape' && !busy) onClose()
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+      }, [busy, onClose])
+
+      const updateWorker = (idx, patch) => {
+        setWorkers((prev) => prev.map((w, i) => (i === idx ? { ...w, ...patch } : w)))
+      }
+
+      const removeWorker = (idx) => {
+        setWorkers((prev) => prev.filter((_, i) => i !== idx))
+      }
+
+      const addWorker = () => {
+        const seq = workerSeqRef.current++
+        setWorkers((prev) => [
+          ...prev,
+          {
+            tempId: `W${seq}`,
+            reuseNodeId: null,
+            title: `执行节点 ${seq}`,
+            role: 'implementer',
+            provider: 'dsh',
+            model: '',
+            isolation: 'shared',
+            prompt: '',
+            contextMode: 'brief',
+          },
+        ])
+      }
+
+      const handleApprove = async () => {
+        if (workers.length === 0) {
+          setErr('至少需要保留 1 个执行节点')
+          return
+        }
+        setBusy(true)
+        setErr('')
+        try {
+          await onApprove({
+            proposalId: proposal.id,
+            workers: workers.map((w) => ({
+              ...w,
+              model: w.model && String(w.model).trim() ? String(w.model).trim() : null,
+            })),
+            reviewer: reviewerEnabled
+              ? {
+                  ...reviewer,
+                  model: reviewer.model && String(reviewer.model).trim() ? String(reviewer.model).trim() : null,
+                }
+              : null,
+          })
+          onClose()
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const handleReject = async () => {
+        setBusy(true)
+        try {
+          await onReject('用户在审批面板拒绝了本次规划')
+          onClose()
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      return h('div', { className: 'dshwg-modal-backdrop', role: 'dialog', 'aria-modal': 'true', onClick: () => { if (!busy) onClose() } },
+        h('div', { className: 'dshwg-modal', style: { width: 'min(680px, 96%)' }, onClick: (e) => e.stopPropagation() },
+          h('div', { className: 'dshwg-modal-head' },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+              h('h3', null, `主决策规划草案 · 第 ${run?.round ?? 1}/${run?.maxRounds ?? 3} 轮`),
+              h('span', { className: 'dshwg-pill', 'data-tone': 'run' }, `${workers.length} 个执行节点`),
+            ),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-variant': 'ghost', disabled: busy, onClick: onClose }, '稍后处理'),
+          ),
+          proposal?.rationale
+            ? h('div', { style: { fontSize: '12px', lineHeight: 1.5, padding: '8px 10px', borderRadius: '8px', background: 'var(--dsw-alias-bg-layer-2, rgba(127,127,127,.06))' } },
+              h('strong', null, '拆解思路：'),
+              proposal.rationale,
+            )
+            : null,
+          h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' } },
+              h('span', { style: { fontSize: '12px', fontWeight: 600 } }, '执行节点列表（批准后自动创建真实会话并连线）'),
+              h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: addWorker }, '+ 增加执行节点'),
+            ),
+            workers.map((w, idx) => h('div', { key: `${w.tempId}-${idx}`, className: 'dshwg-list-item', style: { flexDirection: 'column', alignItems: 'stretch', gap: '6px' } },
+              h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
+                h('span', { className: 'dshwg-pill', 'data-tone': w.reuseNodeId ? 'warn' : 'run' }, w.reuseNodeId ? '复用返工' : w.tempId),
+                h('input', {
+                  className: 'dshwg-input',
+                  style: { flex: 1, minWidth: '140px', padding: '4px 8px' },
+                  value: w.title,
+                  onChange: (e) => updateWorker(idx, { title: e.target.value }),
+                  placeholder: '节点标题',
+                }),
+                h('select', {
+                  className: 'dshwg-select',
+                  style: { height: '26px' },
+                  value: w.role || 'implementer',
+                  onChange: (e) => updateWorker(idx, { role: e.target.value }),
+                }, WSG_WORKER_ROLES.map(([k, v]) => h('option', { key: k, value: k }, v))),
+                h('select', {
+                  className: 'dshwg-select',
+                  style: { height: '26px' },
+                  value: w.isolation || 'shared',
+                  onChange: (e) => updateWorker(idx, { isolation: e.target.value }),
+                },
+                h('option', { value: 'shared' }, '共享目录'),
+                h('option', { value: 'worktree' }, 'Worktree 隔离'),
+                ),
+                h('button', {
+                  type: 'button',
+                  className: 'dshwg-btn',
+                  'data-size': 'xs',
+                  'data-variant': 'ghost',
+                  onClick: () => removeWorker(idx),
+                }, '移除'),
+              ),
+              h(WsgAgentModelSelect, {
+                catalog: agentCatalog,
+                provider: w.provider || 'dsh',
+                model: w.model || '',
+                layout: 'compact',
+                disabled: busy,
+                onChange: (next) => updateWorker(idx, next),
+              }),
+              h('textarea', {
+                className: 'dshwg-textarea',
+                style: { minHeight: '52px' },
+                value: w.prompt || '',
+                onChange: (e) => updateWorker(idx, { prompt: e.target.value }),
+                placeholder: '分配给该执行节点的具体任务指令…',
+              }),
+            )),
+          ),
+          h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px', paddingTop: '6px', borderTop: '1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.18))' } },
+            h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600 } },
+              h('input', { type: 'checkbox', checked: reviewerEnabled, onChange: (e) => setReviewerEnabled(e.target.checked) }),
+              '启用汇总审查节点（全部执行节点完成后自动汇聚唤醒，审查完毕回流主决策节点）',
+            ),
+            reviewerEnabled ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+              h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center' } },
+                h('input', {
+                  className: 'dshwg-input',
+                  style: { flex: 1, padding: '4px 8px' },
+                  value: reviewer.title,
+                  onChange: (e) => setReviewer((r) => ({ ...r, title: e.target.value })),
+                  placeholder: '审查节点标题',
+                }),
+                h('div', { style: { flex: 2, display: 'flex', minWidth: 0 } },
+                  h(WsgAgentModelSelect, {
+                    catalog: agentCatalog,
+                    provider: reviewer.provider || 'dsh',
+                    model: reviewer.model || '',
+                    layout: 'compact',
+                    disabled: busy,
+                    onChange: (next) => setReviewer((r) => ({ ...r, ...next })),
+                  }),
+                ),
+              ),
+              h('textarea', {
+                className: 'dshwg-textarea',
+                style: { minHeight: '48px' },
+                value: reviewer.criteria,
+                onChange: (e) => setReviewer((r) => ({ ...r, criteria: e.target.value })),
+                placeholder: '审查验收标准…',
+              }),
+            ) : null,
+          ),
+          err ? h('div', { style: { color: 'var(--dsw-alias-state-error-primary, #dc2626)', fontSize: '12px' } }, err) : null,
+          h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px' } },
+            h('button', { type: 'button', className: 'dshwg-btn', disabled: busy, onClick: handleReject }, '拒绝规划'),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', disabled: busy, onClick: handleApprove },
+              busy ? '正在创建并启动…' : '批准并一键创建启动',
+            ),
+          ),
+        ),
+      )
     }
 
     // ── workspace-graph/modals.js ──
@@ -4466,6 +5075,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 
     const WSG_ROLES = [
       ['general', '通用'],
+      ['decision', '主决策'],
       ['architect', '架构'],
       ['implementer', '实现'],
       ['reviewer', '审查'],
@@ -4531,10 +5141,19 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
      * Reuses DSH's own `SessionProvider` + `sidebar.chat.conversation` slot so the
      * right panel looks, streams, and accepts prompts identically to a native tab.
      */
-    function WsgEmbeddedModelSelector({ sessionId, modelDirectories, useProjection, t, fallbackSelection }) {
+    const NOOP_HOOK_OBJ = () => ({})
+    const NOOP_HOOK_CONV = () => ({ activeTargets: new Set() })
+    const NOOP_HOOK_UNDEF = () => undefined
+
+    function WsgEmbeddedModelSelector({ sessionId, modelDirectories, useProjection, t, fallbackProvider, fallbackModel }) {
       const directoryObj = useMemo(() => {
         try { return modelDirectories?.directoryFor?.(sessionId) ?? null } catch { return null }
       }, [modelDirectories, sessionId])
+      const fallbackSelection = useMemo(() => (
+        (fallbackProvider || fallbackModel)
+          ? { provider: fallbackProvider || undefined, model: fallbackModel || undefined }
+          : undefined
+      ), [fallbackProvider, fallbackModel])
       // `useProjection` is only provided in session-scoped slots; in the root `main`
       // canvas panel fall back cleanly to the node's live provider/model metadata.
       const safeUseProjection = useMemo(() => (
@@ -4580,13 +5199,16 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       renderFactorySlot,
       openWorkspace,
     }) {
-      const session = typeof useSession === 'function' ? useSession((v) => v) : {}
-      const conversation = typeof useConversation === 'function' ? useConversation((v) => v) : { activeTargets: new Set() }
+      const useSessionHook = typeof useSession === 'function' ? useSession : NOOP_HOOK_OBJ
+      const useConversationHook = typeof useConversation === 'function' ? useConversation : NOOP_HOOK_CONV
+      const useSessionsHook = typeof useSessions === 'function' ? useSessions : NOOP_HOOK_UNDEF
+      const session = useSessionHook((v) => v) || {}
+      const conversation = useConversationHook((v) => v) || { activeTargets: new Set() }
       const active = (conversation?.activeTargets?.size ?? 0) > 0
         || (!session?.blank && !session?.awaitingFirstTurn)
         || Boolean(session?.running)
       const shellPhase = active ? 'active' : (session?.promptAttempted ? 'engaging' : 'blank')
-      const summaryBlank = typeof useSessions === 'function' ? useSessions((s) => s?.byId?.[sessionId]?.blank) : undefined
+      const summaryBlank = useSessionsHook((s) => s?.byId?.[sessionId]?.blank)
       const settling = (shellPhase === 'blank' && session?.openState === 'loading' && summaryBlank !== true)
       const hero = shellPhase === 'blank' && (session?.openState === 'open' || summaryBlank === true)
       const phase = settling ? 'settling' : (hero ? 'hero' : 'active')
@@ -4605,13 +5227,16 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     function WsgEmbeddedHostChat({ sessionId, getSessionsSvc, sessionsSvc, SessionProvider, renderSlot, childSlotName, onFallback }) {
       const [refState, setRefState] = useState({ status: 'loading', reference: null, error: '' })
       const svc = (typeof getSessionsSvc === 'function' ? getSessionsSvc() : null) || sessionsSvc
+      const renderSlotRef = useRef(renderSlot)
+      renderSlotRef.current = renderSlot
+      const hasRenderSlot = typeof renderSlot === 'function'
 
       useEffect(() => {
         if (!sessionId) {
           setRefState({ status: 'empty', reference: null, error: '' })
           return undefined
         }
-        if (!svc || typeof svc.retain !== 'function' || !SessionProvider || typeof renderSlot !== 'function') {
+        if (!svc || typeof svc.retain !== 'function' || !SessionProvider || !hasRenderSlot) {
           setRefState({ status: 'unavailable', reference: null, error: '当前宿主未暴露嵌入式会话插槽' })
           return undefined
         }
@@ -4641,7 +5266,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           try { ac?.abort?.() } catch { /* ignore */ }
           try { ref?.release?.() } catch { /* ignore */ }
         }
-      }, [sessionId, svc, SessionProvider, renderSlot])
+      }, [sessionId, svc, SessionProvider, hasRenderSlot])
 
       if (refState.status === 'loading') {
         return h('div', { className: 'dshwg-empty' }, '正在加载宿主实时会话…')
@@ -4652,7 +5277,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 
       return h(WsgErrorBoundary, null,
         h(SessionProvider, { session: refState.reference },
-          renderSlot(childSlotName || 'demiurge.ws.conversation', {}),
+          renderSlotRef.current(childSlotName || 'demiurge.ws.conversation', {}),
         ),
       )
     }
@@ -4662,7 +5287,13 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const q = query.trim().toLowerCase()
       const otherProjects = (projects || []).filter((p) => p.workspaceId !== currentWorkspaceId)
 
-      return h('div', { className: 'dshwg-modal-backdrop', onClick: onClose },
+      useEffect(() => {
+        const onKeyDown = (e) => { if (e.key === 'Escape') onClose() }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+      }, [onClose])
+
+      return h('div', { className: 'dshwg-modal-backdrop', role: 'dialog', 'aria-modal': 'true', onClick: onClose },
         h('div', { className: 'dshwg-modal', onClick: (e) => e.stopPropagation() },
           h('div', { className: 'dshwg-modal-head' },
             h('h3', null, '引入跨项目会话节点'),
@@ -4682,7 +5313,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               )
               if (hits.length === 0) return null
               return h('div', { key: proj.workspaceId, style: { display: 'flex', flexDirection: 'column', gap: '5px' } },
-                h('div', { style: { fontSize: '12px', fontWeight: 650, color: '#7c3aed' } }, `${proj.title} (${hits.length})`),
+                h('div', { style: { fontSize: '12px', fontWeight: 650, color: 'var(--dsw-alias-brand-text, var(--dsw-alias-brand-primary, #4d6bfe))' } }, `${proj.title} (${hits.length})`),
                 hits.slice(0, 12).map((s) => h('div', { key: s.sessionId, className: 'dshwg-list-item' },
                   h('div', { style: { minWidth: 0, flex: 1 } },
                     h('div', { style: { fontWeight: 600, fontSize: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, s.title),
@@ -4696,47 +5327,95 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                     onClick: () => onAdd(proj, s),
                   }, '引入到画布'),
                 )),
+                hits.length > 12 ? h('div', { style: { fontSize: '11px', opacity: 0.65, paddingLeft: '4px' } }, `还有 ${hits.length - 12} 个会话，可输入关键词筛选…`) : null,
               )
             }),
         ),
       )
     }
 
-    function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, defaultUpstreamId, onClose, onCreate }) {
+    function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, defaultUpstreamId, defaultRole = 'general', defaultPos = null, routingPolicy, modelDirectories, refSessionId, onClose, onCreate }) {
+      const agentCatalog = useWsgAgentCatalog(modelDirectories, refSessionId)
+      const initialSlot = routingPolicy
+        ? (defaultRole === 'decision'
+          ? routingPolicy.decision
+          : defaultRole === 'reviewer'
+            ? routingPolicy.reviewer
+            : (['implementer', 'researcher', 'tester'].includes(defaultRole) ? routingPolicy.worker : null))
+        : null
       const [title, setTitle] = useState('')
       const [prompt, setPrompt] = useState('')
       const [targetWorkspaceId, setTargetWorkspaceId] = useState(currentWorkspaceId || '')
-      const [role, setRole] = useState('general')
+      const [role, setRole] = useState(defaultRole || 'general')
+      const [startClosedLoop, setStartClosedLoop] = useState(true)
+      const [maxRounds, setMaxRounds] = useState(3)
       const [isolation, setIsolation] = useState('shared')
       const [fanOut, setFanOut] = useState(false)
-      const [provider, setProvider] = useState('dsh')
-      const [model, setModel] = useState('')
-      const [fanOutSpec, setFanOutSpec] = useState('dsh\ncodex-native')
+      const [provider, setProvider] = useState(initialSlot?.provider || 'dsh')
+      const [model, setModel] = useState(initialSlot?.model || '')
+      const routeTouchedRef = useRef(false)
+      const [fanOutRows, setFanOutRows] = useState(() => [
+        { id: 1, provider: 'dsh', model: '' },
+        { id: 2, provider: nativeProviderId || 'codex-native', model: '' },
+      ])
+      const fanOutSeqRef = useRef(3)
       const [upstreamId, setUpstreamId] = useState(defaultUpstreamId || '')
       const [upstreamMode, setUpstreamMode] = useState('brief')
       const [busy, setBusy] = useState(false)
       const [err, setErr] = useState('')
+
+      useEffect(() => {
+        const onKeyDown = (e) => { if (e.key === 'Escape' && !busy) onClose() }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+      }, [busy, onClose])
+
+      const updateFanOutRow = (id, patch) => {
+        setFanOutRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)))
+      }
+      const removeFanOutRow = (id) => {
+        setFanOutRows((prev) => (prev.length > 1 ? prev.filter((r) => r.id !== id) : prev))
+      }
+      const addFanOutRow = () => {
+        const registered = agentCatalog.providers || []
+        const nextAgent = registered[fanOutRows.length % Math.max(1, registered.length)]
+        const nextProv = nextAgent?.key || 'dsh'
+        const nextModel = nextProv !== 'dsh' ? (nextAgent?.models?.[0]?.id ?? '') : ''
+        setFanOutRows((prev) => [...prev, { id: fanOutSeqRef.current++, provider: nextProv, model: nextModel }])
+      }
+
+      const labelForRoute = (prov, mdl) => {
+        const found = (agentCatalog.providers || []).find((p) => p.key === prov)
+        const base = found?.label || prov || 'DSH'
+        return mdl ? `${base} · ${mdl}` : base
+      }
 
       const submit = async () => {
         setBusy(true)
         setErr('')
         try {
           const fanOutRoutes = fanOut
-            ? fanOutSpec.split('\n').map((l) => l.trim()).filter(Boolean).map((line) => {
-              const [prov, mdl] = line.split(':').map((s) => s.trim())
-              return { provider: prov || 'dsh', model: mdl || null, isolation, label: line }
+            ? fanOutRows.map((row) => {
+              const prov = String(row.provider || 'dsh').trim() || 'dsh'
+              const mdl = String(row.model || '').trim() || null
+              return { provider: prov, model: mdl, isolation, label: labelForRoute(prov, mdl) }
             })
             : null
           await onCreate({
             targetWorkspaceId: targetWorkspaceId || currentWorkspaceId,
             title: title.trim(),
             prompt: prompt.trim(),
-            provider: provider.trim() || 'dsh',
-            model: model.trim() || null,
+            provider: String(provider || 'dsh').trim() || 'dsh',
+            model: String(model || '').trim() || null,
             role,
+            startClosedLoop: role === 'decision' && !fanOut && startClosedLoop,
+            maxRounds: Math.max(1, Math.min(6, Number(maxRounds) || 3)),
             isolation,
             fanOutRoutes,
             upstreamEdges: upstreamId ? [{ from: upstreamId, mode: upstreamMode }] : [],
+            ...(defaultPos && Number.isFinite(defaultPos.x) && Number.isFinite(defaultPos.y)
+              ? { x: Math.round(defaultPos.x), y: Math.round(defaultPos.y) }
+              : {}),
           })
           onClose()
         } catch (e) {
@@ -4746,11 +5425,11 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         }
       }
 
-      return h('div', { className: 'dshwg-modal-backdrop', onClick: onClose },
+      return h('div', { className: 'dshwg-modal-backdrop', role: 'dialog', 'aria-modal': 'true', onClick: () => { if (!busy) onClose() } },
         h('div', { className: 'dshwg-modal', onClick: (e) => e.stopPropagation() },
           h('div', { className: 'dshwg-modal-head' },
             h('h3', null, fanOut ? '多模型并行扇出（Fan-out）' : '新建并委派真实会话'),
-            h('button', { type: 'button', className: 'dshwg-btn', onClick: onClose }, '取消'),
+            h('button', { type: 'button', className: 'dshwg-btn', disabled: busy, onClick: onClose }, '取消'),
           ),
           h('div', { className: 'dshwg-field' },
             h('label', null, '目标项目（可跨项目委派）'),
@@ -4771,8 +5450,26 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
             h('div', { className: 'dshwg-field', style: { flex: 1, minWidth: '120px' } },
               h('label', null, '角色'),
-              h('select', { className: 'dshwg-input', value: role, onChange: (e) => setRole(e.target.value) },
-                WSG_ROLES.map(([k, v]) => h('option', { key: k, value: k }, v)),
+              h('select', {
+                className: 'dshwg-input',
+                value: role,
+                onChange: (e) => {
+                  const nextRole = e.target.value
+                  setRole(nextRole)
+                  if (!routeTouchedRef.current && routingPolicy) {
+                    const slot = nextRole === 'decision'
+                      ? routingPolicy.decision
+                      : nextRole === 'reviewer'
+                        ? routingPolicy.reviewer
+                        : (['implementer', 'researcher', 'tester'].includes(nextRole) ? routingPolicy.worker : null)
+                    if (slot) {
+                      setProvider(slot.provider || 'dsh')
+                      setModel(slot.model || '')
+                    }
+                  }
+                },
+              },
+              WSG_ROLES.map(([k, v]) => h('option', { key: k, value: k }, v)),
               ),
             ),
             h('div', { className: 'dshwg-field', style: { flex: 1, minWidth: '120px' } },
@@ -4783,6 +5480,38 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               ),
             ),
           ),
+          role === 'decision' && !fanOut ? h('div', {
+            style: {
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+              padding: '8px 10px',
+              borderRadius: '8px',
+              border: '1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.22))',
+              background: 'var(--dsw-alias-bg-layer-2, rgba(77,107,254,.05))',
+            },
+          },
+          h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 500, cursor: 'pointer' } },
+            h('input', {
+              type: 'checkbox',
+              checked: startClosedLoop,
+              onChange: (e) => setStartClosedLoop(e.target.checked),
+            }),
+            '创建时立即启用闭环编排（设为主决策主控节点）',
+          ),
+          startClosedLoop ? h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0, fontSize: '11.5px' } },
+            h('span', { style: { opacity: 0.72 } }, '最大轮次'),
+            h('select', {
+              className: 'dshwg-select',
+              style: { height: '24px', minWidth: '64px' },
+              value: String(maxRounds),
+              onChange: (e) => setMaxRounds(Number(e.target.value) || 3),
+            },
+            [1, 2, 3, 4, 5, 6].map((n) => h('option', { key: n, value: String(n) }, `${n} 轮`)),
+            ),
+          ) : null,
+          ) : null,
           h('div', { style: { display: 'flex', gap: '8px', alignItems: 'flex-end' } },
             h('div', { className: 'dshwg-field', style: { flex: 2 } },
               h('label', null, '关联上游会话（可选）'),
@@ -4803,23 +5532,46 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           ),
           h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' } },
             h('input', { type: 'checkbox', checked: fanOut, onChange: (e) => setFanOut(e.target.checked) }),
-            '开启多模型并行对比（同一任务派生多个真实会话）',
+            '开启多模型并行对比（同一指令同时发给多个智能体/模型横向对比；若要主决策拆解多子任务请保持取消勾选）',
           ),
           fanOut
-            ? h('div', { className: 'dshwg-field' },
-              h('label', null, '每行一个路由（provider 或 provider:model）'),
-              h('textarea', { className: 'dshwg-textarea', value: fanOutSpec, onChange: (e) => setFanOutSpec(e.target.value) }),
+            ? h('div', { className: 'dshwg-field', style: { gap: '6px' } },
+              h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' } },
+                h('label', null, '并行对比组合（智能体提供方 + 模型）'),
+                h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', disabled: busy, onClick: addFanOutRow }, '+ 添加对比组合'),
+              ),
+              fanOutRows.map((row, idx) => h('div', { key: row.id, style: { display: 'flex', alignItems: 'center', gap: '6px' } },
+                h('span', { style: { fontSize: '11px', opacity: 0.65, width: '20px', textAlign: 'center', flexShrink: 0 } }, `#${idx + 1}`),
+                h(WsgAgentModelSelect, {
+                  catalog: agentCatalog,
+                  provider: row.provider,
+                  model: row.model,
+                  layout: 'compact',
+                  disabled: busy,
+                  onChange: (next) => updateFanOutRow(row.id, next),
+                }),
+                h('button', {
+                  type: 'button',
+                  className: 'dshwg-btn',
+                  'data-size': 'xs',
+                  'data-variant': 'ghost',
+                  disabled: busy || fanOutRows.length <= 1,
+                  onClick: () => removeFanOutRow(row.id),
+                }, '移除'),
+              )),
             )
-            : h('div', { style: { display: 'flex', gap: '8px' } },
-              h('div', { className: 'dshwg-field', style: { flex: 1 } },
-                h('label', null, 'Provider'),
-                h('input', { className: 'dshwg-input', value: provider, onChange: (e) => setProvider(e.target.value), placeholder: 'dsh / codex-native / agy' }),
-              ),
-              h('div', { className: 'dshwg-field', style: { flex: 1 } },
-                h('label', null, 'Model（可选）'),
-                h('input', { className: 'dshwg-input', value: model, onChange: (e) => setModel(e.target.value), placeholder: '留空使用默认' }),
-              ),
-            ),
+            : h(WsgAgentModelSelect, {
+              catalog: agentCatalog,
+              provider,
+              model,
+              layout: 'labeled',
+              disabled: busy,
+              onChange: (next) => {
+                routeTouchedRef.current = true
+                setProvider(next.provider)
+                setModel(next.model)
+              },
+            }),
           err ? h('div', { style: { color: '#dc2626', fontSize: '12px' } }, err) : null,
           h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px' } },
             h('button', { type: 'button', className: 'dshwg-btn', onClick: onClose }, '取消'),
@@ -4827,6 +5579,221 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               busy ? '创建中…' : (fanOut ? '并发创建并运行' : '创建真实会话'),
             ),
           ),
+        ),
+      )
+    }
+
+    function WsgRoutingPolicyModal({ policy, modelDirectories, refSessionId, onClose, onSave }) {
+      const agentCatalog = useWsgAgentCatalog(modelDirectories, refSessionId)
+      const [decision, setDecision] = useState(() => ({
+        provider: policy?.decision?.provider || 'dsh',
+        model: policy?.decision?.model || '',
+      }))
+      const [worker, setWorker] = useState(() => ({
+        provider: policy?.worker?.provider || 'dsh',
+        model: policy?.worker?.model || '',
+      }))
+      const [reviewer, setReviewer] = useState(() => ({
+        provider: policy?.reviewer?.provider || 'dsh',
+        model: policy?.reviewer?.model || '',
+      }))
+      const [maxAutoNodes, setMaxAutoNodes] = useState(() => Number(policy?.maxAutoNodes) || 5)
+      const [busy, setBusy] = useState(false)
+      const [err, setErr] = useState('')
+
+      useEffect(() => {
+        const onKeyDown = (e) => { if (e.key === 'Escape' && !busy) onClose() }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+      }, [busy, onClose])
+
+      const submit = async () => {
+        setBusy(true)
+        setErr('')
+        try {
+          await onSave({
+            decision: { provider: decision.provider || 'dsh', model: decision.model || null },
+            worker: { provider: worker.provider || 'dsh', model: worker.model || null },
+            reviewer: { provider: reviewer.provider || 'dsh', model: reviewer.model || null },
+            maxAutoNodes: Math.max(1, Math.min(12, Math.round(Number(maxAutoNodes) || 5))),
+          })
+          onClose()
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      return h('div', { className: 'dshwg-modal-backdrop', role: 'dialog', 'aria-modal': 'true', onClick: () => { if (!busy) onClose() } },
+        h('div', { className: 'dshwg-modal', style: { width: 'min(540px, 95%)' }, onClick: (e) => e.stopPropagation() },
+          h('div', { className: 'dshwg-modal-head' },
+            h('h3', null, '角色默认路由策略（成本分层）'),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', disabled: busy, onClick: onClose }, '关闭'),
+          ),
+          h('div', { style: { fontSize: '12px', lineHeight: 1.5, opacity: 0.78 } },
+            '配置后，主决策在「审批建点」或「全自动」模式提交规划时，若未单独指定模型，将自动按此分层套用（推荐：主决策/审查用强模型，执行节点用高性价比小模型）。',
+          ),
+          h('div', { className: 'dshwg-field' },
+            h('label', { style: { fontWeight: 600 } }, '主决策节点默认（建议强模型）'),
+            h(WsgAgentModelSelect, { catalog: agentCatalog, provider: decision.provider, model: decision.model, layout: 'compact', disabled: busy, onChange: setDecision }),
+          ),
+          h('div', { className: 'dshwg-field' },
+            h('label', { style: { fontWeight: 600 } }, '执行节点默认（实现/调研/测试，建议小模型）'),
+            h(WsgAgentModelSelect, { catalog: agentCatalog, provider: worker.provider, model: worker.model, layout: 'compact', disabled: busy, onChange: setWorker }),
+          ),
+          h('div', { className: 'dshwg-field' },
+            h('label', { style: { fontWeight: 600 } }, '审查节点默认（建议强模型）'),
+            h(WsgAgentModelSelect, { catalog: agentCatalog, provider: reviewer.provider, model: reviewer.model, layout: 'compact', disabled: busy, onChange: setReviewer }),
+          ),
+          h('div', { className: 'dshwg-field' },
+            h('label', null, '全自动单次建点安全上限（超出则降级为画布草稿逐个审批）'),
+            h('input', {
+              type: 'number',
+              min: 1,
+              max: 12,
+              className: 'dshwg-input',
+              style: { width: '120px' },
+              value: maxAutoNodes,
+              disabled: busy,
+              onChange: (e) => setMaxAutoNodes(Number(e.target.value) || 5),
+            }),
+          ),
+          err ? h('div', { style: { color: '#dc2626', fontSize: '12px' } }, err) : null,
+          h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px' } },
+            h('button', { type: 'button', className: 'dshwg-btn', disabled: busy, onClick: onClose }, '取消'),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', disabled: busy, onClick: submit }, busy ? '保存中…' : '保存策略'),
+          ),
+        ),
+      )
+    }
+
+    function WsgPlannedNodeEditor({ node, modelDirectories, refSessionId, panelWidth, onClose, onSave, onApprove, onReject }) {
+      const agentCatalog = useWsgAgentCatalog(modelDirectories, refSessionId)
+      const isReviewer = node.role === 'reviewer' || node.tempId === 'REV'
+      const [title, setTitle] = useState(node.title || '')
+      const [role, setRole] = useState(node.role || 'implementer')
+      const [provider, setProvider] = useState(node.route?.providerId || node.provider || 'dsh')
+      const [model, setModel] = useState(node.route?.model || node.model || '')
+      const [isolation, setIsolation] = useState(node.isolation || 'shared')
+      const [prompt, setPrompt] = useState(isReviewer ? (node.reviewCriteria || node.prompt || '') : (node.prompt || ''))
+      const [contextMode, setContextMode] = useState(node.contextMode || (isReviewer ? 'full' : 'brief'))
+      const [busy, setBusy] = useState(false)
+      const [err, setErr] = useState('')
+
+      useEffect(() => {
+        setTitle(node.title || '')
+        setRole(node.role || 'implementer')
+        setProvider(node.route?.providerId || node.provider || 'dsh')
+        setModel(node.route?.model || node.model || '')
+        setIsolation(node.isolation || 'shared')
+        setPrompt(isReviewer ? (node.reviewCriteria || node.prompt || '') : (node.prompt || ''))
+        setContextMode(node.contextMode || (isReviewer ? 'full' : 'brief'))
+        setErr('')
+      }, [node.id, node.updatedAt, isReviewer])
+
+      const patchPayload = () => ({
+        title: title.trim() || node.title,
+        role: isReviewer ? 'reviewer' : role,
+        provider: provider || 'dsh',
+        model: model || null,
+        isolation: isReviewer ? 'shared' : isolation,
+        ...(isReviewer ? { reviewCriteria: prompt.trim(), prompt: prompt.trim() } : { prompt: prompt.trim() }),
+        contextMode,
+      })
+
+      const handleSave = async () => {
+        setBusy(true)
+        setErr('')
+        try {
+          await onSave(node, patchPayload())
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const handleApprove = async () => {
+        setBusy(true)
+        setErr('')
+        try {
+          await onSave(node, patchPayload())
+          await onApprove(node)
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      return h('div', {
+        className: 'dshwg-inspector',
+        style: Number.isFinite(panelWidth) ? { width: `${panelWidth}px`, padding: '12px', gap: '10px', overflow: 'auto' } : { padding: '12px', gap: '10px', overflow: 'auto' },
+      },
+        h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' } },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 } },
+            h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, isReviewer ? '待审批审查节点' : '待审批执行节点'),
+            h('h4', { style: { margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, node.title),
+          ),
+          h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: onClose }, '关闭'),
+        ),
+        h('div', { style: { fontSize: '11.5px', opacity: 0.78, lineHeight: 1.45 } },
+          node.reuseNodeId
+            ? '这是一个复用返工草稿节点：批准后将直接唤醒原真实会话继续修改，不新建会话。'
+            : '此草稿节点尚未创建真实会话、未消耗 Token。你可以先调整模型与任务指令，再点击「批准并启动」将其升级为真实会话卡片。',
+        ),
+        h('div', { className: 'dshwg-field' },
+          h('label', null, '节点标题'),
+          h('input', { className: 'dshwg-input', value: title, disabled: busy, onChange: (e) => setTitle(e.target.value) }),
+        ),
+        h(WsgAgentModelSelect, {
+          catalog: agentCatalog,
+          provider,
+          model,
+          layout: 'labeled',
+          disabled: busy,
+          onChange: (next) => { setProvider(next.provider); setModel(next.model) },
+        }),
+        !isReviewer ? h('div', { style: { display: 'flex', gap: '8px' } },
+          h('div', { className: 'dshwg-field', style: { flex: 1 } },
+            h('label', null, '角色'),
+            h('select', { className: 'dshwg-input', value: role, disabled: busy, onChange: (e) => setRole(e.target.value) },
+              h('option', { value: 'implementer' }, '实现'),
+              h('option', { value: 'researcher' }, '调研'),
+              h('option', { value: 'tester' }, '测试'),
+            ),
+          ),
+          h('div', { className: 'dshwg-field', style: { flex: 1 } },
+            h('label', null, '目录隔离'),
+            h('select', { className: 'dshwg-input', value: isolation, disabled: busy, onChange: (e) => setIsolation(e.target.value) },
+              h('option', { value: 'shared' }, '共享目录'),
+              h('option', { value: 'worktree' }, 'Worktree 隔离'),
+            ),
+          ),
+        ) : null,
+        h('div', { className: 'dshwg-field' },
+          h('label', null, '上下文传递方式'),
+          h('select', { className: 'dshwg-input', value: contextMode, disabled: busy, onChange: (e) => setContextMode(e.target.value) },
+            h('option', { value: 'brief' }, '虚线 · 简介'),
+            h('option', { value: 'full' }, '实线 · 全文'),
+          ),
+        ),
+        h('div', { className: 'dshwg-field' },
+          h('label', null, isReviewer ? '审查验收标准' : '任务指令'),
+          h('textarea', {
+            className: 'dshwg-textarea',
+            style: { minHeight: '110px' },
+            value: prompt,
+            disabled: busy,
+            onChange: (e) => setPrompt(e.target.value),
+          }),
+        ),
+        err ? h('div', { style: { color: '#dc2626', fontSize: '12px' } }, err) : null,
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' } },
+          h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', disabled: busy, onClick: handleApprove }, busy ? '启动中…' : (isReviewer ? '批准并挂接审查' : '批准并立即执行')),
+          h('button', { type: 'button', className: 'dshwg-btn', disabled: busy, onClick: handleSave }, '保存修改'),
+          h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'ghost', disabled: busy, onClick: () => onReject(node) }, '跳过移除'),
         ),
       )
     }
@@ -4840,18 +5807,25 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       getSessionsSvc,
       sessionsSvc,
       modelDirectories,
+      refSessionId,
       SessionProvider,
       renderSlot,
       childSlotName,
+      insideConversationContent = false,
       useProjection,
       t,
       onClose,
       onOpenSession,
+      onOpenNativeAside,
       pinned = false,
       onTogglePin,
+      panelWidth = null,
       onSendPrompt,
       onUpdateNodeMeta,
       onHideNode,
+      onUpdatePlannedNode,
+      onApprovePlannedNode,
+      onRejectPlannedNode,
       onToggleEdgeMode,
       onUpdateEdge,
       onSyncEdge,
@@ -4859,7 +5833,12 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       onDisconnectEdge,
     }) {
       const [quickPrompt, setQuickPrompt] = useState('')
+      const [sendError, setSendError] = useState('')
       const [busy, setBusy] = useState(false)
+      useEffect(() => {
+        setQuickPrompt('')
+        setSendError('')
+      }, [node?.id])
       const titleOf = (n, fallback) => (n ? (resolveTitle ? resolveTitle(n) : (n.alias || n.title || fallback)) : fallback)
       const renderEndpoint = (n, fallback) => {
         const isExt = n?.kind === 'external-session'
@@ -4905,6 +5884,38 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               }, '━ 实线 · 全文'),
             ),
           ),
+          h('div', { className: 'dshwg-field' },
+            h('label', null, '连线语义'),
+            h('select', {
+              className: 'dshwg-select',
+              style: { width: '100%', maxWidth: 'none' },
+              value: edge.kind || 'context',
+              onChange: (e) => onUpdateEdge(edge, { kind: e.target.value }),
+            },
+            h('option', { value: 'context' }, '普通引用（单向参考上下文）'),
+            h('option', { value: 'delegate' }, '前向委派（上游完工后流转下游）'),
+            h('option', { value: 'feedback' }, '闭环回流（允许指向主决策，受轮次熔断）'),
+            ),
+          ),
+          h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' } },
+            h('input', {
+              type: 'checkbox',
+              checked: edge.trigger === 'auto_wake',
+              onChange: (e) => onUpdateEdge(edge, { trigger: e.target.checked ? 'auto_wake' : 'manual' }),
+            }),
+            '上游提交交接后自动汇聚并唤醒目标',
+          ),
+          edge.kind === 'feedback' ? h('div', { className: 'dshwg-field' },
+            h('label', null, `回流熔断上限（已回流 ${edge.loopCount || 0} / ${edge.maxLoops || 3} 次）`),
+            h('input', {
+              type: 'number',
+              min: 1,
+              max: 10,
+              className: 'dshwg-input',
+              value: edge.maxLoops || 3,
+              onChange: (e) => onUpdateEdge(edge, { maxLoops: Math.max(1, Math.min(10, Number(e.target.value) || 3)) }),
+            }),
+          ) : null,
           h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' } },
             h('input', {
               type: 'checkbox',
@@ -4928,13 +5939,30 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 
       if (!node) return null
 
+      if (node.kind === 'planned-node') {
+        return h(WsgPlannedNodeEditor, {
+          key: `plan-edit-${node.id}`,
+          node,
+          modelDirectories,
+          refSessionId,
+          panelWidth,
+          onClose,
+          onSave: onUpdatePlannedNode,
+          onApprove: onApprovePlannedNode,
+          onReject: onRejectPlannedNode,
+        })
+      }
+
       const send = async () => {
         const text = quickPrompt.trim()
         if (!text || !node.sessionId) return
         setBusy(true)
+        setSendError('')
         try {
           await onSendPrompt(node.sessionId, text)
           setQuickPrompt('')
+        } catch (e) {
+          setSendError(String(e?.message ?? e))
         } finally {
           setBusy(false)
         }
@@ -4943,11 +5971,13 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const isExt = node.kind === 'external-session'
       const roleKey = node.role || 'general'
       const activeSessionsSvc = (typeof getSessionsSvc === 'function' ? getSessionsSvc() : null) || sessionsSvc
-      const canEmbedHostChat = Boolean(node.sessionId && activeSessionsSvc?.retain && SessionProvider && renderSlot)
+      const canEmbedHostChat = Boolean(node.sessionId && activeSessionsSvc?.retain && SessionProvider && renderSlot && childSlotName)
 
-      const fallbackComposer = (reason) => h('div', { style: { flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '12px', gap: '8px', minHeight: 0 } },
-        h('div', { style: { fontSize: '12px', opacity: 0.72, lineHeight: 1.5 } },
-          reason || '可点击上方「分栏」或「全屏打开」查看完整实时对话。',
+      const fallbackComposer = (reason) => h('div', { style: { flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '12px', gap: '10px', minHeight: 0 } },
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+          h('div', { style: { fontSize: '12px', opacity: 0.78, lineHeight: 1.5 } },
+            reason || '可点击上方「全屏」打开真实对话，或直接在下方快捷发送消息。',
+          ),
         ),
         h('div', { className: 'dshwg-field' },
           h('textarea', {
@@ -4956,6 +5986,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             onChange: (e) => setQuickPrompt(e.target.value),
             placeholder: '直接发送消息给该真实会话…',
           }),
+          sendError ? h('div', { style: { fontSize: '11.5px', color: 'var(--dsw-alias-state-error-primary, #dc2626)' } }, sendError) : null,
           h('div', { style: { display: 'flex', justifyContent: 'flex-end' } },
             h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', disabled: busy || !quickPrompt.trim(), onClick: send },
               busy ? '发送中…' : '发送消息',
@@ -4964,14 +5995,18 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         ),
       )
 
-      return h('div', { className: 'dshwg-inspector', 'data-mode': 'session' },
+      return h('div', {
+        className: 'dshwg-inspector',
+        'data-mode': 'session',
+        style: Number.isFinite(panelWidth) ? { width: `${panelWidth}px` } : undefined,
+      },
         // Slim top header bar (no dropdown menus here so nothing gets clipped at top)
         h('div', { className: 'dshwg-inspector-head' },
           h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' } },
             h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flex: 1 } },
               h('span', { className: 'dshwg-dot', 'data-status': node.status || 'idle' }),
               h('h4', { style: { margin: 0, fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: titleOf(node, node.id) }, titleOf(node, node.id)),
-              h('span', { className: 'dshwg-pill', 'data-tone': isExt ? 'ext' : 'ok', style: { flexShrink: 0 } }, isExt ? `跨项目 · ${node.sourceWorkspaceTitle}` : '本项目'),
+              h('span', { className: 'dshwg-pill', 'data-tone': isExt ? 'ext' : 'ok', style: { flexShrink: 0 } }, isExt ? `跨项目 · ${node.sourceWorkspaceTitle || '其他项目'}` : '本项目'),
               h(WsgRoleDropdown, {
                 value: roleKey,
                 onChange: (nextRole) => onUpdateNodeMeta(node, { role: nextRole }),
@@ -5023,7 +6058,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               childSlotName,
               onFallback: fallbackComposer,
             })
-            : fallbackComposer('当前视图未注入宿主会话渲染插槽，可点击上方「分栏」或「全屏」打开真实对话。'),
+            : fallbackComposer('当前宿主未提供嵌入式会话槽位，可点击上方「全屏」打开真实对话。'),
         ),
         // Only show bottom dock bar when falling back without native host composer.
         !canEmbedHostChat && node.sessionId && modelDirectories
@@ -5034,9 +6069,8 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               modelDirectories,
               useProjection,
               t,
-              fallbackSelection: (node.provider || node.model)
-                ? { provider: node.provider || undefined, model: node.model || undefined }
-                : undefined,
+              fallbackProvider: node.provider,
+              fallbackModel: node.model,
             }),
           )
           : null,
@@ -5054,55 +6088,26 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     //   - P3: lazy L2 turn rail (collapsible >6 turns), one-click fork from any turn,
     //         floating multi-turn cross-session composer bar
 
-    const WSG_CARD_W = 248
-    const WSG_CARD_H = 112
+    const WSG_CARD_W = 268
+    const WSG_CARD_H = 136
+    const WSG_DRAFT_H = 208
+    const WSG_NOOP_LIST_HOOK = () => []
+    const WSG_NOOP_MAP_HOOK = () => ({})
+    const WSG_NOOP_SUBSCRIBE = () => () => {}
 
-    const WsgBaseComponent = (typeof React !== 'undefined' && React && React.Component) ? React.Component : class {}
-    class WsgErrorBoundary extends WsgBaseComponent {
-      constructor(props) {
-        super(props)
-        this.state = { error: null }
-      }
-      static getDerivedStateFromError(error) {
-        return { error }
-      }
-      componentDidCatch(error, info) {
-        try {
-          void window.fetch('/api/backend-bridge/client-error', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              seat: 'WorkspaceOrchestrationView',
-              message: String(error?.message ?? error).slice(0, 600),
-              stack: String(error?.stack ?? info?.componentStack ?? '').slice(0, 1200),
-            }),
-          }).catch(() => {})
-        } catch { /* ignore */ }
-      }
-      render() {
-        if (this.state?.error) {
-          return h('div', { style: { padding: '16px', fontSize: '12px', color: '#b91c1c' } },
-            h('div', { style: { fontWeight: 600, marginBottom: '6px' } }, `编排画布渲染异常：${String(this.state.error?.message ?? this.state.error)}`),
-            h('button', {
-              type: 'button',
-              className: 'dshwg-btn',
-              onClick: () => this.setState({ error: null }),
-            }, '重试'),
-          )
-        }
-        return this.props?.children ?? null
-      }
+    function wsgNormPath(p) {
+      const raw = String(p || '').replace(/\\/g, '/').replace(/\/+$/, '')
+      return /^[a-zA-Z]:\//.test(raw) ? raw.toLowerCase() : raw
     }
 
-    function WorkspaceCanvasHeaderAction({ openAside }) {
+    function WorkspaceCanvasHeaderAction({ openCanvas }) {
       return h('button', {
         type: 'button',
         onClick: (event) => {
           event?.stopPropagation?.()
-          openAside?.()
+          openCanvas?.()
         },
-        title: '在右侧分屏打开编排画布',
+        title: '打开全屏编排画布',
         style: {
           display: 'inline-flex',
           alignItems: 'center',
@@ -5110,8 +6115,8 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           height: '26px',
           padding: '0 9px',
           borderRadius: '7px',
-          border: '1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.3))',
-          background: 'var(--dsw-alias-bg-base, transparent)',
+          border: '1px solid var(--dsw-alias-border-l3, rgba(127,127,127,.26))',
+          background: 'var(--dsw-alias-button-elevated-fill, var(--dsw-alias-bg-base, transparent))',
           color: 'var(--dsw-alias-label-primary, inherit)',
           fontSize: '12px',
           fontWeight: 500,
@@ -5124,25 +6129,71 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       )
     }
 
-    function wsgBezierPath(x1, y1, x2, y2) {
+    /**
+     * Lightweight redirector for the `conversation.view` ("编排画布") tab:
+     * jumps straight into the unified full-screen `main` canvas panel, with a
+     * short cooldown guard so returning to chat never bounces back.
+     */
+    let wsgLastExitedCanvasAt = 0
+    function markExitedFullscreenCanvas() {
+      wsgLastExitedCanvasAt = Date.now()
+    }
+
+    function WsgFullscreenTabRedirect({ openFullscreenCanvas }) {
+      useEffect(() => {
+        // Reset the underlying conversation tab back to "对话" (always the first fixed tab
+        // in `[data-conversation-tabs]`) so clicking "← 返回对话" lands directly on chat.
+        try {
+          const chatTab = typeof document !== 'undefined'
+            ? document.querySelector('[data-conversation-tabs] button[role="tab"]')
+            : null
+          if (chatTab && chatTab.getAttribute('aria-selected') !== 'true') {
+            chatTab.click()
+          }
+        } catch { /* ignore */ }
+        if (Date.now() - wsgLastExitedCanvasAt < 900) return
+        openFullscreenCanvas?.()
+      }, [openFullscreenCanvas])
+
+      return h('div', { className: 'dshwg-empty', style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', paddingTop: '64px' } },
+        h('div', null, '正在打开全屏编排画布…'),
+        h('button', {
+          type: 'button',
+          className: 'dshwg-btn',
+          'data-variant': 'primary',
+          onClick: () => openFullscreenCanvas?.(),
+        }, '打开全屏编排画布'),
+      )
+    }
+
+    function wsgBezierPath(x1, y1, x2, y2, isFeedback = false) {
+      if (isFeedback) {
+        // Arc feedback loop cleanly above both cards so it never overlaps forward edges.
+        const topY = Math.min(y1, y2) - 96
+        return `M ${x1} ${y1} C ${x1} ${topY}, ${x2} ${topY}, ${x2} ${y2}`
+      }
       const dx = Math.max(48, Math.abs(x2 - x1) * 0.45)
       return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
     }
 
-    function wsgDeriveCurrentWorkspaceId(useWorkspacesHook, useSessionsHook, fallbackProjects) {
-      let wsItems = []
-      let sessById = {}
-      try {
-        if (typeof useWorkspacesHook === 'function') {
-          wsItems = useWorkspacesHook((s) => s?.items ?? []) || []
-        }
-      } catch { wsItems = [] }
-      try {
-        if (typeof useSessionsHook === 'function') {
-          sessById = useSessionsHook((s) => s?.byId ?? {}) || {}
-        }
-      } catch { sessById = {} }
+    const WSG_RUN_STATUS_LABELS = {
+      planning: '规划中',
+      awaiting_approval: '待审批规划',
+      executing: '并行执行中',
+      reviewing: '汇聚审查中',
+      deciding: '主决策评估中',
+      paused: '已暂停',
+      completed: '已结案',
+      stopped: '已急停',
+    }
 
+    const WSG_AUTO_MODES = [
+      ['manual', '手动'],
+      ['semi_auto', '审批建点'],
+      ['full_auto', '全自动'],
+    ]
+
+    function wsgDeriveCurrentWorkspace(wsItems, sessById, fallbackProjects) {
       const rows = Object.values(sessById || {})
       let current = rows.find((r) => (r?.retainedBy?.mainView ?? 0) > 0) || null
       // Walk up parentId for subagent/side sessions.
@@ -5156,14 +6207,14 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         const found = wsItems.find((w) => Array.isArray(w.sessionIds) && w.sessionIds.includes(currentSessionId))
         if (found) workspaceId = found.workspaceId
         else if (current?.cwd) {
-          const norm = String(current.cwd).replace(/\\/g, '/').replace(/\/+$/, '')
-          const byPath = wsItems.find((w) => String(w.path || '').replace(/\\/g, '/').replace(/\/+$/, '') === norm)
+          const norm = wsgNormPath(current.cwd)
+          const byPath = wsItems.find((w) => wsgNormPath(w.path) === norm)
           if (byPath) workspaceId = byPath.workspaceId
         }
       }
       if (!workspaceId && wsItems.length > 0) workspaceId = wsItems[0].workspaceId
       if (!workspaceId && fallbackProjects.length > 0) workspaceId = fallbackProjects[0].workspaceId
-      return { workspaceId, currentSessionId, wsItems }
+      return { workspaceId, currentSessionId }
     }
 
     function WorkspaceCanvasNavIcon() {
@@ -5179,6 +6230,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const {
         openSession,
         openNativeAside,
+        closeFullscreenCanvas,
         getSessionsSvc,
         sessionsSvc,
         modelDirectories,
@@ -5190,7 +6242,6 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         useWorkspaces,
         useSessions,
         sessionId: propSessionId,
-        compact = false,
       } = props || {}
       const [projects, setProjects] = useState([])
       const [preferredWs, setPreferredWs] = useState(() => getPreferredWorkspaceId())
@@ -5200,9 +6251,30 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const [selectedNodeId, setSelectedNodeId] = useState(null)
       const [selectedEdgeId, setSelectedEdgeId] = useState(null)
       const [inspectorPinned, setInspectorPinned] = useState(false)
+      const [inspectorWidth, setInspectorWidth] = useState(() => {
+        try {
+          const saved = Number(window?.localStorage?.getItem('dsh.demiurge.wsg.inspectorWidth'))
+          if (Number.isFinite(saved) && saved >= 300 && saved <= 1200) return saved
+        } catch { /* ignore */ }
+        return 480
+      })
+      const [resizing, setResizing] = useState(false)
+      const bodyRef = useRef(null)
+      const viewportElRef = useRef(null)
+      const resizerCleanupRef = useRef(null)
+      const externalAgentList = useSyncExternalStore(
+        typeof subscribeAgents === 'function' ? subscribeAgents : WSG_NOOP_SUBSCRIBE,
+        () => (typeof agents !== 'undefined' ? agents : null),
+        () => null,
+      )
       const [previewText, setPreviewText] = useState('')
       const [showCrossModal, setShowCrossModal] = useState(false)
       const [showCreateModal, setShowCreateModal] = useState(false)
+      const [createPreset, setCreatePreset] = useState(null) // { upstreamId, role, pos }
+      const [showPlanModal, setShowPlanModal] = useState(false)
+      const [showRoutingModal, setShowRoutingModal] = useState(false)
+      const [nodeSizes, setNodeSizes] = useState({}) // nodeId -> { w, h } measured from real DOM
+      const nodeElsRef = useRef(new Map())
       const [toast, setToast] = useState('')
       const [panning, setPanning] = useState(false)
       const [dragLink, setDragLink] = useState(null) // { fromId, x1, y1, x2, y2 }
@@ -5230,6 +6302,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 
       useEffect(() => {
         ensureWorkspaceGraphStyles()
+        try { if (typeof loadAgents === 'function') loadAgents() } catch { /* ignore */ }
         let alive = true
         fetchWorkspaceProjects(false).then((list) => { if (alive) setProjects(list) }).catch(() => {})
         const unsub = subscribePreferredWorkspace(() => {
@@ -5241,19 +6314,47 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           alive = false
           unsub()
           if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+          resizerCleanupRef.current?.()
         }
       }, [])
 
-      const { workspaceId: autoWsId, currentSessionId: activeMainSessionId, wsItems } = wsgDeriveCurrentWorkspaceId(useWorkspaces, useSessions, projects)
-      let hostSessionsById = {}
-      try {
-        if (typeof useSessions === 'function') hostSessionsById = useSessions((s) => s?.byId ?? {}) || {}
-      } catch { hostSessionsById = {} }
+      // Unconditional React Hook invocations (satisfies Rules of Hooks even when optional host hooks are absent).
+      const useWorkspacesHook = typeof useWorkspaces === 'function' ? useWorkspaces : WSG_NOOP_LIST_HOOK
+      const useSessionsHook = typeof useSessions === 'function' ? useSessions : WSG_NOOP_MAP_HOOK
+      const wsItems = useWorkspacesHook((s) => s?.items ?? []) || []
+      const hostSessionsById = useSessionsHook((s) => s?.byId ?? {}) || {}
+      const { workspaceId: autoWsId, currentSessionId: activeMainSessionId } = wsgDeriveCurrentWorkspace(wsItems, hostSessionsById, projects)
       const resolveNodeTitle = (node) => {
         if (node?.alias) return node.alias
         const liveTitle = node?.sessionId ? (hostSessionsById[node.sessionId]?.displayTitle || hostSessionsById[node.sessionId]?.title) : ''
         if (liveTitle && typeof liveTitle === 'string' && liveTitle.trim()) return liveTitle.trim()
         return node?.title || node?.sessionId || ''
+      }
+      const resolveNodeModelLabel = (node) => {
+        const isDraft = node?.kind === 'planned-node'
+        const liveRow = !isDraft && node?.sessionId ? hostSessionsById[node.sessionId] : null
+        const sel = liveRow?.projectionValues?.modelSelection
+        const livePick = sel?.next ?? sel?.lastUsed ?? null
+        const rawProvider = isDraft
+          ? (node?.route?.providerId || node?.provider || 'dsh')
+          : (livePick?.provider || node?.provider || node?.route?.providerId || 'dsh')
+        const rawModel = isDraft
+          ? (node?.route?.model || node?.model || null)
+          : (livePick?.model || node?.model || node?.route?.model || null)
+        const extList = Array.isArray(externalAgentList) ? externalAgentList : []
+        const matchedExternal = extList.find((a) => a?.provider === rawProvider)
+        let agentLabel
+        if (matchedExternal?.label) {
+          agentLabel = matchedExternal.label
+        } else if (rawProvider === 'codex-native' || (typeof nativeProviderId === 'string' && rawProvider === nativeProviderId)) {
+          agentLabel = 'Codex'
+        } else if (!rawProvider || rawProvider === 'dsh') {
+          agentLabel = 'DSH本体'
+        } else {
+          // Any provider not in Demiurge's external agents list runs through DSH host native runtime.
+          agentLabel = 'DSH本体'
+        }
+        return rawModel ? `${agentLabel} · ${rawModel}` : agentLabel
       }
       const currentSessionId = propSessionId || activeMainSessionId || null
       const activeWorkspaceId = lockedWsId || preferredWs || autoWsId || ''
@@ -5279,7 +6380,15 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const [storeState, setStoreState] = useState(() => (store ? store.getSnapshot() : { status: 'idle', error: '', snapshot: null }))
 
       useEffect(() => {
-        if (!store) return undefined
+        setSelectedNodeId(null)
+        setSelectedEdgeId(null)
+        setPreviewText('')
+        setLocalCoords({})
+        setShowPlanModal(false)
+        if (!store) {
+          setStoreState({ status: 'idle', error: '', snapshot: null })
+          return undefined
+        }
         setStoreState(store.getSnapshot())
         return store.subscribe(() => setStoreState(store.getSnapshot()))
       }, [store])
@@ -5332,6 +6441,51 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const visibleEdges = useMemo(() => allEdges.filter((e) => visibleIdSet.has(e.from) && visibleIdSet.has(e.to)), [allEdges, visibleIdSet])
 
       const getNodePos = (node) => localCoords[node.id] || { x: node.x || 0, y: node.y || 0 }
+      const getNodeSize = (node) => {
+        const measured = nodeSizes[node?.id]
+        if (measured && measured.w > 0 && measured.h > 0) return measured
+        return { w: WSG_CARD_W, h: node?.kind === 'planned-node' ? WSG_DRAFT_H : WSG_CARD_H }
+      }
+
+      // Measure real rendered DOM card sizes so group frames, ports, and edges align precisely.
+      useEffect(() => {
+        const measureAll = () => {
+          let changed = false
+          const next = {}
+          for (const [id, el] of nodeElsRef.current.entries()) {
+            if (!el || !el.isConnected) continue
+            const w = el.offsetWidth
+            const h = el.offsetHeight
+            if (w > 0 && h > 0) next[id] = { w, h }
+          }
+          setNodeSizes((prev) => {
+            const prevKeys = Object.keys(prev)
+            const nextKeys = Object.keys(next)
+            if (prevKeys.length === nextKeys.length) {
+              for (const k of nextKeys) {
+                if (!prev[k] || Math.abs(prev[k].w - next[k].w) > 1 || Math.abs(prev[k].h - next[k].h) > 1) {
+                  changed = true
+                  break
+                }
+              }
+              if (!changed) return prev
+            }
+            return next
+          })
+        }
+        const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(measureAll) : null
+        if (typeof ResizeObserver !== 'function') {
+          return () => { if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf) }
+        }
+        const ro = new ResizeObserver(measureAll)
+        for (const el of nodeElsRef.current.values()) {
+          if (el && el.isConnected) ro.observe(el)
+        }
+        return () => {
+          if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf)
+          ro.disconnect()
+        }
+      }, [visibleNodes, activeWorkspaceId, expandedTurns])
 
       // Convert screen pointer coords to canvas stage coordinates.
       const screenToStage = (clientX, clientY, rect) => {
@@ -5390,73 +6544,121 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         }
       }
 
-      // Always release active drag/pan/link even if pointerup happens over the newly opened right panel or outside the window.
+      // Always track & release active drag/pan/link globally even if cursor leaves the viewport onto toolbar/inspector.
       useEffect(() => {
         if (typeof window === 'undefined') return undefined
+        const onGlobalMove = (e) => {
+          if (!panStartRef.current && !nodeDragRef.current && !linkDragRef.current) return
+          if (e.buttons === 0) {
+            finalizePointerInteraction(null, null)
+            return
+          }
+          const pan = panStartRef.current
+          if (pan) {
+            const nextTx = pan.tx + (e.clientX - pan.x)
+            const nextTy = pan.ty + (e.clientY - pan.y)
+            setViewport((prev) => ({ ...prev, tx: nextTx, ty: nextTy }))
+            return
+          }
+          const drag = nodeDragRef.current
+          if (drag) {
+            const dx = (e.clientX - drag.startX) / viewportRef.current.scale
+            const dy = (e.clientY - drag.startY) / viewportRef.current.scale
+            if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= 5) {
+              drag.moved = true
+            }
+            if (drag.moved) {
+              const nextX = Math.round(drag.origX + dx)
+              const nextY = Math.round(drag.origY + dy)
+              drag.lastX = nextX
+              drag.lastY = nextY
+              setLocalCoords((prev) => ({ ...prev, [drag.nodeId]: { x: nextX, y: nextY } }))
+            }
+            return
+          }
+          const link = linkDragRef.current
+          if (link && viewportElRef.current) {
+            const rect = viewportElRef.current.getBoundingClientRect()
+            const pt = screenToStage(e.clientX, e.clientY, rect)
+            setDragLink({ ...link, x2: pt.x, y2: pt.y })
+          }
+        }
         const onGlobalUp = (e) => {
           if (panStartRef.current || nodeDragRef.current || linkDragRef.current) {
             finalizePointerInteraction(e?.clientX ?? null, e?.clientY ?? null)
           }
         }
         const onBlur = () => finalizePointerInteraction(null, null)
+        window.addEventListener('pointermove', onGlobalMove, true)
         window.addEventListener('pointerup', onGlobalUp, true)
         window.addEventListener('pointercancel', onGlobalUp, true)
         window.addEventListener('blur', onBlur)
         return () => {
+          window.removeEventListener('pointermove', onGlobalMove, true)
           window.removeEventListener('pointerup', onGlobalUp, true)
           window.removeEventListener('pointercancel', onGlobalUp, true)
           window.removeEventListener('blur', onBlur)
         }
       }, [store])
 
-      const onViewportPointerMove = (e) => {
-        // Safety net: if mouse button is no longer pressed, stop sticky drag immediately.
-        if ((panStartRef.current || nodeDragRef.current || linkDragRef.current) && e.buttons === 0) {
-          finalizePointerInteraction(null, null)
-          return
-        }
-        const pan = panStartRef.current
-        if (pan) {
-          const nextTx = pan.tx + (e.clientX - pan.x)
-          const nextTy = pan.ty + (e.clientY - pan.y)
-          setViewport((prev) => ({ ...prev, tx: nextTx, ty: nextTy }))
-          return
-        }
-        const drag = nodeDragRef.current
-        if (drag) {
-          const dx = (e.clientX - drag.startX) / viewportRef.current.scale
-          const dy = (e.clientY - drag.startY) / viewportRef.current.scale
-          if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= 5) {
-            drag.moved = true
+      // Native non-passive wheel handler for smooth cursor-centered zoom (macOS trackpad pinch/pan + Windows wheel)
+      // and Cmd/Ctrl + 0/+/- view shortcuts without zooming the whole Electron page.
+      useEffect(() => {
+        const el = viewportElRef.current
+        if (!el) return undefined
+        const handleWheel = (e) => {
+          if (e.target?.closest?.('.dshwg-turns-rail, .dshwg-inspector, .dshwg-modal, .dshwg-composer-bar')) return
+          e.preventDefault()
+          const lineScale = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? 400 : 1)
+          const dx = e.deltaX * lineScale
+          const dy = e.deltaY * lineScale
+          const isPinchOrCtrl = e.ctrlKey || e.metaKey
+          // macOS two-finger scroll typically has non-zero deltaX or small pixel-mode deltaY;
+          // treat horizontal/trackpad-scroll without ctrl as pan, and mouse wheel / ctrl+pinch as cursor-centered zoom.
+          const isTrackpadPan = !isPinchOrCtrl && e.deltaMode === 0 && (Math.abs(dx) > 0 || Math.abs(dy) < 40)
+          if (isTrackpadPan) {
+            setViewport((prev) => ({ ...prev, tx: prev.tx - dx, ty: prev.ty - dy }))
+            return
           }
-          if (drag.moved) {
-            const nextX = Math.round(drag.origX + dx)
-            const nextY = Math.round(drag.origY + dy)
-            drag.lastX = nextX
-            drag.lastY = nextY
-            setLocalCoords((prev) => ({ ...prev, [drag.nodeId]: { x: nextX, y: nextY } }))
+          const rect = el.getBoundingClientRect()
+          const cx = e.clientX - rect.left
+          const cy = e.clientY - rect.top
+          const intensity = isPinchOrCtrl ? 0.008 : 0.0018
+          const factor = Math.exp(-dy * intensity)
+          setViewport((prev) => {
+            const nextScale = Math.max(0.35, Math.min(2.0, Number((prev.scale * factor).toFixed(3))))
+            const ratio = nextScale / prev.scale
+            return {
+              scale: nextScale,
+              tx: cx - (cx - prev.tx) * ratio,
+              ty: cy - (cy - prev.ty) * ratio,
+            }
+          })
+        }
+        const handleKeyDown = (e) => {
+          if (!(e.metaKey || e.ctrlKey)) return
+          if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return
+          if (e.key === '0') {
+            e.preventDefault()
+            setViewport({ tx: 24, ty: 24, scale: 1 })
+          } else if (e.key === '=' || e.key === '+') {
+            e.preventDefault()
+            setViewport((prev) => ({ ...prev, scale: Math.min(2.0, Number((prev.scale * 1.12).toFixed(2))) }))
+          } else if (e.key === '-') {
+            e.preventDefault()
+            setViewport((prev) => ({ ...prev, scale: Math.max(0.35, Number((prev.scale * 0.89).toFixed(2))) }))
           }
-          return
         }
-        const link = linkDragRef.current
-        if (link) {
-          const rect = e.currentTarget.getBoundingClientRect()
-          const pt = screenToStage(e.clientX, e.clientY, rect)
-          setDragLink({ ...link, x2: pt.x, y2: pt.y })
+        el.addEventListener('wheel', handleWheel, { passive: false })
+        window.addEventListener('keydown', handleKeyDown)
+        return () => {
+          el.removeEventListener('wheel', handleWheel)
+          window.removeEventListener('keydown', handleKeyDown)
         }
-      }
+      }, [])
 
       const onViewportPointerUp = (e) => {
         finalizePointerInteraction(e.clientX, e.clientY)
-      }
-
-      const onWheel = (e) => {
-        if (e.target?.closest?.('.dshwg-turns-rail, .dshwg-inspector, .dshwg-modal, .dshwg-composer-bar')) return
-        const delta = e.deltaY > 0 ? 0.92 : 1.08
-        setViewport((prev) => ({
-          ...prev,
-          scale: Math.max(0.35, Math.min(2.0, Number((prev.scale * delta).toFixed(2)))),
-        }))
       }
 
       const startNodeDrag = (e, node) => {
@@ -5480,15 +6682,42 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const startPortLink = (e, node) => {
         e.stopPropagation()
         const pos = getNodePos(node)
+        const size = getNodeSize(node)
         const link = {
           fromId: node.id,
-          x1: pos.x + WSG_CARD_W,
-          y1: pos.y + WSG_CARD_H / 2,
-          x2: pos.x + WSG_CARD_W + 24,
-          y2: pos.y + WSG_CARD_H / 2,
+          x1: pos.x + size.w,
+          y1: pos.y + size.h / 2,
+          x2: pos.x + size.w + 24,
+          y2: pos.y + size.h / 2,
         }
         linkDragRef.current = link
         setDragLink(link)
+      }
+
+      const openAddNextNodeModal = (node) => {
+        const pos = getNodePos(node)
+        const size = getNodeSize(node)
+        const nextRole = node.role === 'decision'
+          ? 'implementer'
+          : (['implementer', 'researcher', 'tester'].includes(node.role) ? 'reviewer' : 'implementer')
+        const baseX = pos.x + size.w + 76
+        let baseY = pos.y
+        const existing = visibleNodes.filter((n) => n.id !== node.id)
+        for (let i = 0; i < 12; i += 1) {
+          const collides = existing.some((other) => {
+            const op = getNodePos(other)
+            const os = getNodeSize(other)
+            return Math.abs(op.x - baseX) < size.w + 20 && Math.abs(op.y - baseY) < os.h + 20
+          })
+          if (!collides) break
+          baseY += Math.max(168, size.h + 28)
+        }
+        setCreatePreset({
+          upstreamId: node.id,
+          role: nextRole,
+          pos: { x: Math.round(baseX), y: Math.round(baseY) },
+        })
+        setShowCreateModal(true)
       }
 
       const handleToggleEdgeMode = async (edge, targetMode = null) => {
@@ -5527,6 +6756,38 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         }
       }
 
+      const handleRemoveExternalNode = (node) => {
+        if (!store || !node?.id) return
+        const nid = node.id
+        const sid = node.sessionId
+        store.optimisticUpdate?.((snap) => ({
+          ...snap,
+          nodes: (snap.nodes || []).filter((n) => n.id !== nid),
+          edges: (snap.edges || []).filter((e) => e.from !== nid && e.to !== nid),
+        }))
+        if (selectedNodeId === nid) setSelectedNodeId(null)
+        if (selectedEdgeId && selectedEdge && (selectedEdge.from === nid || selectedEdge.to === nid)) {
+          setSelectedEdgeId(null)
+          setPreviewText('')
+        }
+        if (sid) {
+          setPickedTurns((prev) => {
+            const next = { ...prev }
+            let changed = false
+            for (const key of Object.keys(next)) {
+              if (key.startsWith(`${sid}:`)) {
+                delete next[key]
+                changed = true
+              }
+            }
+            return changed ? next : prev
+          })
+        }
+        store.nodeAction({ action: 'remove-external', nodeId: nid })
+          .then(() => showToast('已从当前画布移除跨项目节点（不影响原项目与原会话）'))
+          .catch((err) => showToast(String(err?.message ?? err)))
+      }
+
       const handleToggleTurns = async (node) => {
         if (!node.sessionId) return
         const nextOpen = !expandedTurns[node.id]
@@ -5550,7 +6811,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           await store.forkTurn({
             sessionId: node.sessionId,
             atSeq: turn.endSeq,
-            title: `${node.title.slice(0, 18)} · 从第${turn.turn}轮分叉`,
+            title: `${String(resolveNodeTitle(node) || node.sessionId).slice(0, 18)} · 从第${turn.turn}轮分叉`,
           })
           showToast(`已从第 ${turn.turn} 轮分叉创建真实新会话`)
         } catch (err) {
@@ -5594,11 +6855,15 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         }
       }
 
+      const plannedNodes = useMemo(() => allNodes.filter((n) => n.kind === 'planned-node' && !n.hiddenOnCanvas), [allNodes])
       const selectedNode = selectedNodeId ? nodesById.get(selectedNodeId) : null
       const selectedEdge = selectedEdgeId ? allEdges.find((e) => e.id === selectedEdgeId) : null
       const staleCount = snapshot?.stats?.staleEdges ?? 0
+      const automationMode = snapshot?.automationMode || 'semi_auto'
+      const activeRun = snapshot?.activeRun || null
+      const pendingPlan = activeRun?.activePlan?.status === 'pending' ? activeRun.activePlan : null
 
-      // Compute bounding boxes for CanvasGroup frames.
+      // Compute bounding boxes for CanvasGroup frames using real measured card dimensions.
       const groupBoxes = useMemo(() => {
         const boxes = []
         for (const grp of allGroups) {
@@ -5607,19 +6872,61 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           let minX = Infinity; let minY = Infinity; let maxX = -Infinity; let maxY = -Infinity
           for (const m of members) {
             const p = getNodePos(m)
+            const s = getNodeSize(m)
             minX = Math.min(minX, p.x)
             minY = Math.min(minY, p.y)
-            maxX = Math.max(maxX, p.x + WSG_CARD_W)
-            maxY = Math.max(maxY, p.y + WSG_CARD_H)
+            maxX = Math.max(maxX, p.x + s.w)
+            maxY = Math.max(maxY, p.y + s.h)
           }
-          boxes.push({ ...grp, x: minX - 18, y: minY - 22, w: maxX - minX + 36, h: maxY - minY + 38 })
+          boxes.push({ ...grp, x: minX - 24, y: minY - 28, w: maxX - minX + 56, h: maxY - minY + 52 })
         }
         return boxes
-      }, [allGroups, visibleNodes, localCoords])
+      }, [allGroups, visibleNodes, localCoords, nodeSizes])
+
+      const startResizerDrag = (e) => {
+        if (e.button !== 0) return
+        e.preventDefault()
+        e.stopPropagation()
+        resizerCleanupRef.current?.()
+        const startX = e.clientX
+        const startWidth = inspectorWidth
+        let latestWidth = startWidth
+        const bodyRect = bodyRef.current?.getBoundingClientRect?.()
+        const maxW = bodyRect ? Math.max(360, Math.round(bodyRect.width * 0.75)) : 960
+        setResizing(true)
+        const onMove = (ev) => {
+          if (ev.buttons === 0) {
+            cleanup()
+            return
+          }
+          latestWidth = Math.max(300, Math.min(maxW, Math.round(startWidth + (startX - ev.clientX))))
+          setInspectorWidth(latestWidth)
+        }
+        const cleanup = () => {
+          resizerCleanupRef.current = null
+          setResizing(false)
+          try { window?.localStorage?.setItem('dsh.demiurge.wsg.inspectorWidth', String(latestWidth)) } catch { /* ignore */ }
+          window.removeEventListener('pointermove', onMove, true)
+          window.removeEventListener('pointerup', cleanup, true)
+          window.removeEventListener('pointercancel', cleanup, true)
+          window.removeEventListener('blur', cleanup)
+        }
+        resizerCleanupRef.current = cleanup
+        window.addEventListener('pointermove', onMove, true)
+        window.addEventListener('pointerup', cleanup, true)
+        window.addEventListener('pointercancel', cleanup, true)
+        window.addEventListener('blur', cleanup)
+      }
 
       return h('div', { className: 'dshwg-root' },
         // Top Toolbar
         h('div', { className: 'dshwg-toolbar' },
+          closeFullscreenCanvas ? h('button', {
+            type: 'button',
+            className: 'dshwg-btn',
+            title: '返回当前对话',
+            onClick: () => closeFullscreenCanvas(),
+          }, '← 返回对话') : null,
           h('select', {
             className: 'dshwg-select',
             value: activeWorkspaceId,
@@ -5633,7 +6940,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             type: 'button',
             className: 'dshwg-btn',
             'data-variant': 'primary',
-            onClick: () => setShowCreateModal(true),
+            onClick: () => { setCreatePreset(null); setShowCreateModal(true) },
           }, '+ 新建/委派会话'),
           h('button', {
             type: 'button',
@@ -5647,14 +6954,31 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           h('button', {
             type: 'button',
             className: 'dshwg-btn',
-            onClick: () => store?.nodeAction({ action: 'auto-layout', mode: 'dag-lr' }),
+            onClick: () => store?.nodeAction({ action: 'auto-layout', mode: 'dag-lr' }).catch((e) => showToast(String(e?.message ?? e))),
           }, '自动整理'),
+          h('button', {
+            type: 'button',
+            className: 'dshwg-btn',
+            title: '配置主决策/执行/审查角色的默认智能体与强/小模型分层策略',
+            onClick: () => setShowRoutingModal(true),
+          }, '路由策略'),
           staleCount > 0 ? h('button', {
             type: 'button',
             className: 'dshwg-btn',
             'data-active': 'true',
-            onClick: () => store?.edgeAction({ action: 'sync-all-stale' }).then((r) => showToast(`已同步 ${r?.result?.count ?? 0} 条连线`)),
+            onClick: () => store?.edgeAction({ action: 'sync-all-stale' }).then((r) => showToast(`已同步 ${r?.result?.count ?? 0} 条连线`)).catch((e) => showToast(String(e?.message ?? e))),
           }, `↻ 同步待更新 (${staleCount})`) : null,
+          h('div', { style: { display: 'inline-flex', gap: '4px', alignItems: 'center' } },
+            WSG_AUTO_MODES.map(([m, label]) => h('button', {
+              key: m,
+              type: 'button',
+              className: 'dshwg-btn',
+              'data-size': 'xs',
+              'data-active': automationMode === m ? 'true' : 'false',
+              title: m === 'manual' ? '全部手动放行' : m === 'semi_auto' ? '决策出规划需确认，执行→审查→回流自动流转' : '决策自动建点并自动闭环（受轮次与节点数上限保护）',
+              onClick: () => store?.runAction({ action: 'mode', automationMode: m }).then(() => showToast(`已切换为「${label}」模式`)).catch((e) => showToast(String(e?.message ?? e))),
+            }, label)),
+          ),
           h('div', { style: { display: 'inline-flex', gap: '4px', marginLeft: 'auto' } },
             [['all', '全部'], ['working', '运行中'], ['external', '跨项目']].map(([k, label]) =>
               h('button', {
@@ -5678,22 +7002,55 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           ),
         ),
 
+        // Active Closed-Loop Orchestration Run Status Bar
+        activeRun ? h('div', { className: 'dshwg-runbar' },
+          h('span', { className: 'dshwg-pill', 'data-tone': activeRun.status === 'completed' ? 'ok' : (activeRun.status === 'paused' || activeRun.status === 'stopped' ? 'warn' : 'run') },
+            `闭环 · 第 ${activeRun.round}/${activeRun.maxRounds} 轮 · ${WSG_RUN_STATUS_LABELS[activeRun.status] || activeRun.status}`,
+          ),
+          h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '280px', opacity: 0.85 }, title: activeRun.goal }, activeRun.goal),
+          pendingPlan || plannedNodes.length > 0 ? h('div', { style: { display: 'inline-flex', gap: '4px', alignItems: 'center' } },
+            plannedNodes.length > 0 ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, `待审批草稿 ${plannedNodes.length} 张`) : null,
+            pendingPlan ? h('button', {
+              type: 'button',
+              className: 'dshwg-btn',
+              'data-size': 'xs',
+              'data-variant': 'primary',
+              onClick: () => {
+                store?.runAction({ action: 'approve-plan', proposalId: pendingPlan.id })
+                  .then((res) => showToast(`已全部批准并启动 ${res?.result?.workerNodeIds?.length ?? 0} 个执行节点`))
+                  .catch((e) => showToast(String(e?.message ?? e)))
+              },
+            }, '全部批准启动') : null,
+            pendingPlan ? h('button', {
+              type: 'button',
+              className: 'dshwg-btn',
+              'data-size': 'xs',
+              onClick: () => setShowPlanModal(true),
+            }, '总览/编辑') : null,
+          ) : null,
+          !['completed', 'stopped'].includes(activeRun.status) ? h('div', { style: { display: 'inline-flex', gap: '4px', marginLeft: 'auto' } },
+            activeRun.status === 'paused'
+              ? h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: () => store?.runAction({ action: 'resume' }).catch((e) => showToast(String(e?.message ?? e))) }, '继续 (+1轮)')
+              : h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: () => store?.runAction({ action: 'pause' }).catch((e) => showToast(String(e?.message ?? e))) }, '暂停'),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: () => store?.runAction({ action: 'stop' }).catch((e) => showToast(String(e?.message ?? e))) }, '急停'),
+          ) : null,
+        ) : null,
+
         toast ? h('div', { className: 'dshwg-toast' }, toast) : null,
 
-        h('div', { className: 'dshwg-body' },
+        h('div', { className: 'dshwg-body', ref: bodyRef },
           // Infinite Canvas Viewport
           h('div', {
+            ref: viewportElRef,
             className: 'dshwg-viewport',
             'data-panning': panning ? 'true' : 'false',
             onPointerDown: onViewportPointerDown,
-            onPointerMove: onViewportPointerMove,
             onPointerUp: onViewportPointerUp,
             onPointerCancel: onViewportPointerUp,
-            onWheel,
           },
           h('div', {
             className: 'dshwg-stage',
-            style: { transform: `translate(${viewport.tx}px, ${viewport.ty}px) scale(${viewport.scale})` },
+            style: { transform: `translate3d(${viewport.tx}px, ${viewport.ty}px, 0) scale(${viewport.scale})` },
           },
           // Group frames
           groupBoxes.map((grp) => h('div', {
@@ -5702,25 +7059,30 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             style: { left: `${grp.x}px`, top: `${grp.y}px`, width: `${grp.w}px`, height: `${grp.h}px` },
           }, h('span', { className: 'dshwg-group-label' }, grp.title))),
 
-          // SVG Edge paths
-          h('svg', { className: 'dshwg-edges-svg', width: 4000, height: 4000 },
+          // SVG Edge paths (1x1 with overflow:visible avoids 4000x4000 high-DPI texture overhead)
+          h('svg', { className: 'dshwg-edges-svg', width: 1, height: 1, style: { overflow: 'visible' } },
             visibleEdges.map((edge) => {
               const fromNode = nodesById.get(edge.from)
               const toNode = nodesById.get(edge.to)
               if (!fromNode || !toNode) return null
               const p1 = getNodePos(fromNode)
               const p2 = getNodePos(toNode)
-              const d = wsgBezierPath(p1.x + WSG_CARD_W, p1.y + WSG_CARD_H / 2, p2.x, p2.y + WSG_CARD_H / 2)
+              const s1 = getNodeSize(fromNode)
+              const s2 = getNodeSize(toNode)
               const isFull = edge.mode === 'full'
+              const isFeedback = edge.kind === 'feedback'
               const isStale = edge.syncState === 'stale'
-              const stroke = isStale ? '#d97706' : (isFull ? '#2563eb' : '#64748b')
+              const d = isFeedback
+                ? wsgBezierPath(p1.x + s1.w / 2, p1.y, p2.x + s2.w / 2, p2.y, true)
+                : wsgBezierPath(p1.x + s1.w, p1.y + s1.h / 2, p2.x, p2.y + s2.h / 2, false)
+              const stroke = isFeedback ? '#d97706' : (isStale ? '#d97706' : (isFull ? '#2563eb' : '#64748b'))
               return h('path', {
                 key: edge.id,
                 d,
                 fill: 'none',
                 stroke,
-                strokeWidth: isFull ? 2.4 : 1.8,
-                strokeDasharray: isFull ? undefined : '6 5',
+                strokeWidth: isFeedback ? 2.2 : (isFull ? 2.4 : 1.8),
+                strokeDasharray: isFeedback ? '4 3' : (isFull ? undefined : '6 5'),
               })
             }),
             dragLink ? h('path', {
@@ -5739,24 +7101,34 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             if (!fromNode || !toNode) return null
             const p1 = getNodePos(fromNode)
             const p2 = getNodePos(toNode)
-            const mx = (p1.x + WSG_CARD_W + p2.x) / 2
-            const my = (p1.y + WSG_CARD_H / 2 + p2.y + WSG_CARD_H / 2) / 2
+            const s1 = getNodeSize(fromNode)
+            const s2 = getNodeSize(toNode)
+            const isFeedback = edge.kind === 'feedback'
+            const mx = isFeedback
+              ? (p1.x + s1.w / 2 + p2.x + s2.w / 2) / 2
+              : (p1.x + s1.w + p2.x) / 2
+            const my = isFeedback
+              ? Math.min(p1.y, p2.y) - 70
+              : (p1.y + s1.h / 2 + p2.y + s2.h / 2) / 2
             const isFull = edge.mode === 'full'
             return h('div', {
               key: `pill-${edge.id}`,
               className: 'dshwg-edge-pill',
               'data-mode': edge.mode,
+              'data-kind': edge.kind || 'context',
               'data-state': edge.syncState,
               style: { left: `${mx}px`, top: `${my}px` },
-              title: '点击切换 虚线（简介） / 实线（全文）',
+              title: isFeedback ? '闭环回流边：点击查看或修改回流设置' : '点击切换 虚线（简介） / 实线（全文）',
               onClick: (e) => {
                 e.stopPropagation()
                 setSelectedEdgeId(edge.id)
                 setSelectedNodeId(null)
-                handleToggleEdgeMode(edge)
+                if (!isFeedback) handleToggleEdgeMode(edge)
               },
             },
-            h('span', null, isFull ? '━ 全文' : '┄ 简介'),
+            h('span', null, isFeedback
+              ? `↺ 回流 ${edge.loopCount || 0}/${edge.maxLoops || 3}`
+              : `${edge.trigger === 'auto_wake' ? '⚡ ' : ''}${isFull ? '━ 全文' : '┄ 简介'}`),
             edge.sourceTurns?.length ? h('span', { style: { opacity: 0.85 } }, `[T${edge.sourceTurns.join(',')}]`) : null,
             edge.syncState === 'stale' ? h('button', {
               type: 'button',
@@ -5770,18 +7142,20 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               title: '断开连线',
               onClick: (e) => {
                 e.stopPropagation()
-                store?.edgeAction({ action: 'disconnect', from: edge.from, to: edge.to })
+                store?.edgeAction({ action: 'disconnect', from: edge.from, to: edge.to }).catch((err) => showToast(String(err?.message ?? err)))
               },
             }, '×'),
             )
           }),
 
-          // Session Node Cards
+          // Session & Draft Node Cards
           visibleNodes.map((node) => {
             const pos = getNodePos(node)
             const isCurrent = Boolean(currentSessionId && node.sessionId === currentSessionId)
             const isSelected = selectedNodeId === node.id
             const isExternal = node.kind === 'external-session'
+            const isPlanned = node.kind === 'planned-node'
+            const isActiveLead = Boolean(activeRun && !['completed', 'stopped'].includes(activeRun.status) && activeRun.leadNodeId === node.id)
             const turnsOpen = Boolean(expandedTurns[node.id])
             const turns = node.sessionId ? (turnsCache[node.sessionId] || []) : []
             const loading = node.sessionId ? Boolean(turnsLoading[node.sessionId]) : false
@@ -5791,12 +7165,17 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 
             return h('div', {
               key: node.id,
+              ref: (el) => {
+                if (el) nodeElsRef.current.set(node.id, el)
+                else nodeElsRef.current.delete(node.id)
+              },
               className: 'dshwg-node',
               'data-node-id': node.id,
               'data-selected': isSelected ? 'true' : 'false',
               'data-current': isCurrent ? 'true' : 'false',
               'data-external': isExternal ? 'true' : 'false',
-              style: { left: `${pos.x}px`, top: `${pos.y}px` },
+              'data-planned': isPlanned ? 'true' : 'false',
+              style: { left: 0, top: 0, transform: `translate3d(${pos.x}px, ${pos.y}px, 0)` },
               onPointerDown: (e) => startNodeDrag(e, node),
             },
             h('div', { className: 'dshwg-port', 'data-side': 'left', title: '接收上游上下文' }),
@@ -5806,18 +7185,83 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               title: '拖拽到其他会话创建虚线（简介）连线',
               onPointerDown: (e) => startPortLink(e, node),
             }),
+            !isPlanned ? h('button', {
+              type: 'button',
+              className: 'dshwg-node-add-next',
+              title: '在此节点后新增并连接一个真实会话节点',
+              'aria-label': '添加后续节点',
+              onPointerDown: (e) => e.stopPropagation(),
+              onClick: (e) => {
+                e.stopPropagation()
+                openAddNextNodeModal(node)
+              },
+            }, '+') : null,
             h('div', { className: 'dshwg-node-head' },
-              h('span', { className: 'dshwg-dot', 'data-status': node.status || 'idle' }),
+              h('span', { className: 'dshwg-dot', 'data-status': isPlanned ? 'pending' : (node.status || 'idle') }),
               h('span', { className: 'dshwg-node-title', title: resolveNodeTitle(node) }, resolveNodeTitle(node)),
+              (isExternal || isPlanned) ? h('button', {
+                type: 'button',
+                className: 'dshwg-node-remove',
+                title: isPlanned ? '跳过并移除此待审批草稿节点' : '从当前画布移除此跨项目节点（不影响原项目与原会话）',
+                'aria-label': isPlanned ? '跳过并移除草稿' : '从当前画布移除',
+                onPointerDown: (e) => e.stopPropagation(),
+                onClick: (e) => {
+                  e.stopPropagation()
+                  if (isPlanned) {
+                    store?.runAction({ action: 'reject-node', nodeId: node.id })
+                      .then(() => { if (selectedNodeId === node.id) setSelectedNodeId(null); showToast(`已跳过草稿「${node.title}」`) })
+                      .catch((err) => showToast(String(err?.message ?? err)))
+                  } else {
+                    handleRemoveExternalNode(node)
+                  }
+                },
+              }, '×') : null,
             ),
             h('div', { className: 'dshwg-node-meta' },
+              isPlanned ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, node.reuseNodeId ? '待审批返工' : '待审批') : null,
               isExternal ? h('span', { className: 'dshwg-pill', 'data-tone': 'ext' }, node.sourceWorkspaceTitle) : null,
               isCurrent ? h('span', { className: 'dshwg-pill', 'data-tone': 'ok' }, '当前会话') : null,
-              h('span', { className: 'dshwg-pill', title: '会话角色' }, WSG_ROLE_LABELS[node.role || 'general'] || '通用'),
-              h('span', { className: 'dshwg-pill' }, `${node.provider || 'dsh'}${node.model ? ` · ${node.model}` : ''}`),
+              h('span', { className: 'dshwg-pill', 'data-tone': node.role === 'decision' ? 'run' : (node.role === 'reviewer' ? 'warn' : undefined), title: '会话角色' }, WSG_ROLE_LABELS[node.role || 'general'] || '通用'),
+              isActiveLead ? h('span', { className: 'dshwg-pill', 'data-tone': 'run', title: '当前闭环编排主控节点' }, `闭环主控 · 第 ${activeRun.round}/${activeRun.maxRounds} 轮`) : null,
+              node.orchestrationState === 'waiting_upstream' ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, '等待汇聚') : null,
+              node.orchestrationState === 'pending_handoff' ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, '待交接') : null,
+              node.orchestrationState === 'blocked' ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, '阻塞') : null,
+              h('span', { className: 'dshwg-pill', title: '当前 Agent 与模型' }, resolveNodeModelLabel(node)),
               node.isolation === 'worktree' ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, 'WT') : null,
             ),
-            h('div', { className: 'dshwg-node-actions' },
+            isPlanned && (node.prompt || node.reviewCriteria)
+              ? h('div', { className: 'dshwg-node-prompt-preview', title: node.reviewCriteria || node.prompt }, node.reviewCriteria || node.prompt)
+              : null,
+            isPlanned
+              ? h('div', { className: 'dshwg-node-actions' },
+                h('button', {
+                  type: 'button',
+                  className: 'dshwg-btn',
+                  'data-size': 'xs',
+                  'data-variant': 'primary',
+                  onClick: (e) => {
+                    e.stopPropagation()
+                    store?.runAction({ action: 'approve-node', nodeId: node.id })
+                      .then((res) => {
+                        const realId = res?.result?.nodeId
+                        if (realId && selectedNodeId === node.id) setSelectedNodeId(realId)
+                        showToast(`已批准「${node.title}」并升级为真实会话`)
+                      })
+                      .catch((err) => showToast(String(err?.message ?? err)))
+                  },
+                }, node.role === 'reviewer' ? '批准挂接' : '批准并执行'),
+                h('button', {
+                  type: 'button',
+                  className: 'dshwg-btn',
+                  'data-size': 'xs',
+                  onClick: (e) => {
+                    e.stopPropagation()
+                    setSelectedEdgeId(null)
+                    setSelectedNodeId(node.id)
+                  },
+                }, '编辑配置'),
+              )
+              : h('div', { className: 'dshwg-node-actions' },
               node.sessionId ? h('button', {
                 type: 'button',
                 className: 'dshwg-btn',
@@ -5831,6 +7275,53 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 'data-active': turnsOpen ? 'true' : 'false',
                 onClick: (e) => { e.stopPropagation(); handleToggleTurns(node) },
               }, turnsOpen ? '收起轮次' : '展开轮次') : null,
+              (node.orchestrationState === 'pending_handoff' || (node.orchestrationState === 'running' && node.status !== 'running' && ['implementer', 'researcher', 'tester', 'reviewer'].includes(node.role))) ? h('button', {
+                type: 'button',
+                className: 'dshwg-btn',
+                'data-size': 'xs',
+                'data-variant': 'primary',
+                title: '确认本节点已完成，放行推送给下游节点/审查节点',
+                onClick: (e) => {
+                  e.stopPropagation()
+                  store?.runAction({ action: 'handoff', nodeId: node.id, status: 'done', forceWake: true })
+                    .then(() => showToast('已放行交接并触发下游'))
+                    .catch((err) => showToast(String(err?.message ?? err)))
+                },
+              }, '放行交接') : null,
+              node.role === 'reviewer' && node.orchestrationState === 'waiting_upstream' ? h('button', {
+                type: 'button',
+                className: 'dshwg-btn',
+                'data-size': 'xs',
+                title: '跳过剩余上游等待，立即唤醒审查节点开始汇总审查',
+                onClick: (e) => {
+                  e.stopPropagation()
+                  const upstreamEdge = allEdges.find((ed) => ed.to === node.id && ed.kind !== 'feedback')
+                  if (!upstreamEdge) { showToast('未找到上游执行节点连线'); return }
+                  const upNode = nodesById.get(upstreamEdge.from)
+                  store?.runAction({
+                    action: 'handoff',
+                    nodeId: upstreamEdge.from,
+                    status: 'done',
+                    summary: upNode?.lastHandoff?.summary || '（用户手动触发立即开始审查）',
+                    forceWake: true,
+                  })
+                    .then(() => showToast('已立即唤醒审查节点'))
+                    .catch((err) => showToast(String(err?.message ?? err)))
+                },
+              }, '立即审查') : null,
+              node.role === 'decision' && (!activeRun || ['completed', 'stopped'].includes(activeRun.status)) ? h('button', {
+                type: 'button',
+                className: 'dshwg-btn',
+                'data-size': 'xs',
+                'data-variant': 'primary',
+                title: '以此节点为主决策节点开启闭环编排',
+                onClick: (e) => {
+                  e.stopPropagation()
+                  store?.runAction({ action: 'start', leadNodeId: node.id, goal: resolveNodeTitle(node) })
+                    .then(() => showToast('已开启闭环编排，主决策节点可调用 ws_propose_plan 拆解任务'))
+                    .catch((err) => showToast(String(err?.message ?? err)))
+                },
+              }, '启动闭环') : null,
             ),
             turnsOpen ? h('div', {
               className: 'dshwg-turns-rail',
@@ -5841,35 +7332,35 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 ? h('div', { style: { fontSize: '11px', opacity: 0.7 } }, '正在加载轮次…')
                 : displayTurns.length === 0
                   ? h('div', { style: { fontSize: '11px', opacity: 0.7 } }, '暂无历史轮次')
-                  : displayTurns.map((t, idx) => {
-                    if (t.__fold) {
+                  : displayTurns.map((turnItem, idx) => {
+                    if (turnItem.__fold) {
                       return h('button', {
                         key: `fold-${idx}`,
                         type: 'button',
                         className: 'dshwg-btn',
                         'data-size': 'xs',
                         onClick: () => setExpandedMiddle((prev) => ({ ...prev, [node.id]: true })),
-                      }, `展开中间 ${t.__fold} 轮`)
+                      }, `展开中间 ${turnItem.__fold} 轮`)
                     }
-                    const pickKey = `${node.sessionId}:${t.turn}`
+                    const pickKey = `${node.sessionId}:${turnItem.turn}`
                     const isPicked = Boolean(pickedTurns[pickKey])
-                    return h('div', { key: t.turn, className: 'dshwg-turn-chip', 'data-picked': isPicked ? 'true' : 'false' },
+                    return h('div', { key: turnItem.turn, className: 'dshwg-turn-chip', 'data-picked': isPicked ? 'true' : 'false' },
                       h('input', {
                         type: 'checkbox',
                         checked: isPicked,
                         title: '勾选用于跨轮次组合新建会话',
-                        onChange: () => togglePickTurn(node, t),
+                        onChange: () => togglePickTurn(node, turnItem),
                       }),
                       h('div', { style: { minWidth: 0, flex: 1 } },
-                        h('div', { style: { fontWeight: 600 } }, `T${t.turn}: ${t.promptPreview || '(空)'}`),
-                        t.responsePreview ? h('div', { style: { opacity: 0.72, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, t.responsePreview) : null,
+                        h('div', { style: { fontWeight: 600 } }, `T${turnItem.turn}: ${turnItem.promptPreview || '(空)'}`),
+                        turnItem.responsePreview ? h('div', { style: { opacity: 0.72, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, turnItem.responsePreview) : null,
                       ),
                       h('button', {
                         type: 'button',
                         className: 'dshwg-btn',
                         'data-size': 'xs',
                         title: '从此轮精确分叉出新会话',
-                        onClick: () => handleForkTurn(node, t),
+                        onClick: () => handleForkTurn(node, turnItem),
                       }, '分叉'),
                     )
                   }),
@@ -5907,52 +7398,82 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           ) : null,
           ),
 
-          // Right-side Inspector (hidden in compact right-pane mode unless explicitly selected)
-          (!compact || selectedNode || selectedEdge) && (selectedNode || selectedEdge)
-            ? h(WsgInspector, {
-              node: selectedNode,
-              edge: selectedEdge,
-              nodesById,
-              resolveTitle: resolveNodeTitle,
-              previewText,
-              getSessionsSvc,
-              sessionsSvc,
-              modelDirectories,
-              SessionProvider,
-              renderSlot,
-              childSlotName,
-              useProjection,
-              t,
-              onClose: () => { setSelectedNodeId(null); setSelectedEdgeId(null); setPreviewText('') },
-              onOpenSession: (sid) => openSession?.(sid),
-              pinned: inspectorPinned,
-              onTogglePin: () => setInspectorPinned((v) => !v),
-              onSendPrompt: async (sid, text) => {
-                await store?.sendToSession({ sessionId: sid, text })
-                showToast('消息已发送到目标会话')
-              },
-              onUpdateNodeMeta: (node, patch) => {
-                if (patch?.role) {
-                  store?.optimisticUpdate?.((snap) => ({
-                    ...snap,
-                    nodes: snap.nodes.map((n) => n.id === node.id ? { ...n, role: patch.role } : n),
-                  }))
-                }
-                return store?.nodeAction({ action: 'update-meta', nodeId: node.id, patch })
-              },
-              onHideNode: (node) => {
-                store?.nodeAction({ action: 'hide', nodeId: node.id })
-                setSelectedNodeId(null)
-              },
-              onToggleEdgeMode: handleToggleEdgeMode,
-              onUpdateEdge: (edge, patch) => store?.edgeAction({ action: 'update', from: edge.from, to: edge.to, patch }),
-              onSyncEdge: handleSyncEdge,
-              onPreviewEdge: handlePreviewEdge,
-              onDisconnectEdge: (edge) => {
-                store?.edgeAction({ action: 'disconnect', from: edge.from, to: edge.to })
-                setSelectedEdgeId(null)
-              },
-            })
+          // Draggable split resizer + Right-side Inspector
+          (selectedNode || selectedEdge)
+            ? h(React.Fragment, null,
+              selectedNode ? h('div', {
+                className: 'dshwg-resizer',
+                'data-dragging': resizing ? 'true' : 'false',
+                title: '左右拖动调整会话面板宽度（双击恢复默认）',
+                onPointerDown: startResizerDrag,
+                onDoubleClick: () => {
+                  setInspectorWidth(480)
+                  try { window?.localStorage?.removeItem('dsh.demiurge.wsg.inspectorWidth') } catch { /* ignore */ }
+                },
+              }) : null,
+              h(WsgInspector, {
+                node: selectedNode,
+                edge: selectedEdge,
+                nodesById,
+                resolveTitle: resolveNodeTitle,
+                previewText,
+                getSessionsSvc,
+                sessionsSvc,
+                modelDirectories,
+                refSessionId: currentSessionId || allNodes.find((n) => n.sessionId)?.sessionId || '',
+                SessionProvider,
+                renderSlot,
+                childSlotName,
+                useProjection,
+                t,
+                onClose: () => { setSelectedNodeId(null); setSelectedEdgeId(null); setPreviewText('') },
+                onOpenSession: (sid) => openSession?.(sid),
+                onOpenNativeAside: (sid) => openNativeAside?.(sid),
+                pinned: inspectorPinned,
+                onTogglePin: () => setInspectorPinned((v) => !v),
+                panelWidth: selectedNode ? inspectorWidth : null,
+                onSendPrompt: async (sid, text) => {
+                  await store?.sendToSession({ sessionId: sid, text })
+                  showToast('消息已发送到目标会话')
+                },
+                onUpdateNodeMeta: (node, patch) => {
+                  if (patch?.role) {
+                    store?.optimisticUpdate?.((snap) => ({
+                      ...snap,
+                      nodes: snap.nodes.map((n) => n.id === node.id ? { ...n, role: patch.role } : n),
+                    }))
+                  }
+                  return store?.nodeAction({ action: 'update-meta', nodeId: node.id, patch }).catch((e) => showToast(String(e?.message ?? e)))
+                },
+                onHideNode: (node) => {
+                  store?.nodeAction({ action: 'hide', nodeId: node.id }).catch((e) => showToast(String(e?.message ?? e)))
+                  setSelectedNodeId(null)
+                },
+                onUpdatePlannedNode: async (node, patch) => {
+                  await store?.runAction({ action: 'update-planned-node', nodeId: node.id, patch })
+                  showToast(`已保存草稿「${patch.title || node.title}」配置`)
+                },
+                onApprovePlannedNode: async (node) => {
+                  const res = await store?.runAction({ action: 'approve-node', nodeId: node.id })
+                  const realId = res?.result?.nodeId
+                  if (realId) setSelectedNodeId(realId)
+                  showToast(`已批准「${node.title}」并启动真实会话`)
+                },
+                onRejectPlannedNode: async (node) => {
+                  await store?.runAction({ action: 'reject-node', nodeId: node.id })
+                  setSelectedNodeId(null)
+                  showToast(`已跳过草稿「${node.title}」`)
+                },
+                onToggleEdgeMode: handleToggleEdgeMode,
+                onUpdateEdge: (edge, patch) => store?.edgeAction({ action: 'update', from: edge.from, to: edge.to, patch }).catch((e) => showToast(String(e?.message ?? e))),
+                onSyncEdge: handleSyncEdge,
+                onPreviewEdge: handlePreviewEdge,
+                onDisconnectEdge: (edge) => {
+                  store?.edgeAction({ action: 'disconnect', from: edge.from, to: edge.to }).catch((e) => showToast(String(e?.message ?? e)))
+                  setSelectedEdgeId(null)
+                },
+              }),
+            )
             : null,
         ),
 
@@ -5982,19 +7503,54 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           projects,
           currentWorkspaceId: activeWorkspaceId,
           nodes: allNodes,
-          defaultUpstreamId: selectedNodeId || (currentSessionId ? `sess:${currentSessionId}` : ''),
-          onClose: () => setShowCreateModal(false),
+          defaultUpstreamId: createPreset?.upstreamId ?? (selectedNodeId || (currentSessionId ? `sess:${currentSessionId}` : '')),
+          defaultRole: createPreset?.role || 'general',
+          defaultPos: createPreset?.pos || null,
+          routingPolicy: snapshot?.routingPolicy || null,
+          modelDirectories,
+          refSessionId: currentSessionId || allNodes.find((n) => n.sessionId)?.sessionId || '',
+          onClose: () => { setShowCreateModal(false); setCreatePreset(null) },
           onCreate: async (payload) => {
             const res = await store?.createSession(payload)
             const count = res?.result?.sessions?.length ?? 1
-            showToast(count > 1 ? `已并发创建 ${count} 个真实对比会话` : '已创建并挂载真实会话')
+            showToast(
+              res?.result?.run
+                ? '已创建真实会话并启用闭环编排'
+                : (count > 1 ? `已并发创建 ${count} 个真实对比会话` : '已创建并挂载真实会话'),
+            )
+          },
+        }) : null,
+        showPlanModal && pendingPlan ? h(WsgPlanApprovalModal, {
+          proposal: pendingPlan,
+          run: activeRun,
+          modelDirectories,
+          refSessionId: currentSessionId || allNodes[0]?.sessionId || '',
+          onClose: () => setShowPlanModal(false),
+          onApprove: async (payload) => {
+            const res = await store?.runAction({ action: 'approve-plan', ...payload })
+            const count = res?.result?.workerNodeIds?.length ?? 0
+            showToast(`已按规划启动 ${count} 个执行节点`)
+          },
+          onReject: async (reason) => {
+            await store?.runAction({ action: 'reject-plan', reason })
+            showToast('已拒绝本次规划')
+          },
+        }) : null,
+        showRoutingModal ? h(WsgRoutingPolicyModal, {
+          policy: snapshot?.routingPolicy || null,
+          modelDirectories,
+          refSessionId: currentSessionId || allNodes.find((n) => n.sessionId)?.sessionId || '',
+          onClose: () => setShowRoutingModal(false),
+          onSave: async (policy) => {
+            await store?.runAction({ action: 'routing-policy', policy })
+            showToast('已保存角色默认路由分层策略')
           },
         }) : null,
       )
     }
 
     return {
-      inject: ['slots', 'locale', 'configForms', 'remote', 'modelDirectories'],
+      inject: ['slots', 'locale', 'configForms', 'modelDirectories'],
       apply(ctx) {
         const form = ctx.configForms.get('demiurge')
         ctx.effect(() => ctx.locale.register(NS, { en, zh }))
@@ -6004,18 +7560,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           try {
             return ctx.slots.inject(name, register)
           } catch (error) {
-            try {
-              void window.fetch('/api/backend-bridge/client-error', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({
-                  seat: name,
-                  message: String(error?.message ?? error).slice(0, 600),
-                  stack: String(error?.stack ?? '').slice(0, 1200),
-                }),
-              }).catch(() => {})
-            } catch { /* reporting must never throw */ }
+            reportClientError(name, error)
           }
         }
 
@@ -6027,8 +7572,6 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         let contextMenusSvc = null
         let sessionsSvc = null
         const WSG_PANEL_ID = 'demiurge-ws-canvas'
-        const WSG_TAB_ID = 'demiurge-ws-tab'
-        const WSG_TAB_KIND = 'demiurge-ws-tab'
         if (typeof ctx.inject === 'function') {
           try {
             ctx.inject(['sessions'], (scope) => {
@@ -6081,38 +7624,23 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             }
           } catch { /* ignore on older hosts */ }
         }
+        const openFullscreenCanvas = () => {
+          try {
+            layoutSvc?.selectPanel?.(WSG_PANEL_ID)
+          } catch { /* ignore */ }
+        }
+        const closeFullscreenCanvas = () => {
+          markExitedFullscreenCanvas()
+          try {
+            layoutSvc?.selectPanel?.(null)
+          } catch { /* ignore */ }
+        }
         const openNativeSessionAside = (sessionId) => {
           if (!sessionId) return
           try {
             const uri = `dsh-resource://subagentchat/session/${encodeURIComponent(sessionId)}`
             sidebarRightSvc?.openResource?.(uri, { kind: 'subagentchat', preferNewPane: true })
           } catch { /* ignore when right sidebar is unavailable */ }
-        }
-
-        const openNativeChat = (uri) => {
-          try {
-            sidebarRightSvc?.openResource?.(uri, { kind: 'subagentchat', preferNewPane: true })
-          } catch { /* ignore when right sidebar is unavailable */ }
-        }
-        const openCanvasAside = () => {
-          try {
-            if (typeof sidebarRightSvc?.openTab === 'function') {
-              sidebarRightSvc.openTab(WSG_TAB_KIND, { revealIfOpened: true })
-            }
-          } catch (error) {
-            try {
-              void window.fetch('/api/backend-bridge/client-error', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({
-                  seat: 'openCanvasAside',
-                  message: String(error?.message ?? error).slice(0, 600),
-                  stack: String(error?.stack ?? '').slice(0, 1200),
-                }),
-              }).catch(() => {})
-            } catch { /* ignore */ }
-          }
         }
 
         safeInject('settings.section', () => ctx.slots.register({
@@ -6170,8 +7698,6 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             return sessionsSvc
           }
         }
-        const WSG_CHILD_SLOT_VIEW = 'demiurge.ws.conversation.view'
-        const WSG_CHILD_SLOT_TAB = 'demiurge.ws.conversation.tab'
         const WSG_CHILD_SLOT_MAIN = 'demiurge.ws.conversation.main'
         const embeddedChatInjected = {
           openWorkspace: (workspaceId, adopt) => {
@@ -6183,97 +7709,36 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           const warmTimer = setTimeout(() => { void fetchWorkspaceProjects(false).catch(() => {}) }, 600)
           ctx.effect(() => () => clearTimeout(warmTimer), 'demiurge: ws-graph warmup')
         }
-        // Each parent slot must declare a unique child slot name in DSH `ui-slots`.
-        for (const slotName of [WSG_CHILD_SLOT_VIEW, WSG_CHILD_SLOT_TAB, WSG_CHILD_SLOT_MAIN]) {
-          safeInject(slotName, () => ctx.slots.register({
-            name: slotName,
-            locale: NS,
-          }, WsgConversationSlotPanel))
-        }
+        safeInject(WSG_CHILD_SLOT_MAIN, () => ctx.slots.register({
+          name: WSG_CHILD_SLOT_MAIN,
+          locale: NS,
+        }, WsgConversationSlotPanel))
 
-        // ── Unified Orchestration Canvas seats (zero-invasion native slots) ──
+        // ── Unified Full-Screen Orchestration Canvas ──
 
-        // 1. Full-width conversation view tab ("编排画布")
+        // 1. Conversation tab ("编排画布"): immediately jumps straight to the full-screen canvas
         safeInject('conversation.view', () => ctx.slots.register({
           name: 'conversation.view',
           id: WSG_PANEL_ID,
           order: 25,
           locale: NS,
           label: () => '编排画布',
-          children: { [WSG_CHILD_SLOT_VIEW]: { kind: 'single', scope: 'session', inject: embeddedChatInjected } },
-          inject: () => ({
-            openSession: openRealSession,
-            openNativeAside: openNativeSessionAside,
-            getSessionsSvc,
-            sessionsSvc,
-            modelDirectories: ctx.modelDirectories,
-            childSlotName: WSG_CHILD_SLOT_VIEW,
-          }),
-        }, (props) => h(WsgErrorBoundary, null, h(WorkspaceOrchestrationView, {
+          inject: () => ({ openFullscreenCanvas }),
+        }, (props) => h(WsgErrorBoundary, null, h(WsgFullscreenTabRedirect, {
           ...props,
-          compact: false,
-          openSession: openRealSession,
-          openNativeAside: openNativeSessionAside,
-          getSessionsSvc,
-          sessionsSvc,
-          modelDirectories: ctx.modelDirectories,
-          childSlotName: WSG_CHILD_SLOT_VIEW,
+          openFullscreenCanvas,
         }))))
 
-        // 2. Session header trigger button opening the unified right-sidebar canvas
+        // 2. Session header action button ("编排画布"): jumps straight to the full-screen canvas
         safeInject('conversation.session.header.actions', () => ctx.slots.register({
           name: 'conversation.session.header.actions',
           id: 'demiurge-ws-canvas-trigger',
-          order: 60,
+          order: 15,
           locale: NS,
-          inject: () => ({ openAside: openCanvasAside }),
-        }, WorkspaceCanvasHeaderAction))
+          inject: () => ({ openCanvas: openFullscreenCanvas }),
+        }, (props) => h(WsgErrorBoundary, { seat: 'ws-canvas-header-action' }, h(WorkspaceCanvasHeaderAction, props))))
 
-        // 3. Right-sidebar dockable/floating companion pane (single unified tab)
-        if (typeof ctx.inject === 'function') {
-          try {
-            ctx.inject(['sidebarRightTabs'], (scope) => {
-              scope.effect(() => scope.sidebarRightTabs.register({
-                id: WSG_TAB_ID,
-                kind: WSG_TAB_KIND,
-                keepMounted: true,
-                title: () => '编排画布',
-                guide: [{
-                  id: WSG_TAB_ID,
-                  order: 90,
-                  title: () => '编排画布',
-                  description: () => '按项目查看全部真实会话、拖线传递简介/全文与跨项目委派',
-                }],
-              }), 'demiurge: ws canvas right tab')
-
-              scope.effect(() => safeInject('sidebar.right.pane.tab', () => scope.slots.register({
-                name: 'sidebar.right.pane.tab',
-                key: WSG_TAB_ID,
-                locale: NS,
-                children: { [WSG_CHILD_SLOT_TAB]: { kind: 'single', scope: 'session', inject: embeddedChatInjected } },
-              }, (props) => h(WsgErrorBoundary, null, h(WorkspaceOrchestrationView, {
-                ...props,
-                compact: true,
-                openSession: openRealSession,
-                openNativeAside: openNativeSessionAside,
-                getSessionsSvc,
-                sessionsSvc,
-                modelDirectories: ctx.modelDirectories,
-                childSlotName: WSG_CHILD_SLOT_TAB,
-              })))), 'demiurge: ws canvas right tab body')
-            })
-          } catch { /* right sidebar unavailable on older hosts */ }
-        }
-
-        // 4. Project-scoped full-screen Orchestration Canvas (`main` + `sidebar.panellist`)
-        safeInject('sidebar.panellist', () => ctx.slots.register({
-          name: 'sidebar.panellist',
-          id: WSG_PANEL_ID,
-          order: 35,
-          label: () => '编排画布',
-          locale: NS,
-        }, WorkspaceCanvasNavIcon))
-
+        // 3. The single unified full-screen Orchestration Canvas (`main` panel)
         safeInject('main', () => ctx.slots.register({
           name: 'main',
           key: WSG_PANEL_ID,
@@ -6284,6 +7749,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           compact: false,
           openSession: openRealSession,
           openNativeAside: openNativeSessionAside,
+          closeFullscreenCanvas,
           getSessionsSvc,
           sessionsSvc,
           modelDirectories: ctx.modelDirectories,

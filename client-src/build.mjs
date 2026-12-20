@@ -1,12 +1,12 @@
 // Zero-dependency deterministic assembler for `client.js`.
 //
-// Concatenates `client-src/base.js`, the modular visual delegation blueprint
-// files under `client-src/graph/`, and `client-src/register.js` into `client.js`.
+// Concatenates `client-src/base.js`, the modular orchestration canvas files
+// under `client-src/workspace-graph/`, and `client-src/register.js` into `client.js`.
 // Writes only when content hash changes so DSH plugin hot-reload never loops.
 
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -14,7 +14,10 @@ const outFile = join(here, '..', 'client.js')
 
 const MODULES = [
   'workspace-graph/styles.js',
+  'workspace-graph/error-boundary.js',
   'workspace-graph/store.js',
+  'workspace-graph/agent-picker.js',
+  'workspace-graph/plan-drawer.js',
   'workspace-graph/modals.js',
   'workspace-graph/canvas.js',
 ]
@@ -41,15 +44,34 @@ export function assembleClient() {
   return parts.join('\n')
 }
 
-const next = assembleClient()
-const nextHash = createHash('sha256').update(next).digest('hex')
-const prevHash = existsSync(outFile)
-  ? createHash('sha256').update(readFileSync(outFile, 'utf8')).digest('hex')
-  : null
+function isDirectEntry() {
+  if (!process.argv[1]) return false
+  const selfPath = resolve(fileURLToPath(import.meta.url))
+  const entryPath = resolve(process.argv[1])
+  return process.platform === 'win32'
+    ? selfPath.toLowerCase() === entryPath.toLowerCase()
+    : selfPath === entryPath
+}
 
-if (nextHash !== prevHash) {
-  writeFileSync(outFile, next, 'utf8')
-  console.log(`client.js updated (${next.length} bytes, sha256=${nextHash.slice(0, 12)})`)
-} else {
-  console.log(`client.js unchanged (sha256=${nextHash.slice(0, 12)})`)
+if (isDirectEntry()) {
+  const checkOnly = process.argv.includes('--check')
+  const next = assembleClient()
+  const nextBytes = Buffer.byteLength(next, 'utf8')
+  const nextHash = createHash('sha256').update(next, 'utf8').digest('hex')
+  const prevRaw = existsSync(outFile) ? readFileSync(outFile, 'utf8') : null
+  const prevNormalized = prevRaw !== null ? prevRaw.replace(/\r\n/g, '\n') : null
+  const prevHash = prevNormalized !== null ? createHash('sha256').update(prevNormalized, 'utf8').digest('hex') : null
+
+  if (checkOnly) {
+    if (nextHash !== prevHash) {
+      console.error(`client.js is out of date with client-src/ (expected sha256=${nextHash.slice(0, 12)}, got ${prevHash ? prevHash.slice(0, 12) : 'missing'})`)
+      process.exit(1)
+    }
+    console.log(`client.js up-to-date (${nextBytes} bytes, sha256=${nextHash.slice(0, 12)})`)
+  } else if (nextHash !== prevHash || (prevRaw !== null && prevRaw !== prevNormalized)) {
+    writeFileSync(outFile, next, 'utf8')
+    console.log(`client.js updated (${nextBytes} bytes, sha256=${nextHash.slice(0, 12)})`)
+  } else {
+    console.log(`client.js unchanged (${nextBytes} bytes, sha256=${nextHash.slice(0, 12)})`)
+  }
 }

@@ -273,7 +273,7 @@ const makeAdapter = (dir, script, ask) => {
       codexBin: process.execPath,
       threadStorePath: join(dir, 'threads.json'),
       approvalStorePath: join(dir, 'approvals.json'),
-      idleTimeoutMs: 50,
+      idleTimeoutMs: 120,
     },
     ledger: new Ledger(join(dir, 'ledger.jsonl')),
     sessionCwd: () => dir,
@@ -300,7 +300,7 @@ const collect = async (iterable) => {
   let asks = 0
   const adapter = makeAdapter(dir, { mode: 'approval' }, async () => {
     asks++
-    await new Promise((resolve) => setTimeout(resolve, 150))
+    await new Promise((resolve) => setTimeout(resolve, 220))
     return { answers: [{ id: 'native-approval', selected: ['允许一次'] }] }
   })
   const startedAt = Date.now()

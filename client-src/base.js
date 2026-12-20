@@ -3,7 +3,9 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useSyncExternalStore, useState, useEffect, useRef, useMemo, useCallback } = React
+    const { useSyncExternalStore, useState, useEffect, useRef } = React
+    const useMemo = typeof React.useMemo === 'function' ? React.useMemo : (fn) => fn()
+    const useCallback = typeof React.useCallback === 'function' ? React.useCallback : (fn) => fn
     const NS = 'dsh-demiurge'
     const en = {
       'quota.title': 'Account usage',
@@ -258,71 +260,9 @@ window.__ModuleLoader__.load({
       'mcp.toolsEmpty': 'The server returned no tools.',
       'mcp.toolsFrom': 'Tools reported by the {source} definition',
       'mcp.toolsHint': 'Tools reported by this MCP server',
-      'graph.tabLabel': 'Blueprint',
-      'graph.title': 'Delegation Blueprint',
-      'graph.openCanvas': 'Open blueprint',
-      'graph.openAsideHint': 'Open or focus the Delegation Blueprint panel',
-      'graph.noSession': 'Open a conversation to view its delegation blueprint.',
-      'graph.concurrency': 'Concurrency',
-      'graph.maxParallel': 'Max parallel blueprint nodes',
+      'graph.title': 'Orchestration Canvas',
+      'graph.maxParallel': 'Max parallel orchestration nodes',
       'graph.maxParallelHint': 'How many delegated task nodes may run at the same time (1–8, default 3).',
-      'graph.runAll': 'Run blueprint',
-      'graph.addNode': 'Add task',
-      'graph.addChild': 'Add child task',
-      'graph.newTaskTitle': 'New task',
-      'graph.layoutHorizontal': 'Horizontal',
-      'graph.layoutVertical': 'Vertical',
-      'graph.trash': 'Trash',
-      'graph.restore': 'Restore',
-      'graph.rootLabel': 'Main conversation',
-      'graph.status.idle': 'Idle',
-      'graph.status.waiting_deps': 'Waiting',
-      'graph.status.running': 'Running',
-      'graph.status.waiting_user': 'Needs reply',
-      'graph.status.paused': 'Paused',
-      'graph.status.completed': 'Done',
-      'graph.status.failed': 'Failed',
-      'graph.engine.dsh': 'DSH host (continuable)',
-      'graph.edgeBriefHint': 'Dashed edge: budgeted summary (click to switch to full context)',
-      'graph.edgeFullHint': 'Solid edge: full output/context (click to switch to budgeted summary)',
-      'graph.waitingShort': 'Reply',
-      'graph.inbox': 'Inbox',
-      'graph.inboxPending': 'Waiting for your reply',
-      'graph.inboxReplyPlaceholder': 'Type a reply to resume this node…',
-      'graph.reply': 'Reply',
-      'graph.proposalPending': 'Pending approval',
-      'graph.proposalConfirmRun': 'Confirm & run',
-      'graph.proposalConfirm': 'Confirm only',
-      'graph.proposalRetract': 'Retract',
-      'graph.start': 'Start',
-      'graph.resume': 'Resume',
-      'graph.stop': 'Stop',
-      'graph.newVersion': 'New version',
-      'graph.openChat': 'Open chat',
-      'graph.delete': 'Delete',
-      'graph.fieldTitle': 'Title',
-      'graph.fieldRoute': 'Agent route',
-      'graph.fieldModel': 'Model',
-      'graph.fieldPrompt': 'Task instructions',
-      'graph.toggleFlag': 'Toggle flag',
-      'graph.deps': 'Upstream dependencies',
-      'graph.modeBrief': 'Brief',
-      'graph.modeFull': 'Full',
-      'graph.switchMode': 'Toggle',
-      'graph.addDepPlaceholder': 'Add upstream node…',
-      'graph.versions': 'Versions',
-      'graph.noOutput': 'No output yet.',
-      'graph.followUpPlaceholder': 'Send a follow-up to continue this node…',
-      'graph.send': 'Send',
-      'graph.passNote': 'Pass note to another node',
-      'graph.noteTargetPlaceholder': 'Select target node…',
-      'graph.wantReply': 'Auto-reply',
-      'graph.notePlaceholder': 'Write a note (steers if running, wakes if idle)…',
-      'graph.sendNote': 'Pass note',
-      'graph.nodesUnit': 'node(s)',
-      'graph.tool.delegate': 'Delegated task',
-      'graph.tool.propose': 'Blueprint proposal',
-      'graph.tool.note': 'Node note',
     }
     const zh = {
       'quota.title': '账号额度',
@@ -577,71 +517,9 @@ window.__ModuleLoader__.load({
       'mcp.toolsEmpty': '该服务没有返回任何工具。',
       'mcp.toolsFrom': '工具清单来自 {source} 来源定义',
       'mcp.toolsHint': '该 MCP 服务上报的工具',
-      'graph.tabLabel': '委派图谱',
-      'graph.title': '可视化委派蓝图',
-      'graph.openCanvas': '查看蓝图',
-      'graph.openAsideHint': '打开或定位右侧可视化委派蓝图面板',
-      'graph.noSession': '请先打开一个对话以查看它的委派蓝图。',
-      'graph.concurrency': '并发',
-      'graph.maxParallel': '蓝图最大并发节点数',
+      'graph.title': '编排画布并发控制',
+      'graph.maxParallel': '最大并发编排节点数',
       'graph.maxParallelHint': '同一时间最多并行运行的委派任务节点数（1–8，默认 3）。',
-      'graph.runAll': '运行蓝图',
-      'graph.addNode': '新建任务',
-      'graph.addChild': '新增子节点',
-      'graph.newTaskTitle': '新任务节点',
-      'graph.layoutHorizontal': '横排',
-      'graph.layoutVertical': '竖排',
-      'graph.trash': '回收站',
-      'graph.restore': '恢复',
-      'graph.rootLabel': '主对话',
-      'graph.status.idle': '未开始',
-      'graph.status.waiting_deps': '等待前置',
-      'graph.status.running': '运行中',
-      'graph.status.waiting_user': '等你回复',
-      'graph.status.paused': '已暂停',
-      'graph.status.completed': '已完成',
-      'graph.status.failed': '失败',
-      'graph.engine.dsh': 'DSH 宿主原生（可续聊）',
-      'graph.edgeBriefHint': '虚线：仅传递预算摘要（点击切换为实线全文）',
-      'graph.edgeFullHint': '实线：传递完整输出/上下文（点击切换为虚线摘要）',
-      'graph.waitingShort': '等你',
-      'graph.inbox': '收件箱',
-      'graph.inboxPending': '等待你的回复',
-      'graph.inboxReplyPlaceholder': '输入回复并继续该节点…',
-      'graph.reply': '回复',
-      'graph.proposalPending': '待确认方案',
-      'graph.proposalConfirmRun': '确认并运行',
-      'graph.proposalConfirm': '仅确认入图',
-      'graph.proposalRetract': '撤回',
-      'graph.start': '启动',
-      'graph.resume': '继续',
-      'graph.stop': '停止',
-      'graph.newVersion': '开新版本',
-      'graph.openChat': '打开对话',
-      'graph.delete': '删除',
-      'graph.fieldTitle': '节点标题',
-      'graph.fieldRoute': '委派路由（Agent）',
-      'graph.fieldModel': '模型',
-      'graph.fieldPrompt': '任务指令',
-      'graph.toggleFlag': '切换标记',
-      'graph.deps': '上游依赖连线',
-      'graph.modeBrief': '摘要',
-      'graph.modeFull': '全文',
-      'graph.switchMode': '切换虚/实',
-      'graph.addDepPlaceholder': '添加上游依赖节点…',
-      'graph.versions': '版本记录',
-      'graph.noOutput': '暂无输出。',
-      'graph.followUpPlaceholder': '输入追问以续聊该节点…',
-      'graph.send': '发送',
-      'graph.passNote': '跨节点递纸条',
-      'graph.noteTargetPlaceholder': '选择接收节点…',
-      'graph.wantReply': '完成后回传',
-      'graph.notePlaceholder': '写一张纸条（在跑会实时插话，空闲会唤醒）…',
-      'graph.sendNote': '递纸条',
-      'graph.nodesUnit': '个节点',
-      'graph.tool.delegate': '委派任务',
-      'graph.tool.propose': '蓝图规划方案',
-      'graph.tool.note': '跨节点纸条',
     }
 
     // The settings page is drawn with the Host's own settings metrics and
@@ -662,7 +540,7 @@ window.__ModuleLoader__.load({
 @media (hover:hover){.dshbb-tab:hover{color:var(--dsw-alias-label-primary)}}
 .dshbb-tab[aria-selected=true]{background:var(--dsw-alias-settings-card-fill);color:var(--dsw-alias-label-primary);box-shadow:0 0 0 .5px var(--dsw-alias-border-l4)}
 .dshbb-strip{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
-.dshbb-item{display:grid;gap:2px;min-width:168px;padding:8px 12px;text-align:start;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsh-alias-bg-layer-1);color:inherit;font:inherit;cursor:pointer}
+.dshbb-item{display:grid;gap:2px;min-width:168px;padding:8px 12px;text-align:start;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;cursor:pointer}
 @media (hover:hover){.dshbb-item:hover{background:var(--dsw-alias-interactive-bg-hover)}}
 .dshbb-item[aria-current=true]{border-color:var(--dsw-alias-state-business-primary);box-shadow:inset 0 0 0 .5px var(--dsw-alias-state-business-primary)}
 .dshbb-itemWrap{position:relative;display:flex;min-width:168px}
@@ -683,13 +561,12 @@ button.dshbb-cardHead{cursor:pointer}
 .dshbb-chip{display:inline-flex;align-items:center;padding:2px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:999px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .dshbb-chip[data-tone=ok]{color:var(--dsw-alias-state-success-primary)}
 .dshbb-chip[data-tone=warn]{color:var(--dsw-alias-state-error-primary)}
-.dshbb-path{font-family:var(--ds-font-family-code,monospace);font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);word-break:break-all}
+.dshbb-path{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);word-break:break-all}
 .dshbb-group{display:flex;flex-direction:column;gap:12px}
 .dshbb-groupTitle{margin:0;font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .dshbb-field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .dshbb-label{font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .dshbb-hint{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
-.dshbb-value{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary)}
 .dshbb-input{box-sizing:border-box;width:100%;height:32px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px}
 .dshbb-input:focus{border-color:var(--dsw-alias-state-business-primary);outline:none}
 .dshbb-input::placeholder{color:var(--dsw-alias-label-dimmed)}
@@ -703,7 +580,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 .dshbb-agentTemplate{display:flex;flex-direction:column;gap:4px;padding:10px 14px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
 .dshbb-agentTemplateHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .dshbb-link{font-size:12px;line-height:18px;color:var(--dsw-alias-state-business-primary);text-decoration:underline}
-.dshbb-code{font-family:var(--ds-font-family-code,monospace);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.dshbb-code{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .dshbb-agentDetails{display:flex;flex-direction:column;gap:4px}
 .dshbb-checkbox{width:16px;height:16px;accent-color:var(--dsw-alias-state-business-primary);cursor:pointer}
 .dshbb-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:36px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);font:inherit;font-size:14px;line-height:22px;cursor:pointer}
@@ -732,7 +609,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 .dshbb-switch input:checked~.dshbb-switchTrack{background:var(--dsw-alias-state-business-primary)}
 .dshbb-switch input:checked~.dshbb-switchThumb{transform:translateX(14px)}
 .dshbb-switch input:disabled~.dshbb-switchTrack{opacity:.5}
-.dshbb-modelName{font-family:var(--ds-font-family-code,monospace);font-size:13px;line-height:20px}
+.dshbb-modelName{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:13px;line-height:20px}
 .dshbb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
 .dshbb-mcpList{display:flex;flex-direction:column;gap:10px}
 .dshbb-mcpRow{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 14px;border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill)}
@@ -743,7 +620,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 .dshbb-mcpMove{display:inline-flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:22px;cursor:pointer}
 @media (hover:hover){.dshbb-mcpMove:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
 .dshbb-mcpMove:disabled{opacity:.3;cursor:default}
-.dshbb-mcpName{font-family:var(--ds-font-family-code,monospace);font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary)}
+.dshbb-mcpName{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary)}
 .dshbb-mcpMeta{display:flex;gap:6px;flex-wrap:wrap;min-width:0;max-width:100%;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere;word-break:break-word}
 .dshbb-mcpMeta>span{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 .dshbb-mcpAgents{display:flex;flex-wrap:wrap;gap:6px}
@@ -772,7 +649,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 .dshbb-mcpToolsArrow[data-open=true]{transform:rotate(180deg)}
 .dshbb-mcpToolsStatus{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
 .dshbb-mcpToolsPanel{display:flex;flex-wrap:wrap;gap:5px;max-height:240px;overflow:auto;box-sizing:border-box;width:100%;padding:6px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1)}
-.dshbb-mcpToolChip{display:inline-flex;align-items:center;max-width:100%;padding:2px 7px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-settings-card-fill);color:var(--dsw-alias-label-secondary);font-family:var(--ds-font-family-code,monospace);font-size:11px;line-height:16px;overflow-wrap:anywhere;word-break:break-word}
+.dshbb-mcpToolChip{display:inline-flex;align-items:center;max-width:100%;padding:2px 7px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-settings-card-fill);color:var(--dsw-alias-label-secondary);font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:11px;line-height:16px;overflow-wrap:anywhere;word-break:break-word}
 .dshbb-mcpToolNote{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
 .dshbb-mcpSource{display:inline-flex;align-items:center;padding:1px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:999px;background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}`
     const ensureStyle = () => {
@@ -798,53 +675,54 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     const snapshots = new Map()
     const DEFAULT_QUOTA_PROVIDER = 'codex-native'
     let wanted = DEFAULT_QUOTA_PROVIDER
-    let inFlight = null
+    const inFlightByProvider = new Map()
     let timer = null
     const listeners = new Set()
-    const getSnapshot = () => snapshots.get(wanted) ?? null
+    const getSnapshotFor = (provider) => snapshots.get(provider || DEFAULT_QUOTA_PROVIDER) ?? null
     const getServerSnapshot = () => null
     const notify = () => { for (const listener of [...listeners]) listener() }
     const refresh = (provider = wanted) => {
-      if (inFlight !== null) return inFlight
+      const target = typeof provider === 'string' && provider.length > 0 ? provider : wanted
+      const active = inFlightByProvider.get(target)
+      if (active) return active
       if (typeof window.fetch !== 'function') return Promise.resolve()
-      inFlight = (async () => {
+      const promise = (async () => {
         try {
-          const response = await window.fetch(`/api/backend-bridge/quota?provider=${encodeURIComponent(provider)}`, {
+          const response = await window.fetch(`/api/backend-bridge/quota?provider=${encodeURIComponent(target)}`, {
             cache: 'no-store',
             credentials: 'same-origin',
           })
           if (!response.ok) return
           const next = await response.json()
           if (next && typeof next === 'object') {
-            snapshots.set(next.providerId ?? provider, next)
-            if ((next.providerId ?? provider) === wanted) notify()
+            const key = next.providerId ?? target
+            snapshots.set(key, next)
+            if (key !== target) snapshots.set(target, next)
+            notify()
           }
         } catch {
           // Keep the last snapshot; a temporary disconnect must not blank the badge.
         } finally {
-          inFlight = null
+          if (inFlightByProvider.get(target) === promise) inFlightByProvider.delete(target)
         }
       })()
-      return inFlight
+      inFlightByProvider.set(target, promise)
+      return promise
     }
-    // Called during render: idempotent, and after the first load the snapshot is
-    // already present so no second request is made for the same route.
     const wantProvider = (provider) => {
-      if (provider === wanted) return
+      if (typeof provider !== 'string' || provider.length === 0) return
       wanted = provider
-      notify()
-      refresh(provider)
+      void refresh(provider)
     }
-    const onVisibility = () => { if (document.visibilityState === 'visible') refresh() }
-    // The event object would land in `provider` and ask for an account that
-    // does not exist, while holding the in-flight slot a real refresh needs.
-    const onFocus = () => { refresh() }
+    const onVisibility = () => { if (document.visibilityState === 'visible') void refresh(wanted) }
+    const onFocus = () => { void refresh(wanted) }
     const start = () => {
       if (timer !== null) return
-      timer = setInterval(refresh, 30_000)
+      timer = setInterval(() => { void refresh(wanted) }, 30_000)
+      timer?.unref?.()
       window.addEventListener('focus', onFocus)
       document.addEventListener('visibilitychange', onVisibility)
-      refresh()
+      void refresh(wanted)
     }
     const stop = () => {
       if (timer === null) return
@@ -925,10 +803,12 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     }
 
     function QuotaBadge({ provider, t }) {
-      // The selected route decides which account is read; without a projection
-      // the badge falls back to the one subscription route this build knows.
-      if (typeof provider === 'string' && provider.length > 0) wantProvider(provider)
-      const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
+      const targetProvider = typeof provider === 'string' && provider.length > 0 ? provider : DEFAULT_QUOTA_PROVIDER
+      useEffect(() => {
+        wantProvider(targetProvider)
+      }, [targetProvider])
+      const getProviderSnapshot = useCallback(() => getSnapshotFor(targetProvider), [targetProvider])
+      const snapshot = useSyncExternalStore(subscribe, getProviderSnapshot, getServerSnapshot)
       if (!snapshot) return null
       // Two windows for Codex/MiniMax (5h, 7d); OpenCode Go adds the monthly one.
       const windows = [snapshot.primary, snapshot.secondary, snapshot.tertiary].filter(Boolean)
@@ -1260,6 +1140,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 
     const EMPTY_SUBAGENTS = { list: [], status: 'idle', error: '', detail: {} }
     const subagentSnapshots = new Map()
+    const subagentInFlight = new Map()
     const subagentListeners = new Set()
     const notifySubagents = () => { for (const listener of [...subagentListeners]) listener() }
     const subagentSnapshot = (sessionId) => subagentSnapshots.get(sessionId) ?? EMPTY_SUBAGENTS
@@ -1268,27 +1149,42 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       notifySubagents()
     }
     const loadSubagents = async (sessionId) => {
-      if (typeof window.fetch !== 'function') return
-      try {
-        const response = await window.fetch(`/api/backend-bridge/subagents?sessionId=${encodeURIComponent(sessionId)}`, {
-          cache: 'no-store',
-          credentials: 'same-origin',
-        })
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        const payload = await response.json()
-        setSubagents(sessionId, {
-          list: Array.isArray(payload?.subagents) ? payload.subagents : [],
-          status: 'ready',
-          error: '',
-        })
-      } catch (error) {
-        // Keep the last list; a temporary disconnect must not blank the panel.
-        setSubagents(sessionId, { status: 'error', error: error?.message ?? String(error) })
-      }
+      if (!sessionId || typeof window.fetch !== 'function') return
+      const existing = subagentInFlight.get(sessionId)
+      if (existing) return existing
+      const promise = (async () => {
+        try {
+          const response = await window.fetch(`/api/backend-bridge/subagents?sessionId=${encodeURIComponent(sessionId)}`, {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          })
+          if (!response.ok) throw new Error(`HTTP ${response.status}`)
+          const payload = await response.json()
+          const nextList = Array.isArray(payload?.subagents) ? payload.subagents : []
+          const prev = subagentSnapshot(sessionId)
+          if (prev.status === 'ready' && prev.error === '' && JSON.stringify(prev.list) === JSON.stringify(nextList)) {
+            return
+          }
+          setSubagents(sessionId, {
+            list: nextList,
+            status: 'ready',
+            error: '',
+          })
+        } catch (error) {
+          // Keep the last list; a temporary disconnect must not blank the panel.
+          setSubagents(sessionId, { status: 'error', error: error?.message ?? String(error) })
+        } finally {
+          if (subagentInFlight.get(sessionId) === promise) subagentInFlight.delete(sessionId)
+        }
+      })()
+      subagentInFlight.set(sessionId, promise)
+      return promise
     }
     const loadSubagentDetail = async (sessionId, id) => {
-      const detail = { ...subagentSnapshot(sessionId).detail, [id]: { status: 'loading', updates: [], reason: null } }
-      setSubagents(sessionId, { detail })
+      setSubagents(sessionId, {
+        detail: { ...subagentSnapshot(sessionId).detail, [id]: { status: 'loading', updates: [], reason: null } },
+      })
+      let nextEntry
       try {
         const response = await window.fetch(`/api/backend-bridge/subagents?sessionId=${encodeURIComponent(sessionId)}&id=${encodeURIComponent(id)}`, {
           cache: 'no-store',
@@ -1297,26 +1193,29 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         const payload = await response.json()
         const transcript = payload?.transcript ?? {}
-        detail[id] = transcript.available === true
+        nextEntry = transcript.available === true
           ? { status: 'ready', updates: Array.isArray(transcript.updates) ? transcript.updates : [], reason: null }
           : { status: 'unavailable', updates: [], reason: typeof transcript.reason === 'string' ? transcript.reason : 'unknown' }
       } catch {
-        detail[id] = { status: 'unavailable', updates: [], reason: 'request-failed' }
+        nextEntry = { status: 'unavailable', updates: [], reason: 'request-failed' }
       }
-      setSubagents(sessionId, { detail: { ...detail } })
+      // Merge against the latest snapshot so concurrent detail fetches never overwrite each other.
+      setSubagents(sessionId, {
+        detail: { ...subagentSnapshot(sessionId).detail, [id]: nextEntry },
+      })
     }
-    const subscribeSubagents = (sessionId, listener) => {
+    const subscribeSubagents = (listener) => {
       subagentListeners.add(listener)
-      if (subagentListeners.size === 1) void loadSubagents(sessionId)
       return () => { subagentListeners.delete(listener) }
     }
 
     function SubagentPanel(props = {}) {
       const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
       const t = typeof props.t === 'function' ? props.t : (key) => key
+      const getSubagentSnap = useCallback(() => subagentSnapshot(sessionId), [sessionId])
       const snapshot = useSyncExternalStore(
-        (listener) => subscribeSubagents(sessionId, listener),
-        () => subagentSnapshot(sessionId),
+        subscribeSubagents,
+        getSubagentSnap,
         () => EMPTY_SUBAGENTS,
       )
       const [expandedId, setExpandedId] = useState(null)
@@ -1471,6 +1370,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     // calls the host's own model selection, so the session keeps its history.
 
     let agents = null
+    let nativeCatalogGroups = []
     let nativeProviderId = null
     // null until a payload arrives; false when the Host could not read its own
     // model catalog, which must not be reported as "unregistered".
@@ -1496,6 +1396,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           const payload = await response.json()
           if (!payload || typeof payload !== 'object') throw new Error('invalid agents response')
           agents = Array.isArray(payload.agents) ? payload.agents : []
+          if (Array.isArray(payload.nativeGroups)) nativeCatalogGroups = payload.nativeGroups
           if (typeof payload.nativeProviderId === 'string') nativeProviderId = payload.nativeProviderId
           if (typeof payload.catalog === 'boolean') catalogReadable = payload.catalog
           agentsStatus = 'ready'
@@ -1570,17 +1471,14 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       ?? (model?.reasoningEfforts ?? []).map((id) => ({ id, name: id }))
     const findModel = (models, provider, id) => models.find((model) => model.provider === provider && model.id === id)
 
-    function UnifiedModelSelector({ sessionId, directory, load, select, useProjection, t, locked }) {
+    function UnifiedModelSelector({ directory, load, select, useProjection, t, locked }) {
       const list = useSyncExternalStore(subscribeAgents, () => agents, () => null)
       const agentsState = useSyncExternalStore(subscribeAgents, () => agentsStatus, () => 'idle')
-      const agentsFailure = useSyncExternalStore(subscribeAgents, () => agentsError, () => '')
       const disabledModels = useSyncExternalStore(subscribeVisibility, () => modelVisibility, () => EMPTY_VISIBILITY)
       const modelOrders = useSyncExternalStore(subscribeVisibility, () => modelOrderState, () => EMPTY_VISIBILITY)
-      const state = useSyncExternalStore(
-        (listener) => directory.subscribe(listener),
-        () => directory.getSnapshot(),
-        () => directory.getSnapshot(),
-      )
+      const subscribeDir = useCallback((listener) => directory.subscribe(listener), [directory])
+      const getDirSnap = useCallback(() => directory.getSnapshot(), [directory])
+      const state = useSyncExternalStore(subscribeDir, getDirSnap, getDirSnap)
       const selection = useProjection('modelSelection')
       const [open, setOpen] = useState(false)
       const [pane, setPane] = useState('agents')
@@ -1907,7 +1805,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                   ? h('div', null,
                     catalogLoading ? statusLine(t('agents.loading')) : null,
                     state.error ? statusLine(state.error, () => Promise.resolve(load()).catch(() => {})) : null,
-                    (state.failures ?? []).map((failure) => statusLine(`${failure.name}: ${failure.message}`)),
+                    (state.failures ?? []).map((failure, idx) => h(React.Fragment, { key: `${failure.name || 'fail'}-${idx}` }, statusLine(`${failure.name}: ${failure.message}`))),
                     catalogReady && visibleNativeGroups.length === 0 ? statusLine(t('agents.noModels')) : null,
                     visibleNativeGroups.map((group) => h('div', { key: group.id },
                       h('div', { style: { padding: '7px 7px 2px', fontSize: 12, lineHeight: '18px', fontWeight: 500, color: 'var(--dsw-alias-label-secondary, #64748b)' } }, group.name),
@@ -2016,11 +1914,9 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     // route runs in. Everything writes through the same revision-fenced form.
     function BackendBridgeSettingsPage({ form, t }) {
       ensureStyle()
-      const snapshot = useSyncExternalStore(
-        (listener) => form.subscribe(listener),
-        () => form.getSnapshot(),
-        () => form.getSnapshot(),
-      )
+      const subscribeForm = useCallback((listener) => form.subscribe(listener), [form])
+      const getFormSnap = useCallback(() => form.getSnapshot(), [form])
+      const snapshot = useSyncExternalStore(subscribeForm, getFormSnap, getFormSnap)
       const [draft, setDraft] = useState([])
       const [codex, setCodex] = useState(emptyCodex)
       const [selected, setSelected] = useState(CODEX_PROVIDER)
@@ -2050,6 +1946,8 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const [modelDisabled, setModelDisabled] = useState({})
       const [modelOrder, setModelOrder] = useState({})
       const [openModels, setOpenModels] = useState({})
+      const [effortsTextDraft, setEffortsTextDraft] = useState({})
+      const [agentTextDraft, setAgentTextDraft] = useState({})
       const [tab, setTab] = useState('providers')
       const [mcp, setMcp] = useState(null)
       const [mcpStatus, setMcpStatus] = useState('idle')
@@ -2078,6 +1976,11 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         setModelDisabled(snapshot.value?.modelDisabled ?? {})
         setModelOrder(snapshot.value?.modelOrder ?? {})
         setMcpOrder(Array.isArray(snapshot.value?.mcpOrder) ? snapshot.value.mcpOrder : [])
+        const rawParallel = Number(snapshot.value?.graphMaxParallel)
+        setGraphMaxParallel(Number.isFinite(rawParallel) ? Math.max(1, Math.min(8, Math.round(rawParallel))) : 3)
+        setGraphParallelEdited(false)
+        setEffortsTextDraft({})
+        setAgentTextDraft({})
         setDraftRevision(snapshot.revision)
       }, [accepted, dirty, snapshot.revision])
 
@@ -2742,18 +2645,35 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           h('option', { value: 'no' }, t('models.no')))))
         }
         if (can('reasoningEfforts')) {
+          const effortKey = `${provider}\u0000${row.id}`
+          const effortValue = Object.prototype.hasOwnProperty.call(effortsTextDraft, effortKey)
+            ? effortsTextDraft[effortKey]
+            : (override.reasoningEfforts ?? []).join(',')
           fields.push(field(t('models.efforts'), h('input', {
-            value: (override.reasoningEfforts ?? []).join(','),
+            value: effortValue,
             placeholder: (row.official?.reasoningEfforts ?? []).join(',') || t('models.officialNone'),
             disabled: saving,
             className: 'dshbb-input',
-            onChange: (event) => setOverride(provider, row.id, 'reasoningEfforts',
-              event.target.value.split(',').map((id) => id.trim()).filter((id) => id.length > 0)),
+            onChange: (event) => {
+              const raw = event.target.value
+              setEffortsTextDraft((prev) => ({ ...prev, [effortKey]: raw }))
+              setOverride(provider, row.id, 'reasoningEfforts',
+                raw.split(',').map((id) => id.trim()).filter((id) => id.length > 0))
+            },
+            onBlur: () => {
+              setEffortsTextDraft((prev) => {
+                if (!Object.prototype.hasOwnProperty.call(prev, effortKey)) return prev
+                const next = { ...prev }
+                delete next[effortKey]
+                return next
+              })
+            },
           })))
         }
         // One line per model: a caret that opens the parameters, the name, and
         // the switch that decides whether the picker offers the model at all.
         return h('div', {
+          key: `${provider}/${row.id}`,
           'data-model-row': `${provider}/${row.id}`,
           'data-model-active': active ? 'true' : 'false',
           className: 'dshbb-modelRow',
@@ -3573,7 +3493,10 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             statusCard(agent, template, templateLoginHint),
             card('basics', t('providers.basics'), h('div', { className: 'dshbb-grid' },
               textField(t('settings.name'), agent.name, (value) => updateAgent(agentIndex, { name: value })),
-              textField(t('settings.id'), agent.id, (value) => updateAgent(agentIndex, { id: value })),
+              textField(t('settings.id'), agent.id, (value) => {
+                updateAgent(agentIndex, { id: value })
+                setSelected(value)
+              }),
               h('label', { className: 'dshbb-toggle', style: { gridColumn: '1 / -1' } },
                 h('span', { className: 'dshbb-field' },
                   h('span', { className: 'dshbb-label' }, t('providers.enabled')),
@@ -3588,11 +3511,34 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 })))),
             card(`env:${agent.id}`, t('providers.environment'), h('div', { className: 'dshbb-group' },
               textField(t('settings.command'), agent.command, (value) => updateAgent(agentIndex, { command: value }), t('providers.binHint')),
-              areaField(t('settings.args'), textLines(agent.args), (value) => updateAgent(agentIndex, { args: parseLines(value) }), 2),
-              areaField(t('settings.env'), Object.entries(agent.env ?? {}).map(([key, entry]) => `${key}=${entry}`).join('\n'),
-                (value) => updateAgent(agentIndex, { env: parseEnv(value) }), 3),
-              areaField(t('settings.models'), (agent.models ?? []).map((model) => [model.id, model.name ?? '', (model.reasoningEfforts ?? []).join(',')].join('|')).join('\n'),
-                (value) => updateAgent(agentIndex, { models: parseModels(value) }), 3, t('providers.modelsHint'))),
+              areaField(
+                t('settings.args'),
+                agentTextDraft[`${agentIndex}:args`] ?? textLines(agent.args),
+                (value) => {
+                  setAgentTextDraft((prev) => ({ ...prev, [`${agentIndex}:args`]: value }))
+                  updateAgent(agentIndex, { args: parseLines(value) })
+                },
+                2,
+              ),
+              areaField(
+                t('settings.env'),
+                agentTextDraft[`${agentIndex}:env`] ?? Object.entries(agent.env ?? {}).map(([key, entry]) => `${key}=${entry}`).join('\n'),
+                (value) => {
+                  setAgentTextDraft((prev) => ({ ...prev, [`${agentIndex}:env`]: value }))
+                  updateAgent(agentIndex, { env: parseEnv(value) })
+                },
+                3,
+              ),
+              areaField(
+                t('settings.models'),
+                agentTextDraft[`${agentIndex}:models`] ?? (agent.models ?? []).map((model) => [model.id, model.name ?? '', (model.reasoningEfforts ?? []).join(',')].join('|')).join('\n'),
+                (value) => {
+                  setAgentTextDraft((prev) => ({ ...prev, [`${agentIndex}:models`]: value }))
+                  updateAgent(agentIndex, { models: parseModels(value) })
+                },
+                3,
+                t('providers.modelsHint'),
+              )),
             agent.command || '—'))
         })()
 
@@ -3632,7 +3578,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           providerStrip,
           codex.enabled && nativeEdited ? h('p', { className: 'dshbb-hint', role: 'status' }, t('providers.saveFirst')) : null,
           activeId === nativeId ? codexPane : agentPane,
-          modelsPane(activeId),
+          activeId ? modelsPane(activeId) : null,
           card('blueprint-concurrency', t('graph.title'), h('div', { className: 'dshbb-grid' },
             field(t('graph.maxParallel'), h('select', {
               className: 'dshbb-input',

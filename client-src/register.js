@@ -1,5 +1,5 @@
     return {
-      inject: ['slots', 'locale', 'configForms', 'remote', 'modelDirectories'],
+      inject: ['slots', 'locale', 'configForms', 'modelDirectories'],
       apply(ctx) {
         const form = ctx.configForms.get('demiurge')
         ctx.effect(() => ctx.locale.register(NS, { en, zh }))
@@ -9,18 +9,7 @@
           try {
             return ctx.slots.inject(name, register)
           } catch (error) {
-            try {
-              void window.fetch('/api/backend-bridge/client-error', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({
-                  seat: name,
-                  message: String(error?.message ?? error).slice(0, 600),
-                  stack: String(error?.stack ?? '').slice(0, 1200),
-                }),
-              }).catch(() => {})
-            } catch { /* reporting must never throw */ }
+            reportClientError(name, error)
           }
         }
 
@@ -32,8 +21,6 @@
         let contextMenusSvc = null
         let sessionsSvc = null
         const WSG_PANEL_ID = 'demiurge-ws-canvas'
-        const WSG_TAB_ID = 'demiurge-ws-tab'
-        const WSG_TAB_KIND = 'demiurge-ws-tab'
         if (typeof ctx.inject === 'function') {
           try {
             ctx.inject(['sessions'], (scope) => {
@@ -86,38 +73,23 @@
             }
           } catch { /* ignore on older hosts */ }
         }
+        const openFullscreenCanvas = () => {
+          try {
+            layoutSvc?.selectPanel?.(WSG_PANEL_ID)
+          } catch { /* ignore */ }
+        }
+        const closeFullscreenCanvas = () => {
+          markExitedFullscreenCanvas()
+          try {
+            layoutSvc?.selectPanel?.(null)
+          } catch { /* ignore */ }
+        }
         const openNativeSessionAside = (sessionId) => {
           if (!sessionId) return
           try {
             const uri = `dsh-resource://subagentchat/session/${encodeURIComponent(sessionId)}`
             sidebarRightSvc?.openResource?.(uri, { kind: 'subagentchat', preferNewPane: true })
           } catch { /* ignore when right sidebar is unavailable */ }
-        }
-
-        const openNativeChat = (uri) => {
-          try {
-            sidebarRightSvc?.openResource?.(uri, { kind: 'subagentchat', preferNewPane: true })
-          } catch { /* ignore when right sidebar is unavailable */ }
-        }
-        const openCanvasAside = () => {
-          try {
-            if (typeof sidebarRightSvc?.openTab === 'function') {
-              sidebarRightSvc.openTab(WSG_TAB_KIND, { revealIfOpened: true })
-            }
-          } catch (error) {
-            try {
-              void window.fetch('/api/backend-bridge/client-error', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({
-                  seat: 'openCanvasAside',
-                  message: String(error?.message ?? error).slice(0, 600),
-                  stack: String(error?.stack ?? '').slice(0, 1200),
-                }),
-              }).catch(() => {})
-            } catch { /* ignore */ }
-          }
         }
 
         safeInject('settings.section', () => ctx.slots.register({
@@ -175,8 +147,6 @@
             return sessionsSvc
           }
         }
-        const WSG_CHILD_SLOT_VIEW = 'demiurge.ws.conversation.view'
-        const WSG_CHILD_SLOT_TAB = 'demiurge.ws.conversation.tab'
         const WSG_CHILD_SLOT_MAIN = 'demiurge.ws.conversation.main'
         const embeddedChatInjected = {
           openWorkspace: (workspaceId, adopt) => {
@@ -188,97 +158,36 @@
           const warmTimer = setTimeout(() => { void fetchWorkspaceProjects(false).catch(() => {}) }, 600)
           ctx.effect(() => () => clearTimeout(warmTimer), 'demiurge: ws-graph warmup')
         }
-        // Each parent slot must declare a unique child slot name in DSH `ui-slots`.
-        for (const slotName of [WSG_CHILD_SLOT_VIEW, WSG_CHILD_SLOT_TAB, WSG_CHILD_SLOT_MAIN]) {
-          safeInject(slotName, () => ctx.slots.register({
-            name: slotName,
-            locale: NS,
-          }, WsgConversationSlotPanel))
-        }
+        safeInject(WSG_CHILD_SLOT_MAIN, () => ctx.slots.register({
+          name: WSG_CHILD_SLOT_MAIN,
+          locale: NS,
+        }, WsgConversationSlotPanel))
 
-        // ── Unified Orchestration Canvas seats (zero-invasion native slots) ──
+        // ── Unified Full-Screen Orchestration Canvas ──
 
-        // 1. Full-width conversation view tab ("编排画布")
+        // 1. Conversation tab ("编排画布"): immediately jumps straight to the full-screen canvas
         safeInject('conversation.view', () => ctx.slots.register({
           name: 'conversation.view',
           id: WSG_PANEL_ID,
           order: 25,
           locale: NS,
           label: () => '编排画布',
-          children: { [WSG_CHILD_SLOT_VIEW]: { kind: 'single', scope: 'session', inject: embeddedChatInjected } },
-          inject: () => ({
-            openSession: openRealSession,
-            openNativeAside: openNativeSessionAside,
-            getSessionsSvc,
-            sessionsSvc,
-            modelDirectories: ctx.modelDirectories,
-            childSlotName: WSG_CHILD_SLOT_VIEW,
-          }),
-        }, (props) => h(WsgErrorBoundary, null, h(WorkspaceOrchestrationView, {
+          inject: () => ({ openFullscreenCanvas }),
+        }, (props) => h(WsgErrorBoundary, null, h(WsgFullscreenTabRedirect, {
           ...props,
-          compact: false,
-          openSession: openRealSession,
-          openNativeAside: openNativeSessionAside,
-          getSessionsSvc,
-          sessionsSvc,
-          modelDirectories: ctx.modelDirectories,
-          childSlotName: WSG_CHILD_SLOT_VIEW,
+          openFullscreenCanvas,
         }))))
 
-        // 2. Session header trigger button opening the unified right-sidebar canvas
+        // 2. Session header action button ("编排画布"): jumps straight to the full-screen canvas
         safeInject('conversation.session.header.actions', () => ctx.slots.register({
           name: 'conversation.session.header.actions',
           id: 'demiurge-ws-canvas-trigger',
-          order: 60,
+          order: 15,
           locale: NS,
-          inject: () => ({ openAside: openCanvasAside }),
-        }, WorkspaceCanvasHeaderAction))
+          inject: () => ({ openCanvas: openFullscreenCanvas }),
+        }, (props) => h(WsgErrorBoundary, { seat: 'ws-canvas-header-action' }, h(WorkspaceCanvasHeaderAction, props))))
 
-        // 3. Right-sidebar dockable/floating companion pane (single unified tab)
-        if (typeof ctx.inject === 'function') {
-          try {
-            ctx.inject(['sidebarRightTabs'], (scope) => {
-              scope.effect(() => scope.sidebarRightTabs.register({
-                id: WSG_TAB_ID,
-                kind: WSG_TAB_KIND,
-                keepMounted: true,
-                title: () => '编排画布',
-                guide: [{
-                  id: WSG_TAB_ID,
-                  order: 90,
-                  title: () => '编排画布',
-                  description: () => '按项目查看全部真实会话、拖线传递简介/全文与跨项目委派',
-                }],
-              }), 'demiurge: ws canvas right tab')
-
-              scope.effect(() => safeInject('sidebar.right.pane.tab', () => scope.slots.register({
-                name: 'sidebar.right.pane.tab',
-                key: WSG_TAB_ID,
-                locale: NS,
-                children: { [WSG_CHILD_SLOT_TAB]: { kind: 'single', scope: 'session', inject: embeddedChatInjected } },
-              }, (props) => h(WsgErrorBoundary, null, h(WorkspaceOrchestrationView, {
-                ...props,
-                compact: true,
-                openSession: openRealSession,
-                openNativeAside: openNativeSessionAside,
-                getSessionsSvc,
-                sessionsSvc,
-                modelDirectories: ctx.modelDirectories,
-                childSlotName: WSG_CHILD_SLOT_TAB,
-              })))), 'demiurge: ws canvas right tab body')
-            })
-          } catch { /* right sidebar unavailable on older hosts */ }
-        }
-
-        // 4. Project-scoped full-screen Orchestration Canvas (`main` + `sidebar.panellist`)
-        safeInject('sidebar.panellist', () => ctx.slots.register({
-          name: 'sidebar.panellist',
-          id: WSG_PANEL_ID,
-          order: 35,
-          label: () => '编排画布',
-          locale: NS,
-        }, WorkspaceCanvasNavIcon))
-
+        // 3. The single unified full-screen Orchestration Canvas (`main` panel)
         safeInject('main', () => ctx.slots.register({
           name: 'main',
           key: WSG_PANEL_ID,
@@ -289,6 +198,7 @@
           compact: false,
           openSession: openRealSession,
           openNativeAside: openNativeSessionAside,
+          closeFullscreenCanvas,
           getSessionsSvc,
           sessionsSvc,
           modelDirectories: ctx.modelDirectories,

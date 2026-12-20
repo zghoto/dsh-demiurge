@@ -23,8 +23,11 @@
   ],
   "scripts": {
     "build:client": "node client-src/build.mjs",
-    "test": "node scripts/test-mapper.mjs && node scripts/test-wire.mjs && node scripts/test-handoff.mjs && node scripts/test-adapter.mjs && node scripts/test-threads.mjs && node scripts/test-approval.mjs && node scripts/test-permission.mjs && node scripts/test-host.mjs && node scripts/test-agent-check.mjs && node scripts/test-updates.mjs && node scripts/test-mcp.mjs && node scripts/test-mcp-tools.mjs && node scripts/test-host-monitor.mjs && node scripts/test-quota.mjs && node scripts/test-acp.mjs && node scripts/test-models.mjs && node scripts/test-minimax-quota.mjs && node scripts/test-opencode-quota.mjs && node scripts/test-account-quota.mjs && node scripts/test-graph.mjs && node scripts/test-client.mjs",
-    "test:graph": "node scripts/test-graph.mjs",
+    "check:client": "node client-src/build.mjs --check",
+    "test": "node client-src/build.mjs --check && node scripts/test-mapper.mjs && node scripts/test-wire.mjs && node scripts/test-handoff.mjs && node scripts/test-adapter.mjs && node scripts/test-threads.mjs && node scripts/test-approval.mjs && node scripts/test-permission.mjs && node scripts/test-host.mjs && node scripts/test-agent-check.mjs && node scripts/test-updates.mjs && node scripts/test-mcp.mjs && node scripts/test-mcp-tools.mjs && node scripts/test-host-monitor.mjs && node scripts/test-quota.mjs && node scripts/test-acp.mjs && node scripts/test-models.mjs && node scripts/test-minimax-quota.mjs && node scripts/test-opencode-quota.mjs && node scripts/test-account-quota.mjs && node scripts/test-workspace-graph.mjs && node scripts/test-orchestrator.mjs && node scripts/test-cross-platform.mjs && node scripts/test-client.mjs",
+    "test:workspace-graph": "node scripts/test-workspace-graph.mjs",
+    "test:orchestrator": "node scripts/test-orchestrator.mjs",
+    "test:cross-platform": "node scripts/test-cross-platform.mjs",
     "test:mapper": "node scripts/test-mapper.mjs",
     "test:wire": "node scripts/test-wire.mjs",
     "test:handoff": "node scripts/test-handoff.mjs",
@@ -34,16 +37,20 @@
     "test:permission": "node scripts/test-permission.mjs",
     "test:host": "node scripts/test-host.mjs",
     "test:agent-check": "node scripts/test-agent-check.mjs",
+    "test:updates": "node scripts/test-updates.mjs",
     "test:mcp": "node scripts/test-mcp.mjs",
     "test:mcp-tools": "node scripts/test-mcp-tools.mjs",
     "test:host-monitor": "node scripts/test-host-monitor.mjs",
     "test:quota": "node scripts/test-quota.mjs",
     "test:acp": "node scripts/test-acp.mjs",
     "test:client": "node scripts/test-client.mjs",
+    "test:models": "node scripts/test-models.mjs",
+    "test:minimax-quota": "node scripts/test-minimax-quota.mjs",
+    "test:opencode-quota": "node scripts/test-opencode-quota.mjs",
+    "test:account-quota": "node scripts/test-account-quota.mjs",
     "e2e:abort": "node scripts/e2e-abort.mjs",
     "e2e:approval": "node scripts/e2e-approval.mjs",
-    "test:models": "node scripts/test-models.mjs",
-    "test:account-quota": "node scripts/test-account-quota.mjs"
+    "e2e:acp-permission": "node scripts/e2e-acp-permission.mjs"
   },
   "dsh": {
     "bundle": {
@@ -88,9 +95,6 @@
     "@deepseek-ai/schemastery": "^4.0.0"
   },
   "peerDependenciesMeta": {
-    "@agentclientprotocol/sdk": {
-      "optional": true
-    },
     "@deepseek-ai/schemastery": {
       "optional": true
     },

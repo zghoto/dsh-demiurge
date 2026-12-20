@@ -239,4 +239,97 @@ assert.match(cleanFull.text, /单向/)
 // Mode mismatch must mark edge stale
 assert.equal(computeEdgeSyncState({ lastSyncedAt: 1000, lastSyncedSourceUpdatedAt: 1000, lastSyncedMode: 'brief', mode: 'full' }, 1000), 'stale')
 
+// ── 7. Remove external node from current canvas only (never touches source workspace) ──
+{
+  const isolatedStore = new WorkspaceGraphStore({ dir: null })
+  isolatedStore.syncLocalSessions('ws-a', { title: 'Project A', path: '/a' }, [
+    { sessionId: 'sess-a1', title: 'A1', provider: 'dsh', updatedAt: 1000 },
+  ])
+  isolatedStore.syncLocalSessions('ws-b', { title: 'Project B', path: '/b' }, [
+    { sessionId: 'sess-b1', title: 'B1', provider: 'dsh', updatedAt: 2000 },
+    { sessionId: 'sess-b2', title: 'B2', provider: 'dsh', updatedAt: 2100 },
+  ])
+  isolatedStore.connectEdge('ws-b', { from: sessionNodeId('sess-b1'), to: sessionNodeId('sess-b2'), mode: 'full' })
+  // Mount B1 onto Project A's canvas and connect B1 -> A1
+  const extNode = isolatedStore.addExternalSession('ws-a', {
+    sourceWorkspaceId: 'ws-b',
+    sourceWorkspaceTitle: 'Project B',
+    sessionId: 'sess-b1',
+    title: 'B1',
+  })
+  isolatedStore.connectEdge('ws-a', { from: extNode.id, to: sessionNodeId('sess-a1'), mode: 'brief' })
+  assert.equal(Object.keys(isolatedStore.getOrCreate('ws-a').edges).length, 1)
+
+  // Local node must NOT be removable via removeExternalNode
+  assert.throws(
+    () => isolatedStore.removeExternalNode('ws-a', sessionNodeId('sess-a1')),
+    /only cross-project external nodes/,
+  )
+
+  // Removing B1 from Project A removes B1 and its edge on Project A only
+  const removed = isolatedStore.removeExternalNode('ws-a', extNode.id)
+  assert.equal(removed.removedNodeId, extNode.id)
+  assert.equal(removed.removedEdges, 1)
+  assert.equal(isolatedStore.getOrCreate('ws-a').nodes[extNode.id], undefined)
+  assert.equal(Object.keys(isolatedStore.getOrCreate('ws-a').edges).length, 0)
+
+  // Project B's original node and edges remain completely untouched
+  assert.ok(isolatedStore.getOrCreate('ws-b').nodes[sessionNodeId('sess-b1')])
+  assert.equal(Object.keys(isolatedStore.getOrCreate('ws-b').edges).length, 1)
+
+  // Can be re-imported cleanly later
+  const readded = isolatedStore.addExternalSession('ws-a', {
+    sourceWorkspaceId: 'ws-b',
+    sourceWorkspaceTitle: 'Project B',
+    sessionId: 'sess-b1',
+    title: 'B1',
+  })
+  assert.equal(readded.id, extNode.id)
+  assert.equal(readded.kind, 'external-session')
+}
+
+// ── 8. Collision-free slot placement + sessionController.rename sync ──
+{
+  const slotStore = new WorkspaceGraphStore({ dir: null })
+  slotStore.syncLocalSessions('ws-slot', { title: 'Slot Test', path: '/s' }, [
+    { sessionId: 's1', title: 'S1', provider: 'dsh', updatedAt: 1000 },
+    { sessionId: 's2', title: 'S2', provider: 'dsh', updatedAt: 1001 },
+    { sessionId: 's3', title: 'S3', provider: 'dsh', updatedAt: 1002 },
+  ])
+  // Move S1 right onto slot #3's default grid coordinate (x=48, y=224) and verify new slot avoids it
+  slotStore.moveNode('ws-slot', sessionNodeId('s1'), { x: 48, y: 224 })
+  const graph = slotStore.getOrCreate('ws-slot')
+  const picked = slotStore.nextFreeSlot(graph)
+  for (const existing of Object.values(graph.nodes)) {
+    const overlaps = Math.abs(existing.x - picked.x) < 276 && Math.abs(existing.y - picked.y) < 156
+    assert.equal(overlaps, false, `new slot (${picked.x},${picked.y}) must not overlap ${existing.id} (${existing.x},${existing.y})`)
+  }
+
+  // Verify renameSessionSafe invokes sessionController.rename on creation
+  const renamed = []
+  const mockCtx = {
+    workspaceRegistry: { list: () => [{ id: 'ws-slot', title: 'Slot Test', path: '/s' }] },
+    sessionQuery: { list: () => [], readSurface: async () => null, readSession: async () => ({ events: [] }) },
+    sessionController: {
+      create: async () => ({ sessionId: 'new-sess-99' }),
+      rename: async (req) => { renamed.push(req) },
+      selectModel: async () => {},
+      resolveAgent: async () => ({ agent: { status: 'idle', inject: async () => {}, followup: async () => {} } }),
+    },
+  }
+  const cat = new WorkspaceCatalog({ ctx: mockCtx })
+  const br = new WorkspaceGraphBridge({ ctx: mockCtx, catalog: cat, store: slotStore })
+  let hookCalled = false
+  await br.createOrchestratedSessions({
+    workspaceId: 'ws-slot',
+    title: '测试不未命名',
+    prompt: '',
+    role: 'decision',
+    onNodeCreated: ({ node }) => { hookCalled = Boolean(node?.id) },
+  })
+  assert.equal(hookCalled, true, 'onNodeCreated hook must fire when creating a session')
+  assert.equal(renamed.length, 1)
+  assert.deepEqual(renamed[0], { sessionId: 'new-sess-99', title: '测试不未命名' })
+}
+
 console.log('workspace-graph: all checks passed')

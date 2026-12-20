@@ -73,7 +73,10 @@ const assistant = (id, text) => ({ id, role: 'assistant', content: [{ type: 'tex
   check('middle turn is dropped under pressure', !ids.includes('a1'), ids)
   check('strategy is trimmed', picked.strategy === 'trimmed')
   check('omitted ids are reported', picked.omittedIds.length > 0, picked.omittedIds)
-  check('kept order stays chronological', ids.join(',') === [...ids].sort().join(',') || ids[0] === 'u1', ids)
+  const sourceOrder = messages.map((m) => m.id)
+  const positions = ids.map((id) => sourceOrder.indexOf(id))
+  const isStrictChronological = positions.every((pos, idx) => pos >= 0 && (idx === 0 || pos > positions[idx - 1]))
+  check('kept order stays chronological', isStrictChronological, { ids, positions })
 }
 
 {

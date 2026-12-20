@@ -257,12 +257,13 @@ for (const name of ['01-ephemeral-thread.jsonl', '02-inject-and-tools.jsonl']) {
 
 {
   // Anything after finish is recorded, never emitted.
-  const mapper = new CodexMapper()
+  const diagnostics = []
+  const mapper = new CodexMapper({ onDiagnostic: (entry) => diagnostics.push(entry) })
   mapper.notification('turn/completed', { turn: { id: 't4', status: 'completed' } })
   mapper.take()
   mapper.notification('item/agentMessage/delta', { itemId: 'late', delta: 'x' })
   check('no chunk after finish', mapper.take().length === 0)
-  check('late chunk is diagnosed', mapper.onDiagnostic && true)
+  check('late chunk is diagnosed', diagnostics.some((d) => d.kind === 'late-notification' || d.kind === 'chunk-after-finish'), diagnostics)
 }
 
 {
@@ -358,13 +359,21 @@ for (const name of ['01-ephemeral-thread.jsonl', '02-inject-and-tools.jsonl']) {
     ])
     return usage.reasoningTokens === 3 && usage.outputTokens === 4
   })())
-  check('sumTokenUsage drops reasoning above summed output', (() => {
+  check('sumTokenUsage keeps reasoning within summed output', (() => {
     const usage = sumTokenUsage([
       { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 2 },
       { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 0 },
     ])
     // 2 + 0 = 2 <= 3, so this one stays.
     return usage.reasoningTokens === 2
+  })())
+  check('sumTokenUsage drops reasoning above summed output', (() => {
+    const usage = sumTokenUsage([
+      { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 4 },
+      { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 1 },
+    ])
+    // 4 + 1 = 5 > 3, so reasoningTokens must be dropped.
+    return usage.reasoningTokens === undefined && usage.outputTokens === 3
   })())
   check('stableJson is key-order independent', stableJson({ b: 1, a: 2 }) === stableJson({ a: 2, b: 1 }))
   check('stableJson handles undefined', stableJson(undefined) === '{}')

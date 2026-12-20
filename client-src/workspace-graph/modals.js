@@ -2,6 +2,7 @@
 
 const WSG_ROLES = [
   ['general', '通用'],
+  ['decision', '主决策'],
   ['architect', '架构'],
   ['implementer', '实现'],
   ['reviewer', '审查'],
@@ -67,10 +68,19 @@ function WsgRoleDropdown({ value, onChange }) {
  * Reuses DSH's own `SessionProvider` + `sidebar.chat.conversation` slot so the
  * right panel looks, streams, and accepts prompts identically to a native tab.
  */
-function WsgEmbeddedModelSelector({ sessionId, modelDirectories, useProjection, t, fallbackSelection }) {
+const NOOP_HOOK_OBJ = () => ({})
+const NOOP_HOOK_CONV = () => ({ activeTargets: new Set() })
+const NOOP_HOOK_UNDEF = () => undefined
+
+function WsgEmbeddedModelSelector({ sessionId, modelDirectories, useProjection, t, fallbackProvider, fallbackModel }) {
   const directoryObj = useMemo(() => {
     try { return modelDirectories?.directoryFor?.(sessionId) ?? null } catch { return null }
   }, [modelDirectories, sessionId])
+  const fallbackSelection = useMemo(() => (
+    (fallbackProvider || fallbackModel)
+      ? { provider: fallbackProvider || undefined, model: fallbackModel || undefined }
+      : undefined
+  ), [fallbackProvider, fallbackModel])
   // `useProjection` is only provided in session-scoped slots; in the root `main`
   // canvas panel fall back cleanly to the node's live provider/model metadata.
   const safeUseProjection = useMemo(() => (
@@ -116,13 +126,16 @@ export function WsgConversationSlotPanel({
   renderFactorySlot,
   openWorkspace,
 }) {
-  const session = typeof useSession === 'function' ? useSession((v) => v) : {}
-  const conversation = typeof useConversation === 'function' ? useConversation((v) => v) : { activeTargets: new Set() }
+  const useSessionHook = typeof useSession === 'function' ? useSession : NOOP_HOOK_OBJ
+  const useConversationHook = typeof useConversation === 'function' ? useConversation : NOOP_HOOK_CONV
+  const useSessionsHook = typeof useSessions === 'function' ? useSessions : NOOP_HOOK_UNDEF
+  const session = useSessionHook((v) => v) || {}
+  const conversation = useConversationHook((v) => v) || { activeTargets: new Set() }
   const active = (conversation?.activeTargets?.size ?? 0) > 0
     || (!session?.blank && !session?.awaitingFirstTurn)
     || Boolean(session?.running)
   const shellPhase = active ? 'active' : (session?.promptAttempted ? 'engaging' : 'blank')
-  const summaryBlank = typeof useSessions === 'function' ? useSessions((s) => s?.byId?.[sessionId]?.blank) : undefined
+  const summaryBlank = useSessionsHook((s) => s?.byId?.[sessionId]?.blank)
   const settling = (shellPhase === 'blank' && session?.openState === 'loading' && summaryBlank !== true)
   const hero = shellPhase === 'blank' && (session?.openState === 'open' || summaryBlank === true)
   const phase = settling ? 'settling' : (hero ? 'hero' : 'active')
@@ -141,13 +154,16 @@ export function WsgConversationSlotPanel({
 function WsgEmbeddedHostChat({ sessionId, getSessionsSvc, sessionsSvc, SessionProvider, renderSlot, childSlotName, onFallback }) {
   const [refState, setRefState] = useState({ status: 'loading', reference: null, error: '' })
   const svc = (typeof getSessionsSvc === 'function' ? getSessionsSvc() : null) || sessionsSvc
+  const renderSlotRef = useRef(renderSlot)
+  renderSlotRef.current = renderSlot
+  const hasRenderSlot = typeof renderSlot === 'function'
 
   useEffect(() => {
     if (!sessionId) {
       setRefState({ status: 'empty', reference: null, error: '' })
       return undefined
     }
-    if (!svc || typeof svc.retain !== 'function' || !SessionProvider || typeof renderSlot !== 'function') {
+    if (!svc || typeof svc.retain !== 'function' || !SessionProvider || !hasRenderSlot) {
       setRefState({ status: 'unavailable', reference: null, error: '当前宿主未暴露嵌入式会话插槽' })
       return undefined
     }
@@ -177,7 +193,7 @@ function WsgEmbeddedHostChat({ sessionId, getSessionsSvc, sessionsSvc, SessionPr
       try { ac?.abort?.() } catch { /* ignore */ }
       try { ref?.release?.() } catch { /* ignore */ }
     }
-  }, [sessionId, svc, SessionProvider, renderSlot])
+  }, [sessionId, svc, SessionProvider, hasRenderSlot])
 
   if (refState.status === 'loading') {
     return h('div', { className: 'dshwg-empty' }, '正在加载宿主实时会话…')
@@ -188,7 +204,7 @@ function WsgEmbeddedHostChat({ sessionId, getSessionsSvc, sessionsSvc, SessionPr
 
   return h(WsgErrorBoundary, null,
     h(SessionProvider, { session: refState.reference },
-      renderSlot(childSlotName || 'demiurge.ws.conversation', {}),
+      renderSlotRef.current(childSlotName || 'demiurge.ws.conversation', {}),
     ),
   )
 }
@@ -198,7 +214,13 @@ export function WsgCrossProjectModal({ projects, currentWorkspaceId, onClose, on
   const q = query.trim().toLowerCase()
   const otherProjects = (projects || []).filter((p) => p.workspaceId !== currentWorkspaceId)
 
-  return h('div', { className: 'dshwg-modal-backdrop', onClick: onClose },
+  useEffect(() => {
+    const onKeyDown = (e) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
+  return h('div', { className: 'dshwg-modal-backdrop', role: 'dialog', 'aria-modal': 'true', onClick: onClose },
     h('div', { className: 'dshwg-modal', onClick: (e) => e.stopPropagation() },
       h('div', { className: 'dshwg-modal-head' },
         h('h3', null, '引入跨项目会话节点'),
@@ -218,7 +240,7 @@ export function WsgCrossProjectModal({ projects, currentWorkspaceId, onClose, on
           )
           if (hits.length === 0) return null
           return h('div', { key: proj.workspaceId, style: { display: 'flex', flexDirection: 'column', gap: '5px' } },
-            h('div', { style: { fontSize: '12px', fontWeight: 650, color: '#7c3aed' } }, `${proj.title} (${hits.length})`),
+            h('div', { style: { fontSize: '12px', fontWeight: 650, color: 'var(--dsw-alias-brand-text, var(--dsw-alias-brand-primary, #4d6bfe))' } }, `${proj.title} (${hits.length})`),
             hits.slice(0, 12).map((s) => h('div', { key: s.sessionId, className: 'dshwg-list-item' },
               h('div', { style: { minWidth: 0, flex: 1 } },
                 h('div', { style: { fontWeight: 600, fontSize: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, s.title),
@@ -232,47 +254,95 @@ export function WsgCrossProjectModal({ projects, currentWorkspaceId, onClose, on
                 onClick: () => onAdd(proj, s),
               }, '引入到画布'),
             )),
+            hits.length > 12 ? h('div', { style: { fontSize: '11px', opacity: 0.65, paddingLeft: '4px' } }, `还有 ${hits.length - 12} 个会话，可输入关键词筛选…`) : null,
           )
         }),
     ),
   )
 }
 
-export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, defaultUpstreamId, onClose, onCreate }) {
+export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, defaultUpstreamId, defaultRole = 'general', defaultPos = null, routingPolicy, modelDirectories, refSessionId, onClose, onCreate }) {
+  const agentCatalog = useWsgAgentCatalog(modelDirectories, refSessionId)
+  const initialSlot = routingPolicy
+    ? (defaultRole === 'decision'
+      ? routingPolicy.decision
+      : defaultRole === 'reviewer'
+        ? routingPolicy.reviewer
+        : (['implementer', 'researcher', 'tester'].includes(defaultRole) ? routingPolicy.worker : null))
+    : null
   const [title, setTitle] = useState('')
   const [prompt, setPrompt] = useState('')
   const [targetWorkspaceId, setTargetWorkspaceId] = useState(currentWorkspaceId || '')
-  const [role, setRole] = useState('general')
+  const [role, setRole] = useState(defaultRole || 'general')
+  const [startClosedLoop, setStartClosedLoop] = useState(true)
+  const [maxRounds, setMaxRounds] = useState(3)
   const [isolation, setIsolation] = useState('shared')
   const [fanOut, setFanOut] = useState(false)
-  const [provider, setProvider] = useState('dsh')
-  const [model, setModel] = useState('')
-  const [fanOutSpec, setFanOutSpec] = useState('dsh\ncodex-native')
+  const [provider, setProvider] = useState(initialSlot?.provider || 'dsh')
+  const [model, setModel] = useState(initialSlot?.model || '')
+  const routeTouchedRef = useRef(false)
+  const [fanOutRows, setFanOutRows] = useState(() => [
+    { id: 1, provider: 'dsh', model: '' },
+    { id: 2, provider: nativeProviderId || 'codex-native', model: '' },
+  ])
+  const fanOutSeqRef = useRef(3)
   const [upstreamId, setUpstreamId] = useState(defaultUpstreamId || '')
   const [upstreamMode, setUpstreamMode] = useState('brief')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+
+  useEffect(() => {
+    const onKeyDown = (e) => { if (e.key === 'Escape' && !busy) onClose() }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [busy, onClose])
+
+  const updateFanOutRow = (id, patch) => {
+    setFanOutRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)))
+  }
+  const removeFanOutRow = (id) => {
+    setFanOutRows((prev) => (prev.length > 1 ? prev.filter((r) => r.id !== id) : prev))
+  }
+  const addFanOutRow = () => {
+    const registered = agentCatalog.providers || []
+    const nextAgent = registered[fanOutRows.length % Math.max(1, registered.length)]
+    const nextProv = nextAgent?.key || 'dsh'
+    const nextModel = nextProv !== 'dsh' ? (nextAgent?.models?.[0]?.id ?? '') : ''
+    setFanOutRows((prev) => [...prev, { id: fanOutSeqRef.current++, provider: nextProv, model: nextModel }])
+  }
+
+  const labelForRoute = (prov, mdl) => {
+    const found = (agentCatalog.providers || []).find((p) => p.key === prov)
+    const base = found?.label || prov || 'DSH'
+    return mdl ? `${base} · ${mdl}` : base
+  }
 
   const submit = async () => {
     setBusy(true)
     setErr('')
     try {
       const fanOutRoutes = fanOut
-        ? fanOutSpec.split('\n').map((l) => l.trim()).filter(Boolean).map((line) => {
-          const [prov, mdl] = line.split(':').map((s) => s.trim())
-          return { provider: prov || 'dsh', model: mdl || null, isolation, label: line }
+        ? fanOutRows.map((row) => {
+          const prov = String(row.provider || 'dsh').trim() || 'dsh'
+          const mdl = String(row.model || '').trim() || null
+          return { provider: prov, model: mdl, isolation, label: labelForRoute(prov, mdl) }
         })
         : null
       await onCreate({
         targetWorkspaceId: targetWorkspaceId || currentWorkspaceId,
         title: title.trim(),
         prompt: prompt.trim(),
-        provider: provider.trim() || 'dsh',
-        model: model.trim() || null,
+        provider: String(provider || 'dsh').trim() || 'dsh',
+        model: String(model || '').trim() || null,
         role,
+        startClosedLoop: role === 'decision' && !fanOut && startClosedLoop,
+        maxRounds: Math.max(1, Math.min(6, Number(maxRounds) || 3)),
         isolation,
         fanOutRoutes,
         upstreamEdges: upstreamId ? [{ from: upstreamId, mode: upstreamMode }] : [],
+        ...(defaultPos && Number.isFinite(defaultPos.x) && Number.isFinite(defaultPos.y)
+          ? { x: Math.round(defaultPos.x), y: Math.round(defaultPos.y) }
+          : {}),
       })
       onClose()
     } catch (e) {
@@ -282,11 +352,11 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
     }
   }
 
-  return h('div', { className: 'dshwg-modal-backdrop', onClick: onClose },
+  return h('div', { className: 'dshwg-modal-backdrop', role: 'dialog', 'aria-modal': 'true', onClick: () => { if (!busy) onClose() } },
     h('div', { className: 'dshwg-modal', onClick: (e) => e.stopPropagation() },
       h('div', { className: 'dshwg-modal-head' },
         h('h3', null, fanOut ? '多模型并行扇出（Fan-out）' : '新建并委派真实会话'),
-        h('button', { type: 'button', className: 'dshwg-btn', onClick: onClose }, '取消'),
+        h('button', { type: 'button', className: 'dshwg-btn', disabled: busy, onClick: onClose }, '取消'),
       ),
       h('div', { className: 'dshwg-field' },
         h('label', null, '目标项目（可跨项目委派）'),
@@ -307,8 +377,26 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
         h('div', { className: 'dshwg-field', style: { flex: 1, minWidth: '120px' } },
           h('label', null, '角色'),
-          h('select', { className: 'dshwg-input', value: role, onChange: (e) => setRole(e.target.value) },
-            WSG_ROLES.map(([k, v]) => h('option', { key: k, value: k }, v)),
+          h('select', {
+            className: 'dshwg-input',
+            value: role,
+            onChange: (e) => {
+              const nextRole = e.target.value
+              setRole(nextRole)
+              if (!routeTouchedRef.current && routingPolicy) {
+                const slot = nextRole === 'decision'
+                  ? routingPolicy.decision
+                  : nextRole === 'reviewer'
+                    ? routingPolicy.reviewer
+                    : (['implementer', 'researcher', 'tester'].includes(nextRole) ? routingPolicy.worker : null)
+                if (slot) {
+                  setProvider(slot.provider || 'dsh')
+                  setModel(slot.model || '')
+                }
+              }
+            },
+          },
+          WSG_ROLES.map(([k, v]) => h('option', { key: k, value: k }, v)),
           ),
         ),
         h('div', { className: 'dshwg-field', style: { flex: 1, minWidth: '120px' } },
@@ -319,6 +407,38 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
           ),
         ),
       ),
+      role === 'decision' && !fanOut ? h('div', {
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '10px',
+          padding: '8px 10px',
+          borderRadius: '8px',
+          border: '1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.22))',
+          background: 'var(--dsw-alias-bg-layer-2, rgba(77,107,254,.05))',
+        },
+      },
+      h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 500, cursor: 'pointer' } },
+        h('input', {
+          type: 'checkbox',
+          checked: startClosedLoop,
+          onChange: (e) => setStartClosedLoop(e.target.checked),
+        }),
+        '创建时立即启用闭环编排（设为主决策主控节点）',
+      ),
+      startClosedLoop ? h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0, fontSize: '11.5px' } },
+        h('span', { style: { opacity: 0.72 } }, '最大轮次'),
+        h('select', {
+          className: 'dshwg-select',
+          style: { height: '24px', minWidth: '64px' },
+          value: String(maxRounds),
+          onChange: (e) => setMaxRounds(Number(e.target.value) || 3),
+        },
+        [1, 2, 3, 4, 5, 6].map((n) => h('option', { key: n, value: String(n) }, `${n} 轮`)),
+        ),
+      ) : null,
+      ) : null,
       h('div', { style: { display: 'flex', gap: '8px', alignItems: 'flex-end' } },
         h('div', { className: 'dshwg-field', style: { flex: 2 } },
           h('label', null, '关联上游会话（可选）'),
@@ -339,23 +459,46 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
       ),
       h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' } },
         h('input', { type: 'checkbox', checked: fanOut, onChange: (e) => setFanOut(e.target.checked) }),
-        '开启多模型并行对比（同一任务派生多个真实会话）',
+        '开启多模型并行对比（同一指令同时发给多个智能体/模型横向对比；若要主决策拆解多子任务请保持取消勾选）',
       ),
       fanOut
-        ? h('div', { className: 'dshwg-field' },
-          h('label', null, '每行一个路由（provider 或 provider:model）'),
-          h('textarea', { className: 'dshwg-textarea', value: fanOutSpec, onChange: (e) => setFanOutSpec(e.target.value) }),
+        ? h('div', { className: 'dshwg-field', style: { gap: '6px' } },
+          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' } },
+            h('label', null, '并行对比组合（智能体提供方 + 模型）'),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', disabled: busy, onClick: addFanOutRow }, '+ 添加对比组合'),
+          ),
+          fanOutRows.map((row, idx) => h('div', { key: row.id, style: { display: 'flex', alignItems: 'center', gap: '6px' } },
+            h('span', { style: { fontSize: '11px', opacity: 0.65, width: '20px', textAlign: 'center', flexShrink: 0 } }, `#${idx + 1}`),
+            h(WsgAgentModelSelect, {
+              catalog: agentCatalog,
+              provider: row.provider,
+              model: row.model,
+              layout: 'compact',
+              disabled: busy,
+              onChange: (next) => updateFanOutRow(row.id, next),
+            }),
+            h('button', {
+              type: 'button',
+              className: 'dshwg-btn',
+              'data-size': 'xs',
+              'data-variant': 'ghost',
+              disabled: busy || fanOutRows.length <= 1,
+              onClick: () => removeFanOutRow(row.id),
+            }, '移除'),
+          )),
         )
-        : h('div', { style: { display: 'flex', gap: '8px' } },
-          h('div', { className: 'dshwg-field', style: { flex: 1 } },
-            h('label', null, 'Provider'),
-            h('input', { className: 'dshwg-input', value: provider, onChange: (e) => setProvider(e.target.value), placeholder: 'dsh / codex-native / agy' }),
-          ),
-          h('div', { className: 'dshwg-field', style: { flex: 1 } },
-            h('label', null, 'Model（可选）'),
-            h('input', { className: 'dshwg-input', value: model, onChange: (e) => setModel(e.target.value), placeholder: '留空使用默认' }),
-          ),
-        ),
+        : h(WsgAgentModelSelect, {
+          catalog: agentCatalog,
+          provider,
+          model,
+          layout: 'labeled',
+          disabled: busy,
+          onChange: (next) => {
+            routeTouchedRef.current = true
+            setProvider(next.provider)
+            setModel(next.model)
+          },
+        }),
       err ? h('div', { style: { color: '#dc2626', fontSize: '12px' } }, err) : null,
       h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px' } },
         h('button', { type: 'button', className: 'dshwg-btn', onClick: onClose }, '取消'),
@@ -363,6 +506,221 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
           busy ? '创建中…' : (fanOut ? '并发创建并运行' : '创建真实会话'),
         ),
       ),
+    ),
+  )
+}
+
+export function WsgRoutingPolicyModal({ policy, modelDirectories, refSessionId, onClose, onSave }) {
+  const agentCatalog = useWsgAgentCatalog(modelDirectories, refSessionId)
+  const [decision, setDecision] = useState(() => ({
+    provider: policy?.decision?.provider || 'dsh',
+    model: policy?.decision?.model || '',
+  }))
+  const [worker, setWorker] = useState(() => ({
+    provider: policy?.worker?.provider || 'dsh',
+    model: policy?.worker?.model || '',
+  }))
+  const [reviewer, setReviewer] = useState(() => ({
+    provider: policy?.reviewer?.provider || 'dsh',
+    model: policy?.reviewer?.model || '',
+  }))
+  const [maxAutoNodes, setMaxAutoNodes] = useState(() => Number(policy?.maxAutoNodes) || 5)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    const onKeyDown = (e) => { if (e.key === 'Escape' && !busy) onClose() }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [busy, onClose])
+
+  const submit = async () => {
+    setBusy(true)
+    setErr('')
+    try {
+      await onSave({
+        decision: { provider: decision.provider || 'dsh', model: decision.model || null },
+        worker: { provider: worker.provider || 'dsh', model: worker.model || null },
+        reviewer: { provider: reviewer.provider || 'dsh', model: reviewer.model || null },
+        maxAutoNodes: Math.max(1, Math.min(12, Math.round(Number(maxAutoNodes) || 5))),
+      })
+      onClose()
+    } catch (e) {
+      setErr(String(e?.message ?? e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return h('div', { className: 'dshwg-modal-backdrop', role: 'dialog', 'aria-modal': 'true', onClick: () => { if (!busy) onClose() } },
+    h('div', { className: 'dshwg-modal', style: { width: 'min(540px, 95%)' }, onClick: (e) => e.stopPropagation() },
+      h('div', { className: 'dshwg-modal-head' },
+        h('h3', null, '角色默认路由策略（成本分层）'),
+        h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', disabled: busy, onClick: onClose }, '关闭'),
+      ),
+      h('div', { style: { fontSize: '12px', lineHeight: 1.5, opacity: 0.78 } },
+        '配置后，主决策在「审批建点」或「全自动」模式提交规划时，若未单独指定模型，将自动按此分层套用（推荐：主决策/审查用强模型，执行节点用高性价比小模型）。',
+      ),
+      h('div', { className: 'dshwg-field' },
+        h('label', { style: { fontWeight: 600 } }, '主决策节点默认（建议强模型）'),
+        h(WsgAgentModelSelect, { catalog: agentCatalog, provider: decision.provider, model: decision.model, layout: 'compact', disabled: busy, onChange: setDecision }),
+      ),
+      h('div', { className: 'dshwg-field' },
+        h('label', { style: { fontWeight: 600 } }, '执行节点默认（实现/调研/测试，建议小模型）'),
+        h(WsgAgentModelSelect, { catalog: agentCatalog, provider: worker.provider, model: worker.model, layout: 'compact', disabled: busy, onChange: setWorker }),
+      ),
+      h('div', { className: 'dshwg-field' },
+        h('label', { style: { fontWeight: 600 } }, '审查节点默认（建议强模型）'),
+        h(WsgAgentModelSelect, { catalog: agentCatalog, provider: reviewer.provider, model: reviewer.model, layout: 'compact', disabled: busy, onChange: setReviewer }),
+      ),
+      h('div', { className: 'dshwg-field' },
+        h('label', null, '全自动单次建点安全上限（超出则降级为画布草稿逐个审批）'),
+        h('input', {
+          type: 'number',
+          min: 1,
+          max: 12,
+          className: 'dshwg-input',
+          style: { width: '120px' },
+          value: maxAutoNodes,
+          disabled: busy,
+          onChange: (e) => setMaxAutoNodes(Number(e.target.value) || 5),
+        }),
+      ),
+      err ? h('div', { style: { color: '#dc2626', fontSize: '12px' } }, err) : null,
+      h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px' } },
+        h('button', { type: 'button', className: 'dshwg-btn', disabled: busy, onClick: onClose }, '取消'),
+        h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', disabled: busy, onClick: submit }, busy ? '保存中…' : '保存策略'),
+      ),
+    ),
+  )
+}
+
+function WsgPlannedNodeEditor({ node, modelDirectories, refSessionId, panelWidth, onClose, onSave, onApprove, onReject }) {
+  const agentCatalog = useWsgAgentCatalog(modelDirectories, refSessionId)
+  const isReviewer = node.role === 'reviewer' || node.tempId === 'REV'
+  const [title, setTitle] = useState(node.title || '')
+  const [role, setRole] = useState(node.role || 'implementer')
+  const [provider, setProvider] = useState(node.route?.providerId || node.provider || 'dsh')
+  const [model, setModel] = useState(node.route?.model || node.model || '')
+  const [isolation, setIsolation] = useState(node.isolation || 'shared')
+  const [prompt, setPrompt] = useState(isReviewer ? (node.reviewCriteria || node.prompt || '') : (node.prompt || ''))
+  const [contextMode, setContextMode] = useState(node.contextMode || (isReviewer ? 'full' : 'brief'))
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    setTitle(node.title || '')
+    setRole(node.role || 'implementer')
+    setProvider(node.route?.providerId || node.provider || 'dsh')
+    setModel(node.route?.model || node.model || '')
+    setIsolation(node.isolation || 'shared')
+    setPrompt(isReviewer ? (node.reviewCriteria || node.prompt || '') : (node.prompt || ''))
+    setContextMode(node.contextMode || (isReviewer ? 'full' : 'brief'))
+    setErr('')
+  }, [node.id, node.updatedAt, isReviewer])
+
+  const patchPayload = () => ({
+    title: title.trim() || node.title,
+    role: isReviewer ? 'reviewer' : role,
+    provider: provider || 'dsh',
+    model: model || null,
+    isolation: isReviewer ? 'shared' : isolation,
+    ...(isReviewer ? { reviewCriteria: prompt.trim(), prompt: prompt.trim() } : { prompt: prompt.trim() }),
+    contextMode,
+  })
+
+  const handleSave = async () => {
+    setBusy(true)
+    setErr('')
+    try {
+      await onSave(node, patchPayload())
+    } catch (e) {
+      setErr(String(e?.message ?? e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleApprove = async () => {
+    setBusy(true)
+    setErr('')
+    try {
+      await onSave(node, patchPayload())
+      await onApprove(node)
+    } catch (e) {
+      setErr(String(e?.message ?? e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return h('div', {
+    className: 'dshwg-inspector',
+    style: Number.isFinite(panelWidth) ? { width: `${panelWidth}px`, padding: '12px', gap: '10px', overflow: 'auto' } : { padding: '12px', gap: '10px', overflow: 'auto' },
+  },
+    h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' } },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 } },
+        h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, isReviewer ? '待审批审查节点' : '待审批执行节点'),
+        h('h4', { style: { margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, node.title),
+      ),
+      h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: onClose }, '关闭'),
+    ),
+    h('div', { style: { fontSize: '11.5px', opacity: 0.78, lineHeight: 1.45 } },
+      node.reuseNodeId
+        ? '这是一个复用返工草稿节点：批准后将直接唤醒原真实会话继续修改，不新建会话。'
+        : '此草稿节点尚未创建真实会话、未消耗 Token。你可以先调整模型与任务指令，再点击「批准并启动」将其升级为真实会话卡片。',
+    ),
+    h('div', { className: 'dshwg-field' },
+      h('label', null, '节点标题'),
+      h('input', { className: 'dshwg-input', value: title, disabled: busy, onChange: (e) => setTitle(e.target.value) }),
+    ),
+    h(WsgAgentModelSelect, {
+      catalog: agentCatalog,
+      provider,
+      model,
+      layout: 'labeled',
+      disabled: busy,
+      onChange: (next) => { setProvider(next.provider); setModel(next.model) },
+    }),
+    !isReviewer ? h('div', { style: { display: 'flex', gap: '8px' } },
+      h('div', { className: 'dshwg-field', style: { flex: 1 } },
+        h('label', null, '角色'),
+        h('select', { className: 'dshwg-input', value: role, disabled: busy, onChange: (e) => setRole(e.target.value) },
+          h('option', { value: 'implementer' }, '实现'),
+          h('option', { value: 'researcher' }, '调研'),
+          h('option', { value: 'tester' }, '测试'),
+        ),
+      ),
+      h('div', { className: 'dshwg-field', style: { flex: 1 } },
+        h('label', null, '目录隔离'),
+        h('select', { className: 'dshwg-input', value: isolation, disabled: busy, onChange: (e) => setIsolation(e.target.value) },
+          h('option', { value: 'shared' }, '共享目录'),
+          h('option', { value: 'worktree' }, 'Worktree 隔离'),
+        ),
+      ),
+    ) : null,
+    h('div', { className: 'dshwg-field' },
+      h('label', null, '上下文传递方式'),
+      h('select', { className: 'dshwg-input', value: contextMode, disabled: busy, onChange: (e) => setContextMode(e.target.value) },
+        h('option', { value: 'brief' }, '虚线 · 简介'),
+        h('option', { value: 'full' }, '实线 · 全文'),
+      ),
+    ),
+    h('div', { className: 'dshwg-field' },
+      h('label', null, isReviewer ? '审查验收标准' : '任务指令'),
+      h('textarea', {
+        className: 'dshwg-textarea',
+        style: { minHeight: '110px' },
+        value: prompt,
+        disabled: busy,
+        onChange: (e) => setPrompt(e.target.value),
+      }),
+    ),
+    err ? h('div', { style: { color: '#dc2626', fontSize: '12px' } }, err) : null,
+    h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' } },
+      h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', disabled: busy, onClick: handleApprove }, busy ? '启动中…' : (isReviewer ? '批准并挂接审查' : '批准并立即执行')),
+      h('button', { type: 'button', className: 'dshwg-btn', disabled: busy, onClick: handleSave }, '保存修改'),
+      h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'ghost', disabled: busy, onClick: () => onReject(node) }, '跳过移除'),
     ),
   )
 }
@@ -376,18 +734,25 @@ export function WsgInspector({
   getSessionsSvc,
   sessionsSvc,
   modelDirectories,
+  refSessionId,
   SessionProvider,
   renderSlot,
   childSlotName,
+  insideConversationContent = false,
   useProjection,
   t,
   onClose,
   onOpenSession,
+  onOpenNativeAside,
   pinned = false,
   onTogglePin,
+  panelWidth = null,
   onSendPrompt,
   onUpdateNodeMeta,
   onHideNode,
+  onUpdatePlannedNode,
+  onApprovePlannedNode,
+  onRejectPlannedNode,
   onToggleEdgeMode,
   onUpdateEdge,
   onSyncEdge,
@@ -395,7 +760,12 @@ export function WsgInspector({
   onDisconnectEdge,
 }) {
   const [quickPrompt, setQuickPrompt] = useState('')
+  const [sendError, setSendError] = useState('')
   const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    setQuickPrompt('')
+    setSendError('')
+  }, [node?.id])
   const titleOf = (n, fallback) => (n ? (resolveTitle ? resolveTitle(n) : (n.alias || n.title || fallback)) : fallback)
   const renderEndpoint = (n, fallback) => {
     const isExt = n?.kind === 'external-session'
@@ -441,6 +811,38 @@ export function WsgInspector({
           }, '━ 实线 · 全文'),
         ),
       ),
+      h('div', { className: 'dshwg-field' },
+        h('label', null, '连线语义'),
+        h('select', {
+          className: 'dshwg-select',
+          style: { width: '100%', maxWidth: 'none' },
+          value: edge.kind || 'context',
+          onChange: (e) => onUpdateEdge(edge, { kind: e.target.value }),
+        },
+        h('option', { value: 'context' }, '普通引用（单向参考上下文）'),
+        h('option', { value: 'delegate' }, '前向委派（上游完工后流转下游）'),
+        h('option', { value: 'feedback' }, '闭环回流（允许指向主决策，受轮次熔断）'),
+        ),
+      ),
+      h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' } },
+        h('input', {
+          type: 'checkbox',
+          checked: edge.trigger === 'auto_wake',
+          onChange: (e) => onUpdateEdge(edge, { trigger: e.target.checked ? 'auto_wake' : 'manual' }),
+        }),
+        '上游提交交接后自动汇聚并唤醒目标',
+      ),
+      edge.kind === 'feedback' ? h('div', { className: 'dshwg-field' },
+        h('label', null, `回流熔断上限（已回流 ${edge.loopCount || 0} / ${edge.maxLoops || 3} 次）`),
+        h('input', {
+          type: 'number',
+          min: 1,
+          max: 10,
+          className: 'dshwg-input',
+          value: edge.maxLoops || 3,
+          onChange: (e) => onUpdateEdge(edge, { maxLoops: Math.max(1, Math.min(10, Number(e.target.value) || 3)) }),
+        }),
+      ) : null,
       h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' } },
         h('input', {
           type: 'checkbox',
@@ -464,13 +866,30 @@ export function WsgInspector({
 
   if (!node) return null
 
+  if (node.kind === 'planned-node') {
+    return h(WsgPlannedNodeEditor, {
+      key: `plan-edit-${node.id}`,
+      node,
+      modelDirectories,
+      refSessionId,
+      panelWidth,
+      onClose,
+      onSave: onUpdatePlannedNode,
+      onApprove: onApprovePlannedNode,
+      onReject: onRejectPlannedNode,
+    })
+  }
+
   const send = async () => {
     const text = quickPrompt.trim()
     if (!text || !node.sessionId) return
     setBusy(true)
+    setSendError('')
     try {
       await onSendPrompt(node.sessionId, text)
       setQuickPrompt('')
+    } catch (e) {
+      setSendError(String(e?.message ?? e))
     } finally {
       setBusy(false)
     }
@@ -479,11 +898,13 @@ export function WsgInspector({
   const isExt = node.kind === 'external-session'
   const roleKey = node.role || 'general'
   const activeSessionsSvc = (typeof getSessionsSvc === 'function' ? getSessionsSvc() : null) || sessionsSvc
-  const canEmbedHostChat = Boolean(node.sessionId && activeSessionsSvc?.retain && SessionProvider && renderSlot)
+  const canEmbedHostChat = Boolean(node.sessionId && activeSessionsSvc?.retain && SessionProvider && renderSlot && childSlotName)
 
-  const fallbackComposer = (reason) => h('div', { style: { flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '12px', gap: '8px', minHeight: 0 } },
-    h('div', { style: { fontSize: '12px', opacity: 0.72, lineHeight: 1.5 } },
-      reason || '可点击上方「分栏」或「全屏打开」查看完整实时对话。',
+  const fallbackComposer = (reason) => h('div', { style: { flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '12px', gap: '10px', minHeight: 0 } },
+    h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+      h('div', { style: { fontSize: '12px', opacity: 0.78, lineHeight: 1.5 } },
+        reason || '可点击上方「全屏」打开真实对话，或直接在下方快捷发送消息。',
+      ),
     ),
     h('div', { className: 'dshwg-field' },
       h('textarea', {
@@ -492,6 +913,7 @@ export function WsgInspector({
         onChange: (e) => setQuickPrompt(e.target.value),
         placeholder: '直接发送消息给该真实会话…',
       }),
+      sendError ? h('div', { style: { fontSize: '11.5px', color: 'var(--dsw-alias-state-error-primary, #dc2626)' } }, sendError) : null,
       h('div', { style: { display: 'flex', justifyContent: 'flex-end' } },
         h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', disabled: busy || !quickPrompt.trim(), onClick: send },
           busy ? '发送中…' : '发送消息',
@@ -500,14 +922,18 @@ export function WsgInspector({
     ),
   )
 
-  return h('div', { className: 'dshwg-inspector', 'data-mode': 'session' },
+  return h('div', {
+    className: 'dshwg-inspector',
+    'data-mode': 'session',
+    style: Number.isFinite(panelWidth) ? { width: `${panelWidth}px` } : undefined,
+  },
     // Slim top header bar (no dropdown menus here so nothing gets clipped at top)
     h('div', { className: 'dshwg-inspector-head' },
       h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' } },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flex: 1 } },
           h('span', { className: 'dshwg-dot', 'data-status': node.status || 'idle' }),
           h('h4', { style: { margin: 0, fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: titleOf(node, node.id) }, titleOf(node, node.id)),
-          h('span', { className: 'dshwg-pill', 'data-tone': isExt ? 'ext' : 'ok', style: { flexShrink: 0 } }, isExt ? `跨项目 · ${node.sourceWorkspaceTitle}` : '本项目'),
+          h('span', { className: 'dshwg-pill', 'data-tone': isExt ? 'ext' : 'ok', style: { flexShrink: 0 } }, isExt ? `跨项目 · ${node.sourceWorkspaceTitle || '其他项目'}` : '本项目'),
           h(WsgRoleDropdown, {
             value: roleKey,
             onChange: (nextRole) => onUpdateNodeMeta(node, { role: nextRole }),
@@ -559,7 +985,7 @@ export function WsgInspector({
           childSlotName,
           onFallback: fallbackComposer,
         })
-        : fallbackComposer('当前视图未注入宿主会话渲染插槽，可点击上方「分栏」或「全屏」打开真实对话。'),
+        : fallbackComposer('当前宿主未提供嵌入式会话槽位，可点击上方「全屏」打开真实对话。'),
     ),
     // Only show bottom dock bar when falling back without native host composer.
     !canEmbedHostChat && node.sessionId && modelDirectories
@@ -570,9 +996,8 @@ export function WsgInspector({
           modelDirectories,
           useProjection,
           t,
-          fallbackSelection: (node.provider || node.model)
-            ? { provider: node.provider || undefined, model: node.model || undefined }
-            : undefined,
+          fallbackProvider: node.provider,
+          fallbackModel: node.model,
         }),
       )
       : null,

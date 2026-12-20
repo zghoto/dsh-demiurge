@@ -9,6 +9,7 @@ const WSG_EMPTY = {
 
 const wsgStores = new Map()
 let wsgProjectsCache = { at: 0, items: [] }
+let wsgProjectsInFlight = null
 let wsgPreferredWorkspaceId = null
 const wsgPrefListeners = new Set()
 
@@ -27,10 +28,15 @@ export function subscribePreferredWorkspace(fn) {
 }
 
 async function wsgFetchJson(url, opts = {}) {
+  const { headers: customHeaders, ...rest } = opts
+  const method = String(rest.method || 'GET').toUpperCase()
+  const baseHeaders = method === 'GET' || method === 'HEAD'
+    ? {}
+    : { 'content-type': 'application/json' }
   const res = await window.fetch(url, {
     credentials: 'same-origin',
-    headers: { 'content-type': 'application/json', ...(opts.headers ?? {}) },
-    ...opts,
+    ...rest,
+    headers: { ...baseHeaders, ...(customHeaders ?? {}) },
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`)
@@ -41,11 +47,17 @@ export async function fetchWorkspaceProjects(force = false) {
   if (!force && wsgProjectsCache.items.length > 0 && Date.now() - wsgProjectsCache.at < 15_000) {
     return wsgProjectsCache.items
   }
+  if (!force && wsgProjectsInFlight) return wsgProjectsInFlight
   const url = force ? '/api/backend-bridge/ws-graph/projects?force=1' : '/api/backend-bridge/ws-graph/projects'
-  const data = await wsgFetchJson(url, { method: 'GET' })
-  const items = Array.isArray(data?.projects) ? data.projects : []
-  wsgProjectsCache = { at: Date.now(), items }
-  return items
+  const promise = wsgFetchJson(url, { method: 'GET' }).then((data) => {
+    const items = Array.isArray(data?.projects) ? data.projects : []
+    wsgProjectsCache = { at: Date.now(), items }
+    return items
+  }).finally(() => {
+    if (wsgProjectsInFlight === promise) wsgProjectsInFlight = null
+  })
+  if (!force) wsgProjectsInFlight = promise
+  return promise
 }
 
 export async function fetchSessionTurns(sessionId) {
@@ -68,9 +80,9 @@ export function getWorkspaceGraphStore(workspaceId) {
     for (const fn of [...listeners]) fn()
   }
 
-  const applySnapshot = (snapshot) => {
+  const applySnapshot = (snapshot, { force = false } = {}) => {
     if (!snapshot || typeof snapshot !== 'object') return
-    if (state.snapshot && Number(snapshot.rev) < Number(state.snapshot.rev)) return
+    if (!force && state.snapshot && Number(snapshot.rev) < Number(state.snapshot.rev)) return
     state = { status: 'ready', error: '', snapshot }
     emit()
   }
@@ -83,10 +95,12 @@ export function getWorkspaceGraphStore(workspaceId) {
     }
     try {
       const snap = await wsgFetchJson(`/api/backend-bridge/ws-graph?workspaceId=${encodeURIComponent(key)}`, { method: 'GET' })
-      applySnapshot(snap)
+      applySnapshot(snap, { force: true })
     } catch (error) {
-      state = { ...state, status: 'error', error: String(error?.message ?? error) }
-      emit()
+      if (!state.snapshot) {
+        state = { ...state, status: 'error', error: String(error?.message ?? error) }
+        emit()
+      }
     }
   }
 
@@ -120,23 +134,35 @@ export function getWorkspaceGraphStore(workspaceId) {
     }
   }
 
-  const post = async (path, body) => {
-    const data = await wsgFetchJson(path, {
-      method: 'POST',
-      body: JSON.stringify({ workspaceId: key, ...body }),
-    })
-    if (data?.snapshot) applySnapshot(data.snapshot)
-    return data
+  const post = async (path, body, rollbackSnapshot = null) => {
+    try {
+      const data = await wsgFetchJson(path, {
+        method: 'POST',
+        body: JSON.stringify({ workspaceId: key, ...body }),
+      })
+      if (data?.snapshot) applySnapshot(data.snapshot)
+      return data
+    } catch (error) {
+      if (rollbackSnapshot) {
+        state = { ...state, snapshot: rollbackSnapshot }
+        emit()
+        void load()
+      }
+      throw error
+    }
   }
 
   // Apply instant local snapshot mutations for zero-latency dragging, edge toggle & delete.
   const optimisticUpdate = (updater) => {
-    if (!state.snapshot) return
-    const nextSnap = updater(state.snapshot)
+    if (!state.snapshot) return null
+    const prev = state.snapshot
+    const nextSnap = updater(prev)
     if (nextSnap) {
       state = { ...state, snapshot: nextSnap }
       emit()
+      return prev
     }
+    return null
   }
 
   store = {
@@ -155,27 +181,29 @@ export function getWorkspaceGraphStore(workspaceId) {
     reload: load,
     optimisticUpdate,
     nodeAction: (payload) => {
+      let prev = null
       if (payload?.action === 'move' && Number.isFinite(payload.x) && Number.isFinite(payload.y)) {
-        optimisticUpdate((snap) => ({
+        prev = optimisticUpdate((snap) => ({
           ...snap,
           nodes: snap.nodes.map((n) => n.id === payload.nodeId ? { ...n, x: Math.round(payload.x), y: Math.round(payload.y), pinnedPosition: true } : n),
         }))
       } else if (payload?.action === 'hide') {
-        optimisticUpdate((snap) => ({
+        prev = optimisticUpdate((snap) => ({
           ...snap,
           nodes: snap.nodes.map((n) => n.id === payload.nodeId ? { ...n, hiddenOnCanvas: true } : n),
         }))
       }
-      return post('/api/backend-bridge/ws-graph/node', payload)
+      return post('/api/backend-bridge/ws-graph/node', payload, prev)
     },
     edgeAction: (payload) => {
+      let prev = null
       if (payload?.action === 'disconnect') {
-        optimisticUpdate((snap) => ({
+        prev = optimisticUpdate((snap) => ({
           ...snap,
           edges: snap.edges.filter((e) => !(e.from === payload.from && e.to === payload.to)),
         }))
       } else if (payload?.action === 'toggle-mode') {
-        optimisticUpdate((snap) => ({
+        prev = optimisticUpdate((snap) => ({
           ...snap,
           edges: snap.edges.map((e) => {
             if (!(e.from === payload.from && e.to === payload.to)) return e
@@ -186,12 +214,13 @@ export function getWorkspaceGraphStore(workspaceId) {
           }),
         }))
       }
-      return post('/api/backend-bridge/ws-graph/edge', payload)
+      return post('/api/backend-bridge/ws-graph/edge', payload, prev)
     },
     createSession: (payload) => post('/api/backend-bridge/ws-graph/session/create', payload),
     sendToSession: (payload) => post('/api/backend-bridge/ws-graph/session/send', payload),
     forkTurn: (payload) => post('/api/backend-bridge/ws-graph/turns/fork', payload),
     composeTurns: (payload) => post('/api/backend-bridge/ws-graph/turns/compose', payload),
+    runAction: (payload) => post('/api/backend-bridge/ws-graph/run', payload),
   }
 
   wsgStores.set(key, store)

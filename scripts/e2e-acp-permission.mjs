@@ -3,12 +3,12 @@
 // spends a few credits and lets the agent run `node -e` inside a temp dir.
 //
 //   node scripts/e2e-acp-permission.mjs
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { register } from 'node:module'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -22,9 +22,28 @@ export async function resolve(specifier, context, next) {
 }
 `).toString('base64'), pathToFileURL(here + '/'))
 
+function detectGlobalNpmRoot() {
+  if (process.env.NPM_GLOBAL_ROOT && existsSync(process.env.NPM_GLOBAL_ROOT)) {
+    return process.env.NPM_GLOBAL_ROOT
+  }
+  try {
+    const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+    const out = execFileSync(npmBin, ['root', '-g'], { encoding: 'utf8', timeout: 5000 }).trim()
+    if (out && existsSync(out)) return out
+  } catch { /* fall through */ }
+  const fallbacks = process.platform === 'win32'
+    ? [join(process.env.APPDATA ?? '', 'npm', 'node_modules')]
+    : [
+        join(homedir(), '.local', 'lib', 'node_modules'),
+        '/opt/homebrew/lib/node_modules',
+        '/usr/local/lib/node_modules',
+      ]
+  return fallbacks.find((dir) => dir && existsSync(dir)) ?? fallbacks[0]
+}
+
 const sdkPath = process.env.ACP_SDK
   ?? fileURLToPath(new URL('../node_modules/@agentclientprotocol/sdk/dist/acp.js', import.meta.url))
-const npmRoot = join(process.env.APPDATA ?? '', 'npm', 'node_modules')
+const npmRoot = detectGlobalNpmRoot()
 const entry = process.env.QODER_ENTRY ?? join(npmRoot, '@qodercn-ai', 'qoderclicn', 'bundle', 'qoderclicn.js')
 const miniEntry = process.env.MCODE_ENTRY ?? join(npmRoot, '@minimax-ai', 'code', 'cli.js')
 if (!existsSync(sdkPath)) { console.error(`ACP SDK not found at ${sdkPath}`); process.exit(1) }
