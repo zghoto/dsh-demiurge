@@ -534,6 +534,26 @@ const WSG_CSS = `
   border: 1px solid var(--dsw-alias-appearance-selected-border, rgba(77,107,254,.3));
   white-space: nowrap;
 }
+.dshwg-node-stop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(220,38,38,.36);
+  background: rgba(239,68,68,.1);
+  color: #b91c1c;
+  font-size: 8px;
+  line-height: 1;
+  cursor: pointer;
+}
+.dshwg-node-stop:hover:not(:disabled) {
+  background: rgba(239,68,68,.2);
+  border-color: rgba(220,38,38,.6);
+}
+.dshwg-node-stop:disabled { opacity: .5; cursor: wait; }
 @keyframes dshwg-node-working-glow {
   0%, 100% { box-shadow: 0 0 0 1px rgba(77,107,254,.24), 0 6px 18px rgba(77,107,254,.12); }
   50% { box-shadow: 0 0 0 4px rgba(77,107,254,.18), 0 8px 24px rgba(77,107,254,.24); }

@@ -233,13 +233,47 @@ function wsgComputeEdgeGeometry(p1, s1, p2, s2, edge, meta = {}) {
     return { ...res, outSide, inSide }
   }
 
-  // Forward / context / delegate edge: pick best side pair automatically from relative geometry.
+  // Forward / context / delegate edge: pick best side pair automatically from relative geometry,
+  // avoiding ports whose 32px approach corridor is blocked by an intermediate sibling card.
+  const obstacles = Array.isArray(meta.obstacles) ? meta.obstacles : []
+  const corridorBlocked = (p, s, side) => {
+    if (obstacles.length === 0) return false
+    const a = wsgPortAnchor(p, s, side)
+    const cx = a.x + a.nx * 32
+    const cy = a.y + a.ny * 32
+    const minX = Math.min(a.x, cx) - 8
+    const maxX = Math.max(a.x, cx) + 8
+    const minY = Math.min(a.y, cy) - 8
+    const maxY = Math.max(a.y, cy) + 8
+    for (const o of obstacles) {
+      if (maxX > o.x && minX < o.x + o.w && maxY > o.y && minY < o.y + o.h) return true
+    }
+    return false
+  }
   if (gapX >= gapY) {
     outSide = dx >= 0 ? 'right' : 'left'
     inSide = dx >= 0 ? 'left' : 'right'
   } else {
     outSide = dy >= 0 ? 'bottom' : 'top'
     inSide = dy >= 0 ? 'top' : 'bottom'
+  }
+  if (obstacles.length > 0 && (corridorBlocked(p1, s1, outSide) || corridorBlocked(p2, s2, inSide))) {
+    const candidates = [
+      [outSide, inSide],
+      [dy >= 0 ? 'bottom' : 'top', dy >= 0 ? 'top' : 'bottom'],
+      [dx >= 0 ? 'right' : 'left', dx >= 0 ? 'left' : 'right'],
+      ['bottom', 'left'],
+      ['top', 'left'],
+      ['right', 'top'],
+      ['right', 'bottom'],
+    ]
+    for (const [oSide, iSide] of candidates) {
+      if (!corridorBlocked(p1, s1, oSide) && !corridorBlocked(p2, s2, iSide)) {
+        outSide = oSide
+        inSide = iSide
+        break
+      }
+    }
   }
 
   const a1 = wsgPortAnchor(p1, s1, outSide)
@@ -389,6 +423,9 @@ export function WorkspaceOrchestrationView(props) {
   const panStartRef = useRef(null)
   const nodeDragRef = useRef(null)
   const groupDragRef = useRef(null)
+  const dragRafRef = useRef(0)
+  const pendingDragPatchRef = useRef({ coords: null, edgeMid: null, link: null })
+  const [stoppingNodeId, setStoppingNodeId] = useState(null)
   const [draggingGroupId, setDraggingGroupId] = useState(null)
   const [flashNodeId, setFlashNodeId] = useState(null)
   const flashTimerRef = useRef(null)
@@ -651,7 +688,45 @@ export function WorkspaceOrchestrationView(props) {
     try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* ignore */ }
   }
 
+  const flushScheduledDrag = () => {
+    dragRafRef.current = 0
+    const patch = pendingDragPatchRef.current
+    if (patch.coords) {
+      const coords = patch.coords
+      patch.coords = null
+      setLocalCoords((prev) => ({ ...prev, ...coords }))
+    }
+    if (patch.edgeMid) {
+      const em = patch.edgeMid
+      patch.edgeMid = null
+      setLocalEdgeMids((prev) => ({ ...prev, [em.id]: { x: em.x, y: em.y } }))
+    }
+    if (patch.link) {
+      const lnk = patch.link
+      patch.link = null
+      setDragLink(lnk)
+    }
+  }
+  const scheduleDragPatch = (partial) => {
+    const cur = pendingDragPatchRef.current
+    if (partial.coords) cur.coords = { ...(cur.coords || {}), ...partial.coords }
+    if (partial.edgeMid) cur.edgeMid = partial.edgeMid
+    if (partial.link) cur.link = partial.link
+    if (!dragRafRef.current) {
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        dragRafRef.current = window.requestAnimationFrame(flushScheduledDrag)
+      } else {
+        flushScheduledDrag()
+      }
+    }
+  }
+
   const finalizePointerInteraction = (clientX = null, clientY = null, cancelled = false) => {
+    if (dragRafRef.current && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(dragRafRef.current)
+      dragRafRef.current = 0
+    }
+    pendingDragPatchRef.current = { coords: null, edgeMid: null, link: null }
     if (panStartRef.current) {
       panStartRef.current = null
       setPanning(false)
@@ -769,7 +844,7 @@ export function WorkspaceOrchestrationView(props) {
         if (edrag.moved) {
           edrag.lastMx = edrag.origMx + dx
           edrag.lastMy = edrag.origMy + dy
-          setLocalEdgeMids((prev) => ({ ...prev, [edrag.edge.id]: { x: edrag.lastMx, y: edrag.lastMy } }))
+          scheduleDragPatch({ edgeMid: { id: edrag.edge.id, x: edrag.lastMx, y: edrag.lastMy } })
         }
         return
       }
@@ -785,11 +860,9 @@ export function WorkspaceOrchestrationView(props) {
           const rdy = Math.round(dy)
           const items = gdrag.origins.map((o) => ({ nodeId: o.nodeId, x: o.x + rdx, y: o.y + rdy }))
           gdrag.lastItems = items
-          setLocalCoords((prev) => {
-            const next = { ...prev }
-            for (const it of items) next[it.nodeId] = { x: it.x, y: it.y }
-            return next
-          })
+          const coords = {}
+          for (const it of items) coords[it.nodeId] = { x: it.x, y: it.y }
+          scheduleDragPatch({ coords })
         }
         return
       }
@@ -805,7 +878,7 @@ export function WorkspaceOrchestrationView(props) {
           const nextY = Math.round(drag.origY + dy)
           drag.lastX = nextX
           drag.lastY = nextY
-          setLocalCoords((prev) => ({ ...prev, [drag.nodeId]: { x: nextX, y: nextY } }))
+          scheduleDragPatch({ coords: { [drag.nodeId]: { x: nextX, y: nextY } } })
         }
         return
       }
@@ -817,7 +890,7 @@ export function WorkspaceOrchestrationView(props) {
         if (link.moved) {
           const rect = viewportElRef.current.getBoundingClientRect()
           const pt = screenToStage(e.clientX, e.clientY, rect)
-          setDragLink({ fromId: link.fromId, x1: link.x1, y1: link.y1, nx1: link.nx1, ny1: link.ny1, x2: pt.x, y2: pt.y })
+          scheduleDragPatch({ link: { fromId: link.fromId, x1: link.x1, y1: link.y1, nx1: link.nx1, ny1: link.ny1, x2: pt.x, y2: pt.y } })
         }
       }
     }
@@ -1409,6 +1482,10 @@ export function WorkspaceOrchestrationView(props) {
       })
     }
 
+    const allRects = visibleNodes.map((n) => {
+      const p = getNodePos(n); const s = getNodeSize(n)
+      return { id: n.id, x: p.x, y: p.y, w: s.w, h: s.h }
+    })
     for (const edge of visibleEdges) {
       const fn = nodesById.get(edge.from)
       const tn = nodesById.get(edge.to)
@@ -1418,7 +1495,8 @@ export function WorkspaceOrchestrationView(props) {
       const hasReverse = edge.kind !== 'feedback' && nonFeedbackPairs.has(`${edge.to}->${edge.from}`)
       const fbMeta = fbMetaById.get(edge.id) || {}
       const dragMid = localEdgeMids[edge.id] || null
-      map.set(edge.id, wsgComputeEdgeGeometry(p1, s1, p2, s2, edge, { hasReverse, dragMid, ...fbMeta }))
+      const obstacles = edge.kind === 'feedback' ? [] : allRects.filter((r) => r.id !== edge.from && r.id !== edge.to)
+      map.set(edge.id, wsgComputeEdgeGeometry(p1, s1, p2, s2, edge, { hasReverse, dragMid, obstacles, ...fbMeta }))
     }
     return map
   }, [visibleEdges, nodesById, localCoords, localEdgeMids, nodeSizes])
@@ -1964,7 +2042,29 @@ export function WorkspaceOrchestrationView(props) {
             : (hasError
               ? h('span', { className: 'dshwg-status-badge', 'data-tone': 'error', title: alertInfo?.message || '本轮执行出现错误，点击卡片查看详情' }, '报错')
               : (isWorking
-                ? h('span', { className: 'dshwg-working-badge' }, '工作中')
+                ? h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 } },
+                  h('span', { className: 'dshwg-working-badge' }, '工作中'),
+                  h('button', {
+                    type: 'button',
+                    className: 'dshwg-node-stop',
+                    disabled: stoppingNodeId === node.id,
+                    title: '仅停止当前节点，不影响同轮其他并行节点',
+                    'aria-label': '停止当前节点',
+                    onPointerDown: (e) => e.stopPropagation(),
+                    onClick: async (e) => {
+                      e.stopPropagation()
+                      if (!store || stoppingNodeId) return
+                      setStoppingNodeId(node.id)
+                      try {
+                        await store.nodeAction({ action: 'stop', nodeId: node.id })
+                        showToast(`已发送停止信号给「${resolveNodeTitle(node)}」`)
+                      } catch (err) {
+                        showToast(String(err?.message ?? err))
+                      } finally {
+                        setStoppingNodeId(null)
+                      }
+                    },
+                  }, stoppingNodeId === node.id ? '…' : '■'))
                 : (isUnreadDone ? h('span', { className: 'dshwg-status-badge', 'data-tone': 'ok', title: '后台执行已完成，点击查看结果' }, '新完成') : null))),
           h('button', {
             type: 'button',
