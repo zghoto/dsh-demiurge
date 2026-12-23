@@ -294,7 +294,14 @@ try {
       connection: {
         fetch: {
           register: (spec) => {
-            routes.set(`${(spec.methods ?? ['GET']).join(',')}:${spec.path}`, spec)
+            if (!spec?.path) throw new Error('fetch route missing path')
+            if (routes.has(spec.path)) {
+              throw new Error(`duplicate fetch route path: ${spec.path} (DSH forbids duplicate (kind, path))`)
+            }
+            if (!spec.requestBody) {
+              throw new Error(`missing requestBody for fetch route: ${spec.path}`)
+            }
+            routes.set(spec.path, spec)
             return () => {}
           },
         },
@@ -374,11 +381,13 @@ try {
       sse: strictSse,
     })
 
-    assert.ok(routes.has('GET:/api/backend-bridge/ws-graph/projects'), 'ws-graph projects route must be mounted')
-    assert.ok(routes.has('POST:/api/backend-bridge/ws-graph/node'), 'ws-graph node route must be mounted')
-    assert.ok(routes.has('POST:/api/backend-bridge/ws-graph/run'), 'ws-graph run route must be mounted')
+    assert.ok(routes.has('/api/backend-bridge/ws-graph/projects'), 'ws-graph projects route must be mounted')
+    assert.ok(routes.has('/api/backend-bridge/ws-graph/node'), 'ws-graph node route must be mounted')
+    assert.ok(routes.has('/api/backend-bridge/ws-graph/run'), 'ws-graph run route must be mounted')
+    assert.ok(routes.has('/api/backend-bridge/ws-graph/playbook'), 'ws-graph playbook route must be mounted')
+    assert.deepEqual(routes.get('/api/backend-bridge/ws-graph/playbook').methods, ['GET', 'POST'])
 
-    const projectsRoute = routes.get('GET:/api/backend-bridge/ws-graph/projects')
+    const projectsRoute = routes.get('/api/backend-bridge/ws-graph/projects')
     const projectsRes = await projectsRoute.fetch(new Request('http://backend-bridge.local/api/backend-bridge/ws-graph/projects'))
     assert.equal(projectsRes.status, 200)
     const projectsJson = await projectsRes.json()

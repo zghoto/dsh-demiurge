@@ -63,7 +63,8 @@ assert.doesNotMatch(full.text, /补一下登出逻辑/)
 const msg = createNativeUserMessage('hello', { form: 'context', summary: 's1' })
 assert.equal(msg.role, 'user')
 assert.equal(msg.content[0].type, 'text')
-assert.equal(msg.source.kind, 'agent-message')
+assert.equal(msg.source.kind, 'plugin')
+assert.equal(msg.source.plugin, 'dsh-demiurge')
 
 // 4. Transitive reduction
 const sinks = selectionSinks(['A', 'B', 'C'], [
@@ -330,6 +331,63 @@ assert.equal(computeEdgeSyncState({ lastSyncedAt: 1000, lastSyncedSourceUpdatedA
   assert.equal(hookCalled, true, 'onNodeCreated hook must fire when creating a session')
   assert.equal(renamed.length, 1)
   assert.deepEqual(renamed[0], { sessionId: 'new-sess-99', title: '测试不未命名' })
+}
+
+// ── 9. autoLayout keeps grouped closed-loop cluster strictly disjoint from ungrouped nodes ──
+{
+  const layoutStore = new WorkspaceGraphStore({ dir: null })
+  layoutStore.syncLocalSessions('ws-lay', { title: 'Layout', path: '/l' }, [
+    { sessionId: 'u1', title: '普通1', provider: 'dsh', updatedAt: 100 },
+    { sessionId: 'u2', title: '普通2', provider: 'dsh', updatedAt: 200 },
+    { sessionId: 'u3', title: '普通3', provider: 'dsh', updatedAt: 300 },
+    { sessionId: 'lead', title: '主决策', provider: 'dsh', updatedAt: 400 },
+    { sessionId: 'w1', title: '执行1', provider: 'dsh', updatedAt: 500 },
+    { sessionId: 'w2', title: '执行2', provider: 'dsh', updatedAt: 600 },
+    { sessionId: 'rev', title: '审查', provider: 'dsh', updatedAt: 700 },
+  ])
+  const grp = layoutStore.upsertGroup('ws-lay', { title: '测试回路 · 第1轮' })
+  const g = layoutStore.getOrCreate('ws-lay')
+  for (const [sid, role] of [['lead', 'decision'], ['w1', 'implementer'], ['w2', 'tester'], ['rev', 'reviewer']]) {
+    g.nodes[sessionNodeId(sid)].groupId = grp.id
+    g.nodes[sessionNodeId(sid)].role = role
+  }
+  layoutStore.connectEdge('ws-lay', { from: sessionNodeId('lead'), to: sessionNodeId('w1'), kind: 'delegate' })
+  layoutStore.connectEdge('ws-lay', { from: sessionNodeId('lead'), to: sessionNodeId('w2'), kind: 'delegate' })
+  layoutStore.connectEdge('ws-lay', { from: sessionNodeId('w1'), to: sessionNodeId('rev'), kind: 'delegate' })
+  layoutStore.connectEdge('ws-lay', { from: sessionNodeId('w2'), to: sessionNodeId('rev'), kind: 'delegate' })
+  layoutStore.connectEdge('ws-lay', { from: sessionNodeId('rev'), to: sessionNodeId('lead'), kind: 'feedback' })
+
+  layoutStore.autoLayout('ws-lay', 'dag-lr')
+  const groupNodes = ['lead', 'w1', 'w2', 'rev'].map((s) => g.nodes[sessionNodeId(s)])
+  const freeNodes = ['u1', 'u2', 'u3'].map((s) => g.nodes[sessionNodeId(s)])
+  const grpMaxY = Math.max(...groupNodes.map((n) => n.y))
+  const freeMinY = Math.min(...freeNodes.map((n) => n.y))
+  assert.ok(freeMinY > grpMaxY + 120, 'ungrouped nodes must sit completely outside the group bounding box')
+  assert.ok(g.nodes[sessionNodeId('lead')].x < g.nodes[sessionNodeId('w1')].x, 'lead stays left of workers')
+  assert.ok(g.nodes[sessionNodeId('w1')].x < g.nodes[sessionNodeId('rev')].x, 'workers stay left of reviewer')
+}
+
+// ── 10. Bridge selectNodeModel switches real session model & persists route ──
+{
+  const selCalls = []
+  const st = new WorkspaceGraphStore({ dir: null })
+  st.syncLocalSessions('ws-sel', { title: 'Sel', path: '/sel' }, [
+    { sessionId: 's-sel-1', title: 'Node1', provider: 'dsh', updatedAt: 100 },
+  ])
+  const mockCtx = {
+    workspaceRegistry: { list: () => [{ id: 'ws-sel', title: 'Sel', path: '/sel' }] },
+    sessionQuery: { list: () => [], readSurface: async () => null },
+    sessionController: {
+      selectModel: async (req) => { selCalls.push(req); return { selected: { provider: req.provider || 'dsh', model: req.model || 'default-m' } } },
+    },
+  }
+  const cat = new WorkspaceCatalog({ ctx: mockCtx })
+  const br = new WorkspaceGraphBridge({ ctx: mockCtx, catalog: cat, store: st, defaultModelFor: async () => 'gpt-6-luna' })
+  const res = await br.selectNodeModel('ws-sel', { nodeId: sessionNodeId('s-sel-1'), provider: 'codex-native', model: null })
+  assert.equal(res.provider, 'codex-native')
+  assert.equal(res.model, 'gpt-6-luna')
+  assert.equal(selCalls.length, 1)
+  assert.equal(st.getOrCreate('ws-sel').nodes[sessionNodeId('s-sel-1')].route.model, 'gpt-6-luna')
 }
 
 console.log('workspace-graph: all checks passed')

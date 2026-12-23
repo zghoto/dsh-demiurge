@@ -935,6 +935,35 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
           }),
         }
       }
+      if (text.includes('/api/backend-bridge/mcp/hub')) {
+        return {
+          ok: true,
+          json: async () => ({
+            hubUrl: 'http://127.0.0.1:43210/mcp/hub',
+            activeConnections: 1,
+            totalSharedTools: 2,
+            dshRegisteredTools: 2,
+            targets: [
+              { id: 'dsh', label: 'DSH', installed: true, applicable: true },
+              { id: 'codex', label: 'Codex', installed: true, applicable: true },
+              { id: 'claude', label: 'Claude Code', installed: false, applicable: false },
+            ],
+            servers: [
+              {
+                key: 'zotero:aaa',
+                id: 'zotero',
+                hash: 'aaa',
+                isCustom: false,
+                type: 'stdio',
+                summary: 'uvx',
+                sources: [{ target: 'codex', enabled: true }],
+                config: { enabled: true, targets: ['dsh'], disabledTools: [], mode: 'hub', takeoverSource: false },
+                runtime: { status: 'connected', toolCount: 2, tools: [{ name: 'search', description: '' }], latencyMs: 12, error: null },
+              },
+            ],
+          }),
+        }
+      }
       if (text.includes('/api/backend-bridge/mcp')) return { ok: true, json: async () => mcpPayload }
       if (text.includes('/agents')) return { ok: true, json: async () => agentsPayload }
       return { ok: true, json: async () => quotaPayload }
@@ -966,13 +995,25 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
 
     const collapsed = await openMcpTab()
     assert.ok(findBy(collapsed, (node) => node.props?.['data-mcp-list'] === 'true'), 'the server list is on the MCP tab')
+    assert.deepEqual(collect(collapsed, 'data-mcp-mode').map((node) => node.props['data-mcp-mode']), ['hub', 'write'],
+      'unified hub is the first mode tab and write config is kept as advanced')
+    assert.equal(findBy(collapsed, (node) => node.props?.['data-mcp-mode'] === 'hub').props['aria-selected'], 'true',
+      'hub is the default mode')
+    assert.match(textOf(collapsed), /Hub 运行中/, 'hub status bar renders loopback state')
+    assert.match(textOf(collapsed), /Codex（原生已有）/, 'source-self target is marked as already native')
+    assert.equal(findBy(collapsed, (node) => node.props?.['data-provider-row'] !== undefined), undefined,
+      'the MCP tab has no agent list')
+
+    // Switch to advanced write mode to verify legacy config sync, tools probe, and conflict guard stay intact.
+    findBy(collapsed, (node) => node.props?.['data-mcp-mode'] === 'write').props.onClick()
+    const writeCollapsed = render(settings.component, props)
     assert.deepEqual(toolsPosts, [{ keys: ['zotero:bbb', 'zotero:aaa'], refresh: false }],
       'one background tools probe per MCP name, trying the DSH/HTTP definition first')
-    const groupTools = findBy(collapsed, (node) => node.props?.['data-mcp-tools-toggle'] === 'zotero')
+    const groupTools = findBy(writeCollapsed, (node) => node.props?.['data-mcp-tools-toggle'] === 'zotero')
     assert.ok(groupTools, 'the MCP group shows a tools summary below its name')
     assert.match(textOf(groupTools), /2 tools/, 'the tools summary displays the detected count under the name')
-    assert.equal(findBy(collapsed, (node) => node.props?.['data-mcp-tools-count'] === '2')?.props['data-mcp-tools-count'], '2')
-    assert.equal(findBy(collapsed, (node) => node.props?.['data-mcp-tools-panel'] === 'zotero'), undefined,
+    assert.equal(findBy(writeCollapsed, (node) => node.props?.['data-mcp-tools-count'] === '2')?.props['data-mcp-tools-count'], '2')
+    assert.equal(findBy(writeCollapsed, (node) => node.props?.['data-mcp-tools-panel'] === 'zotero'), undefined,
       'the tool chips stay collapsed until the arrow is pressed')
     groupTools.props.onClick()
     const toolsOpen = render(settings.component, props)
@@ -981,40 +1022,19 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     assert.equal(findBy(toolsOpen, (node) => node.props?.['data-mcp-tools-toggle'] === 'zotero').props['aria-expanded'], 'true')
     assert.match(findBy(toolsOpen, (node) => node.props?.['data-mcp-tools-toggle'] === 'zotero').props.title,
       /DSH definition/, 'the tooltip names which source definition answered')
-    assert.match(textOf(toolsOpen), /Inject into/, 'target checkboxes are labelled so they are not confused with sources')
-    assert.match(textOf(findBy(toolsOpen, (node) => node.props?.['data-mcp-scope-hint'] === 'inject')),
-      /DSH itself is never an injection target|DSH 不作为注入目标/i, 'inject mode explains why DSH is not a checkbox target')
-    assert.deepEqual(collect(collapsed, 'data-mcp-mode').map((node) => node.props['data-mcp-mode']), ['inject', 'write'],
-      'injection is the first mode tab')
-    assert.equal(findBy(collapsed, (node) => node.props?.['data-provider-row'] !== undefined), undefined,
-      'the MCP tab has no agent list')
     // Same-name variants share one collapsed card that names its source agents.
-    assert.deepEqual(collect(collapsed, 'data-mcp-row'), [], 'same-name variants start collapsed')
-    const groupHead = findBy(collapsed, (node) => node.props?.['data-mcp-group-toggle'] === 'zotero')
+    assert.deepEqual(collect(writeCollapsed, 'data-mcp-row'), [], 'same-name variants start collapsed')
+    const groupHead = findBy(writeCollapsed, (node) => node.props?.['data-mcp-group-toggle'] === 'zotero')
     assert.equal(groupHead.props['aria-expanded'], 'false', 'a duplicate group starts collapsed')
     assert.match(textOf(groupHead), /From DSH, Codex/, 'a group names the agents it comes from')
     groupHead.props.onClick()
-    const page = render(settings.component, props)
-    assert.deepEqual(collect(page, 'data-mcp-row').map((node) => node.props['data-mcp-row']),
-      ['zotero:aaa', 'zotero:bbb'], 'expanding the group shows one card per source definition')
-    assert.match(textOf(findBy(page, (node) => node.props?.['data-mcp-source'] === 'zotero:aaa')), /From Codex/,
-      'each source definition names its agent')
-    assert.match(textOf(findBy(page, (node) => node.props?.['data-mcp-source'] === 'zotero:bbb')), /From DSH/)
-    assert.equal(findBy(page, (node) => node.props?.['data-mcp-mode'] === 'inject').props['aria-selected'], 'true',
-      'injection is the default mode')
-    // Injection lists only the agents this plugin starts; the rest are absent.
-    assert.deepEqual(collect(page, 'data-mcp-toggle').map((node) => node.props['data-mcp-toggle']),
-      ['zotero:aaa:codex', 'zotero:bbb:codex'],
-      'only injectable agents are listed')
-    assert.equal(findBy(page, (node) => node.props?.['data-mcp-toggle'] === 'zotero:aaa:codex').props.checked, true,
-      'a variant already injected starts ticked')
-    assert.equal(findBy(page, (node) => node.props?.['data-mcp-toggle'] === 'zotero:bbb:codex').props.checked, false)
-    assert.equal(findBy(page, (node) => node.props?.['data-mcp-toggle'] === 'zotero:aaa:dsh'), undefined,
-      'an agent the plugin does not start is not listed')
-
-    // Writing configuration lists only installed agents.
-    findBy(page, (node) => node.props?.['data-mcp-mode'] === 'write').props.onClick()
     const writePage = render(settings.component, props)
+    assert.deepEqual(collect(writePage, 'data-mcp-row').map((node) => node.props['data-mcp-row']),
+      ['zotero:aaa', 'zotero:bbb'], 'expanding the group shows one card per source definition')
+    assert.match(textOf(findBy(writePage, (node) => node.props?.['data-mcp-source'] === 'zotero:aaa')), /From Codex/,
+      'each source definition names its agent')
+    assert.match(textOf(findBy(writePage, (node) => node.props?.['data-mcp-source'] === 'zotero:bbb')), /From DSH/)
+    // Writing configuration lists only installed agents.
     assert.deepEqual(collect(writePage, 'data-mcp-toggle').map((node) => node.props['data-mcp-toggle']),
       ['zotero:aaa:dsh', 'zotero:aaa:codex', 'zotero:bbb:dsh', 'zotero:bbb:codex'],
       'an agent that is not installed is not listed')
@@ -1056,23 +1076,13 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     assert.equal(findBy(allowed, (node) => node.props?.['data-mcp-toggle'] === 'zotero:aaa:claude'), undefined,
       'an unavailable target is not listed in write mode')
 
-    // Switching to injection hands the server to the agent's sessions instead of
-    // writing that agent's own configuration file.
+    // Switching back to Hub mode verifies unified matrix stays available without overwrite switch.
     posts.length = 0
-    findBy(allowed, (node) => node.props?.['data-mcp-mode'] === 'inject').props.onClick()
-    const injectPage = render(settings.component, props)
-    assert.equal(findBy(injectPage, (node) => node.props?.['data-mcp-overwrite'] === 'true'), undefined,
-      'injection mode has no overwrite switch')
-    assert.equal(findBy(injectPage, (node) => node.props?.['data-mcp-toggle'] === 'zotero:aaa:codex').props.checked, true,
-      'a variant already injected starts ticked')
-    assert.equal(findBy(injectPage, (node) => node.props?.['data-mcp-toggle'] === 'zotero:aaa:claude'), undefined,
-      'an agent the plugin does not start is not listed in injection mode')
-    const notInjected = findBy(injectPage, (node) => node.props?.['data-mcp-toggle'] === 'zotero:bbb:codex')
-    assert.equal(notInjected.props.disabled, false, 'a same-name conflict does not lock injection')
-    notInjected.props.onChange({ target: { checked: true } })
-    await tick()
-    assert.deepEqual(posts, [{ target: 'codex', key: 'zotero:bbb', enabled: true }],
-      'injection names the variant key and writes no agent configuration')
+    findBy(allowed, (node) => node.props?.['data-mcp-mode'] === 'hub').props.onClick()
+    const hubAgain = render(settings.component, props)
+    assert.equal(findBy(hubAgain, (node) => node.props?.['data-mcp-overwrite'] === 'true'), undefined,
+      'hub mode has no overwrite switch')
+    assert.match(textOf(hubAgain), /Hub 运行中/, 'hub view stays intact after switching tabs')
 
     // A plugin reload keeps the old <style> tag; a render refreshes its text so
     // the new layout rules apply without a full page refresh.
@@ -1131,6 +1141,35 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
   globalThis.window = {
     fetch: async (url) => {
       const text = String(url)
+      if (text.includes('/api/backend-bridge/mcp/hub')) {
+        return {
+          ok: true,
+          json: async () => ({
+            hubUrl: 'http://127.0.0.1:43210/mcp/hub',
+            activeConnections: 1,
+            totalSharedTools: 2,
+            dshRegisteredTools: 2,
+            targets: [
+              { id: 'dsh', label: 'DSH', installed: true, applicable: true },
+              { id: 'codex', label: 'Codex', installed: true, applicable: true },
+              { id: 'claude', label: 'Claude Code', installed: false, applicable: false },
+            ],
+            servers: [
+              {
+                key: 'zotero:aaa',
+                id: 'zotero',
+                hash: 'aaa',
+                isCustom: false,
+                type: 'stdio',
+                summary: 'uvx',
+                sources: [{ target: 'codex', enabled: true }],
+                config: { enabled: true, targets: ['dsh'], disabledTools: [], mode: 'hub', takeoverSource: false },
+                runtime: { status: 'connected', toolCount: 2, tools: [{ name: 'search', description: '' }], latencyMs: 12, error: null },
+              },
+            ],
+          }),
+        }
+      }
       if (text.includes('/api/backend-bridge/mcp')) return { ok: true, json: async () => mcpPayload }
       if (text.includes('/agents')) return { ok: true, json: async () => agentsPayload }
       return { ok: true, json: async () => quotaPayload }
@@ -1149,6 +1188,7 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     render(settings.component, props)
     await tick()
     findBy(render(settings.component, props), (node) => node.props?.['data-settings-tab'] === 'mcp').props.onClick()
+    findBy(render(settings.component, props), (node) => node.props?.['data-mcp-mode'] === 'write').props.onClick()
     const page = render(settings.component, props)
     assert.deepEqual(collect(page, 'data-mcp-row').map((node) => node.props['data-mcp-row']),
       ['alpha:aaa', 'beta:bbb', 'gamma:ccc'], 'servers start in backend order')
@@ -1780,6 +1820,35 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
         }
         return { ok: true, json: async () => ({ ok: false, error: 'timed out after 12000ms' }) }
       }
+      if (text.includes('/api/backend-bridge/mcp/hub')) {
+        return {
+          ok: true,
+          json: async () => ({
+            hubUrl: 'http://127.0.0.1:43210/mcp/hub',
+            activeConnections: 1,
+            totalSharedTools: 2,
+            dshRegisteredTools: 2,
+            targets: [
+              { id: 'dsh', label: 'DSH', installed: true, applicable: true },
+              { id: 'codex', label: 'Codex', installed: true, applicable: true },
+              { id: 'claude', label: 'Claude Code', installed: false, applicable: false },
+            ],
+            servers: [
+              {
+                key: 'zotero:aaa',
+                id: 'zotero',
+                hash: 'aaa',
+                isCustom: false,
+                type: 'stdio',
+                summary: 'uvx',
+                sources: [{ target: 'codex', enabled: true }],
+                config: { enabled: true, targets: ['dsh'], disabledTools: [], mode: 'hub', takeoverSource: false },
+                runtime: { status: 'connected', toolCount: 2, tools: [{ name: 'search', description: '' }], latencyMs: 12, error: null },
+              },
+            ],
+          }),
+        }
+      }
       if (text.includes('/api/backend-bridge/mcp')) return { ok: true, json: async () => mcpPayload }
       if (text.includes('/api/backend-bridge/providers')) {
         return {
@@ -1804,6 +1873,7 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     render(settings.component, props)
     await tick()
     findBy(render(settings.component, props), (node) => node.props?.['data-settings-tab'] === 'mcp').props.onClick()
+    findBy(render(settings.component, props), (node) => node.props?.['data-mcp-mode'] === 'write').props.onClick()
     render(settings.component, props)
     await tick()
     render(settings.component, props)
@@ -1850,14 +1920,8 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     assert.equal(findBy(current, (node) => node.props?.['data-mcp-tools-panel'] === 'anysearch'), undefined,
       'pressing the arrow again collapses the tools')
 
-    // Checkboxes are targets. In inject mode DSH is source-only and never shown
-    // as a target; switching to write mode makes DSH a writable target.
-    assert.equal(findBy(current, (node) => node.props?.['data-mcp-toggle']?.endsWith(':dsh')), undefined,
-      'DSH is not an injection checkbox target')
-    assert.deepEqual(collect(current, 'data-mcp-targets-label').map((node) => textOf(node)), Array(5).fill('Inject into'))
-    assert.match(textOf(findBy(current, (node) => node.props?.['data-mcp-scope-hint'] === 'inject')), /DSH itself is never an injection target/)
-    findBy(current, (node) => node.props?.['data-mcp-mode'] === 'write').props.onClick()
-    const writePage = render(settings.component, props)
+    // Write mode lists DSH as a writable target for DSH-sourced and other servers.
+    const writePage = current
     assert.ok(findBy(writePage, (node) => node.props?.['data-mcp-toggle'] === 'paper-search-mcp:1111:dsh'),
       'write mode lists DSH as a target for DSH-sourced and other servers')
     assert.ok(findBy(writePage, (node) => node.props?.['data-mcp-toggle'] === 'paper-search-mcp:1111:codex'))

@@ -525,6 +525,18 @@ const verify = (label, chunks) => {
   await adapter.dispose()
 }
 
+// Orchestration-delivered `agent-message` turns must run on the real conversation thread (not side).
+{
+  const delegated = [
+    { role: 'user', source: { kind: 'agent-message', form: 'delegate', summary: 'task' }, content: [{ type: 'text', text: '协调 3 个助手' }] },
+  ]
+  check('agent-message counts as a real user turn on Codex', hasUserTurn(delegated) === true)
+  check('agent-message text is extracted as turn input on Codex', lastUserText(delegated) === '协调 3 个助手')
+  check('time-context notice stays excluded as a side request', hasUserTurn([
+    { role: 'user', source: { kind: 'time-context' }, content: [{ type: 'text', text: 'Time sampled' }] },
+  ]) === false)
+}
+
 if (failures > 0) {
   console.error(`\n${failures} check(s) failed`)
   process.exit(1)

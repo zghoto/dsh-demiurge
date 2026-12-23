@@ -12,6 +12,16 @@ const WSG_ROLES = [
 
 const WSG_ROLE_LABELS = Object.fromEntries(WSG_ROLES)
 
+function wsgPickRoleRoute(routingPolicy, role) {
+  if (!routingPolicy || typeof routingPolicy !== 'object') return null
+  const isCustom = (r) => Boolean(r && ((r.provider && r.provider !== 'dsh') || r.model || r.reasoningEffort))
+  if (isCustom(routingPolicy[role])) return routingPolicy[role]
+  if (['implementer', 'researcher', 'tester'].includes(role) && isCustom(routingPolicy.worker)) {
+    return routingPolicy.worker
+  }
+  return routingPolicy[role] || null
+}
+
 /** Always-opens-downward role dropdown so it never clips against the window top edge. */
 function WsgRoleDropdown({ value, onChange }) {
   const [open, setOpen] = useState(false)
@@ -263,13 +273,7 @@ export function WsgCrossProjectModal({ projects, currentWorkspaceId, onClose, on
 
 export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, defaultUpstreamId, defaultRole = 'general', defaultPos = null, routingPolicy, modelDirectories, refSessionId, onClose, onCreate }) {
   const agentCatalog = useWsgAgentCatalog(modelDirectories, refSessionId)
-  const initialSlot = routingPolicy
-    ? (defaultRole === 'decision'
-      ? routingPolicy.decision
-      : defaultRole === 'reviewer'
-        ? routingPolicy.reviewer
-        : (['implementer', 'researcher', 'tester'].includes(defaultRole) ? routingPolicy.worker : null))
-    : null
+  const initialSlot = wsgPickRoleRoute(routingPolicy, defaultRole)
   const [title, setTitle] = useState('')
   const [prompt, setPrompt] = useState('')
   const [targetWorkspaceId, setTargetWorkspaceId] = useState(currentWorkspaceId || '')
@@ -280,10 +284,11 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
   const [fanOut, setFanOut] = useState(false)
   const [provider, setProvider] = useState(initialSlot?.provider || 'dsh')
   const [model, setModel] = useState(initialSlot?.model || '')
+  const [reasoningEffort, setReasoningEffort] = useState(initialSlot?.reasoningEffort || '')
   const routeTouchedRef = useRef(false)
   const [fanOutRows, setFanOutRows] = useState(() => [
-    { id: 1, provider: 'dsh', model: '' },
-    { id: 2, provider: nativeProviderId || 'codex-native', model: '' },
+    { id: 1, provider: 'dsh', model: '', reasoningEffort: '' },
+    { id: 2, provider: nativeProviderId || 'codex-native', model: '', reasoningEffort: '' },
   ])
   const fanOutSeqRef = useRef(3)
   const [upstreamId, setUpstreamId] = useState(defaultUpstreamId || '')
@@ -325,7 +330,8 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
         ? fanOutRows.map((row) => {
           const prov = String(row.provider || 'dsh').trim() || 'dsh'
           const mdl = String(row.model || '').trim() || null
-          return { provider: prov, model: mdl, isolation, label: labelForRoute(prov, mdl) }
+          const eff = String(row.reasoningEffort || '').trim() || null
+          return { provider: prov, model: mdl, reasoningEffort: eff, isolation, label: labelForRoute(prov, mdl) }
         })
         : null
       await onCreate({
@@ -334,6 +340,7 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
         prompt: prompt.trim(),
         provider: String(provider || 'dsh').trim() || 'dsh',
         model: String(model || '').trim() || null,
+        reasoningEffort: String(reasoningEffort || '').trim() || null,
         role,
         startClosedLoop: role === 'decision' && !fanOut && startClosedLoop,
         maxRounds: Math.max(1, Math.min(6, Number(maxRounds) || 3)),
@@ -384,14 +391,11 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
               const nextRole = e.target.value
               setRole(nextRole)
               if (!routeTouchedRef.current && routingPolicy) {
-                const slot = nextRole === 'decision'
-                  ? routingPolicy.decision
-                  : nextRole === 'reviewer'
-                    ? routingPolicy.reviewer
-                    : (['implementer', 'researcher', 'tester'].includes(nextRole) ? routingPolicy.worker : null)
+                const slot = wsgPickRoleRoute(routingPolicy, nextRole)
                 if (slot) {
                   setProvider(slot.provider || 'dsh')
                   setModel(slot.model || '')
+                  setReasoningEffort(slot.reasoningEffort || '')
                 }
               }
             },
@@ -473,6 +477,7 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
               catalog: agentCatalog,
               provider: row.provider,
               model: row.model,
+              reasoningEffort: row.reasoningEffort || '',
               layout: 'compact',
               disabled: busy,
               onChange: (next) => updateFanOutRow(row.id, next),
@@ -491,12 +496,14 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
           catalog: agentCatalog,
           provider,
           model,
+          reasoningEffort,
           layout: 'labeled',
           disabled: busy,
           onChange: (next) => {
             routeTouchedRef.current = true
             setProvider(next.provider)
             setModel(next.model)
+            setReasoningEffort(next.reasoningEffort || '')
           },
         }),
       err ? h('div', { style: { color: '#dc2626', fontSize: '12px' } }, err) : null,
@@ -510,23 +517,147 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
   )
 }
 
-export function WsgRoutingPolicyModal({ policy, modelDirectories, refSessionId, onClose, onSave }) {
+function WsgPlaybookEditorPane({ store, filePath, compact = false }) {
+  const [content, setContent] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const [obsidianUri, setObsidianUri] = useState(null)
+  const [statusMsg, setStatusMsg] = useState('')
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    if (!store?.readPlaybook || !filePath) return undefined
+    let cancelled = false
+    setLoading(true)
+    setErr('')
+    setStatusMsg('')
+    setDirty(false)
+    store.readPlaybook(filePath)
+      .then((res) => {
+        if (cancelled) return
+        setContent(res?.file?.content ?? '')
+        setObsidianUri(res?.obsidianUri ?? null)
+      })
+      .catch((e) => {
+        if (!cancelled) setErr(String(e?.message ?? e))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [store, filePath])
+
+  const handleSave = async () => {
+    if (!store?.savePlaybook || !filePath) return
+    setSaving(true)
+    setErr('')
+    setStatusMsg('')
+    try {
+      await store.savePlaybook(filePath, content)
+      setDirty(false)
+      setStatusMsg('已保存到本地 .md 手册')
+    } catch (e) {
+      setErr(String(e?.message ?? e))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return h('div', {
+    style: {
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '8px',
+      flex: compact ? undefined : 1,
+      minHeight: compact ? '240px' : 0,
+      padding: compact ? 0 : '12px',
+      overflow: 'hidden',
+    },
+  },
+    h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+      h('span', { style: { fontSize: '11px', opacity: 0.72, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }, title: filePath }, filePath),
+      h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
+        obsidianUri ? h('a', {
+          href: obsidianUri,
+          className: 'dshwg-btn',
+          'data-size': 'xs',
+          style: { textDecoration: 'none' },
+        }, '在 Obsidian 打开') : null,
+        h('button', {
+          type: 'button',
+          className: 'dshwg-btn',
+          'data-size': 'xs',
+          'data-variant': 'primary',
+          disabled: saving || loading || !dirty,
+          onClick: handleSave,
+        }, saving ? '保存中…' : (dirty ? '保存手册' : '已保存')),
+      ),
+    ),
+    loading
+      ? h('div', { style: { fontSize: '12px', opacity: 0.7, padding: '12px 0' } }, '正在读取执行手册…')
+      : h('textarea', {
+        className: 'dshwg-textarea',
+        style: {
+          flex: 1,
+          minHeight: compact ? '210px' : '320px',
+          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+          fontSize: '12px',
+          lineHeight: 1.55,
+          resize: compact ? 'vertical' : 'none',
+        },
+        value: content,
+        disabled: saving,
+        onChange: (e) => { setContent(e.target.value); setDirty(true); setStatusMsg('') },
+      }),
+    statusMsg ? h('div', { style: { fontSize: '11.5px', color: 'var(--dsw-alias-state-success-primary, #16a34a)' } }, statusMsg) : null,
+    err ? h('div', { style: { fontSize: '11.5px', color: 'var(--dsw-alias-state-error-primary, #dc2626)' } }, err) : null,
+  )
+}
+
+export function WsgRoutingPolicyModal({
+  policy,
+  playbookConfig,
+  playbookTarget,
+  projectMemoryStatus,
+  store,
+  modelDirectories,
+  refSessionId,
+  onClose,
+  onSave,
+}) {
   const agentCatalog = useWsgAgentCatalog(modelDirectories, refSessionId)
-  const [decision, setDecision] = useState(() => ({
-    provider: policy?.decision?.provider || 'dsh',
-    model: policy?.decision?.model || '',
-  }))
-  const [worker, setWorker] = useState(() => ({
-    provider: policy?.worker?.provider || 'dsh',
-    model: policy?.worker?.model || '',
-  }))
-  const [reviewer, setReviewer] = useState(() => ({
-    provider: policy?.reviewer?.provider || 'dsh',
-    model: policy?.reviewer?.model || '',
-  }))
+  const slotOf = (r) => {
+    const picked = wsgPickRoleRoute(policy, r)
+    return {
+      provider: picked?.provider || 'dsh',
+      model: picked?.model || '',
+      reasoningEffort: picked?.reasoningEffort || '',
+    }
+  }
+  const [decision, setDecision] = useState(() => slotOf('decision'))
+  const [architect, setArchitect] = useState(() => slotOf('architect'))
+  const [implementer, setImplementer] = useState(() => slotOf('implementer'))
+  const [researcher, setResearcher] = useState(() => slotOf('researcher'))
+  const [tester, setTester] = useState(() => slotOf('tester'))
+  const [reviewer, setReviewer] = useState(() => slotOf('reviewer'))
+  const [general, setGeneral] = useState(() => slotOf('general'))
   const [maxAutoNodes, setMaxAutoNodes] = useState(() => Number(policy?.maxAutoNodes) || 5)
+  const [reviewPolicy, setReviewPolicy] = useState(() => policy?.reviewPolicy || 'lead_direct')
+  const [autoReviewScaleThreshold, setAutoReviewScaleThreshold] = useState(() => Number(policy?.autoReviewScaleThreshold) || 3)
+  const [pbMode, setPbMode] = useState(() => playbookConfig?.mode || 'inherit')
+  const [pbCustomDir, setPbCustomDir] = useState(() => playbookConfig?.customDir || '')
+  const [pbVaultPath, setPbVaultPath] = useState(() => playbookConfig?.obsidianVaultPath || '')
+  const [pbSubdir, setPbSubdir] = useState(() => playbookConfig?.obsidianSubdir || 'Demiurge')
+  const [pbMigrate, setPbMigrate] = useState(true)
+  const [memStatus, setMemStatus] = useState(() => projectMemoryStatus || null)
+  const [editingDocKind, setEditingDocKind] = useState(null) // 'memory' | 'agents' | null
+  const [editingDocText, setEditingDocText] = useState('')
+  const [docBusy, setDocBusy] = useState(false)
+  const [obsidianInfo, setObsidianInfo] = useState(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [infoMsg, setInfoMsg] = useState('')
 
   useEffect(() => {
     const onKeyDown = (e) => { if (e.key === 'Escape' && !busy) onClose() }
@@ -534,16 +665,48 @@ export function WsgRoutingPolicyModal({ policy, modelDirectories, refSessionId, 
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [busy, onClose])
 
+  useEffect(() => {
+    if (!store?.detectObsidian) return undefined
+    let cancelled = false
+    store.detectObsidian().then((res) => { if (!cancelled) setObsidianInfo(res) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [store])
+
   const submit = async () => {
     setBusy(true)
     setErr('')
+    setInfoMsg('')
     try {
-      await onSave({
-        decision: { provider: decision.provider || 'dsh', model: decision.model || null },
-        worker: { provider: worker.provider || 'dsh', model: worker.model || null },
-        reviewer: { provider: reviewer.provider || 'dsh', model: reviewer.model || null },
-        maxAutoNodes: Math.max(1, Math.min(12, Math.round(Number(maxAutoNodes) || 5))),
+      const cleanSlot = (s) => ({
+        provider: s?.provider || 'dsh',
+        model: s?.model || null,
+        reasoningEffort: s?.reasoningEffort || null,
       })
+      await onSave({
+        decision: cleanSlot(decision),
+        architect: cleanSlot(architect),
+        implementer: cleanSlot(implementer),
+        researcher: cleanSlot(researcher),
+        tester: cleanSlot(tester),
+        worker: cleanSlot(implementer),
+        reviewer: cleanSlot(reviewer),
+        general: cleanSlot(general),
+        maxAutoNodes: Math.max(1, Math.min(12, Math.round(Number(maxAutoNodes) || 5))),
+        reviewPolicy,
+        autoReviewScaleThreshold: Math.max(2, Math.min(8, Math.round(Number(autoReviewScaleThreshold) || 3))),
+      })
+      if (store?.updatePlaybookConfig) {
+        const res = await store.updatePlaybookConfig({
+          mode: pbMode,
+          customDir: pbCustomDir.trim() || null,
+          obsidianVaultPath: pbVaultPath.trim() || null,
+          obsidianSubdir: pbSubdir.trim() || 'Demiurge',
+          obsidianCompatFormat: pbMode === 'obsidian' ? true : null,
+        }, { migrate: pbMigrate, removeSource: false })
+        if (res?.migration?.migrated > 0) {
+          setInfoMsg(`已迁移 ${res.migration.migrated} 个手册文件（原文件已保留备份）`)
+        }
+      }
       onClose()
     } catch (e) {
       setErr(String(e?.message ?? e))
@@ -552,59 +715,206 @@ export function WsgRoutingPolicyModal({ policy, modelDirectories, refSessionId, 
     }
   }
 
+  const handleOpenDir = async () => {
+    if (!store?.openPlaybookDir) return
+    setErr('')
+    setInfoMsg('')
+    try {
+      const res = await store.openPlaybookDir()
+      setInfoMsg(`已打开目录：${res?.rootDir || ''}`)
+    } catch (e) {
+      setErr(String(e?.message ?? e))
+    }
+  }
+
+  const handleInitMemory = async () => {
+    if (!store?.memoryAction) return
+    setDocBusy(true)
+    setErr('')
+    setInfoMsg('')
+    try {
+      const res = await store.memoryAction({ action: 'init' })
+      if (res?.status) setMemStatus(res.status)
+      const count = res?.created?.length ?? 0
+      setInfoMsg(count > 0 ? `已在项目根目录初始化 ${count} 个文件（已有文件未覆盖）` : '项目根目录已存在 PROJECT_MEMORY.md 与 AGENTS.md')
+    } catch (e) {
+      setErr(String(e?.message ?? e))
+    } finally {
+      setDocBusy(false)
+    }
+  }
+
+  const handleOpenDocEditor = async (kind) => {
+    if (!store?.memoryAction) return
+    if (editingDocKind === kind) { setEditingDocKind(null); return }
+    setDocBusy(true)
+    setErr('')
+    try {
+      const res = await store.memoryAction({ action: 'read', kind })
+      setEditingDocKind(kind)
+      setEditingDocText(res?.doc?.content ?? '')
+    } catch (e) {
+      setErr(String(e?.message ?? e))
+    } finally {
+      setDocBusy(false)
+    }
+  }
+
+  const handleSaveDocEditor = async () => {
+    if (!store?.memoryAction || !editingDocKind) return
+    setDocBusy(true)
+    setErr('')
+    setInfoMsg('')
+    try {
+      const res = await store.memoryAction({ action: 'save', kind: editingDocKind, content: editingDocText })
+      if (res?.status) setMemStatus(res.status)
+      setInfoMsg(`已保存到项目根目录 ${editingDocKind === 'agents' ? 'AGENTS.md' : 'PROJECT_MEMORY.md'}`)
+    } catch (e) {
+      setErr(String(e?.message ?? e))
+    } finally {
+      setDocBusy(false)
+    }
+  }
+
+  const currentRootDir = playbookTarget?.rootDir || ''
+  const obsidianOpenUri = currentRootDir ? `obsidian://open?path=${encodeURIComponent(currentRootDir)}` : null
+
   return h('div', { className: 'dshwg-modal-backdrop', role: 'dialog', 'aria-modal': 'true', onClick: () => { if (!busy) onClose() } },
-    h('div', { className: 'dshwg-modal', style: { width: 'min(540px, 95%)' }, onClick: (e) => e.stopPropagation() },
+    h('div', { className: 'dshwg-modal', style: { width: 'min(580px, 95%)', maxHeight: '90vh', overflow: 'auto' }, onClick: (e) => e.stopPropagation() },
       h('div', { className: 'dshwg-modal-head' },
-        h('h3', null, '角色默认路由策略（成本分层）'),
+        h('h3', null, '路由策略与手册位置设置'),
         h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', disabled: busy, onClick: onClose }, '关闭'),
       ),
       h('div', { style: { fontSize: '12px', lineHeight: 1.5, opacity: 0.78 } },
-        '配置后，主决策在「审批建点」或「全自动」模式提交规划时，若未单独指定模型，将自动按此分层套用（推荐：主决策/审查用强模型，执行节点用高性价比小模型）。',
+        '配置后，主决策在「审批建点」或「全自动」模式提交规划时，将自动按此分层套用模型、审查策略与 Markdown 执行手册保存位置。',
       ),
-      h('div', { className: 'dshwg-field' },
-        h('label', { style: { fontWeight: 600 } }, '主决策节点默认（建议强模型）'),
-        h(WsgAgentModelSelect, { catalog: agentCatalog, provider: decision.provider, model: decision.model, layout: 'compact', disabled: busy, onChange: setDecision }),
-      ),
-      h('div', { className: 'dshwg-field' },
-        h('label', { style: { fontWeight: 600 } }, '执行节点默认（实现/调研/测试，建议小模型）'),
-        h(WsgAgentModelSelect, { catalog: agentCatalog, provider: worker.provider, model: worker.model, layout: 'compact', disabled: busy, onChange: setWorker }),
-      ),
-      h('div', { className: 'dshwg-field' },
-        h('label', { style: { fontWeight: 600 } }, '审查节点默认（建议强模型）'),
-        h(WsgAgentModelSelect, { catalog: agentCatalog, provider: reviewer.provider, model: reviewer.model, layout: 'compact', disabled: busy, onChange: setReviewer }),
-      ),
-      h('div', { className: 'dshwg-field' },
-        h('label', null, '全自动单次建点安全上限（超出则降级为画布草稿逐个审批）'),
-        h('input', {
-          type: 'number',
-          min: 1,
-          max: 12,
-          className: 'dshwg-input',
-          style: { width: '120px' },
-          value: maxAutoNodes,
+      [
+        ['主决策节点（建议强模型）', decision, setDecision],
+        ['架构节点（建议强模型）', architect, setArchitect],
+        ['实现节点（建议快/小模型）', implementer, setImplementer],
+        ['调研节点（建议快/小模型）', researcher, setResearcher],
+        ['测试节点（建议快/小模型）', tester, setTester],
+        ['审查节点（建议强模型）', reviewer, setReviewer],
+        ['通用节点（默认兜底）', general, setGeneral],
+      ].map(([label, state, setter]) => h('div', { key: label, className: 'dshwg-field' },
+        h('label', { style: { fontWeight: 600 } }, label),
+        h(WsgAgentModelSelect, {
+          catalog: agentCatalog,
+          provider: state.provider,
+          model: state.model,
+          reasoningEffort: state.reasoningEffort,
+          layout: 'compact',
           disabled: busy,
-          onChange: (e) => setMaxAutoNodes(Number(e.target.value) || 5),
+          onChange: (next) => setter({
+            provider: next.provider || 'dsh',
+            model: next.model || '',
+            reasoningEffort: next.reasoningEffort || '',
+          }),
         }),
+      )),
+      h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
+        h('div', { className: 'dshwg-field', style: { flex: 2, minWidth: '180px' } },
+          h('label', { style: { fontWeight: 600 } }, '审查策略'),
+          h('select', { className: 'dshwg-input', value: reviewPolicy, disabled: busy, onChange: (e) => setReviewPolicy(e.target.value) },
+            h('option', { value: 'lead_direct' }, '主决策直接统一验收（省钱推荐）'),
+            h('option', { value: 'auto_by_scale' }, '按规模自动启用独立审查'),
+            h('option', { value: 'always_reviewer' }, '始终启用独立审查节点'),
+          ),
+        ),
+        reviewPolicy === 'auto_by_scale' ? h('div', { className: 'dshwg-field', style: { flex: 1, minWidth: '110px' } },
+          h('label', null, '触发阈值'),
+          h('input', { type: 'number', min: 2, max: 8, className: 'dshwg-input', value: autoReviewScaleThreshold, disabled: busy, onChange: (e) => setAutoReviewScaleThreshold(Number(e.target.value) || 3) }),
+        ) : null,
+        h('div', { className: 'dshwg-field', style: { flex: 1, minWidth: '110px' } },
+          h('label', null, '自动建点上限'),
+          h('input', { type: 'number', min: 1, max: 12, className: 'dshwg-input', value: maxAutoNodes, disabled: busy, onChange: (e) => setMaxAutoNodes(Number(e.target.value) || 5) }),
+        ),
       ),
+      h('div', { style: { borderTop: '1px solid var(--border-subtle, rgba(128,128,128,0.2))', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' } },
+        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+          h('label', { style: { fontWeight: 600, fontSize: '12.5px' } }, '本项目 Markdown 手册保存位置'),
+          h('div', { style: { display: 'inline-flex', gap: '6px' } },
+            currentRootDir ? h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', disabled: busy, onClick: handleOpenDir }, '打开目录') : null,
+            obsidianInfo?.installed && obsidianOpenUri ? h('a', { href: obsidianOpenUri, className: 'dshwg-btn', 'data-size': 'xs', style: { textDecoration: 'none' } }, '在 Obsidian 打开') : null,
+          ),
+        ),
+        h('select', { className: 'dshwg-input', value: pbMode, disabled: busy, onChange: (e) => setPbMode(e.target.value) },
+          h('option', { value: 'inherit' }, '跟随全局设置（默认）'),
+          h('option', { value: 'workspace' }, '本项目内（.demiurge/orchestration）'),
+          h('option', { value: 'obsidian' }, obsidianInfo?.installed ? '指定 Obsidian Vault' : '指定 Obsidian Vault（未检测到本机安装）'),
+          h('option', { value: 'custom' }, '自定义绝对路径'),
+        ),
+        pbMode === 'custom' ? h('input', {
+          className: 'dshwg-input',
+          placeholder: '输入项目手册保存的绝对路径…',
+          value: pbCustomDir,
+          disabled: busy,
+          onChange: (e) => setPbCustomDir(e.target.value),
+        }) : null,
+        pbMode === 'obsidian' ? h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+          obsidianInfo?.vaults?.length > 0
+            ? h('select', { className: 'dshwg-input', style: { flex: 2, minWidth: '180px' }, value: pbVaultPath, disabled: busy, onChange: (e) => setPbVaultPath(e.target.value) },
+              h('option', { value: '' }, '选择 Vault…'),
+              obsidianInfo.vaults.map((v) => h('option', { key: v.id || v.path, value: v.path }, `${v.name} — ${v.path}`)))
+            : h('input', { className: 'dshwg-input', style: { flex: 2, minWidth: '180px' }, placeholder: '填入 Obsidian Vault 路径', value: pbVaultPath, disabled: busy, onChange: (e) => setPbVaultPath(e.target.value) }),
+          h('input', { className: 'dshwg-input', style: { flex: 1, minWidth: '110px' }, placeholder: '子目录', value: pbSubdir, disabled: busy, onChange: (e) => setPbSubdir(e.target.value) }),
+        ) : null,
+        h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', cursor: 'pointer' } },
+          h('input', { type: 'checkbox', checked: pbMigrate, disabled: busy, onChange: (e) => setPbMigrate(e.target.checked) }),
+          h('span', null, '切换保存位置时自动迁移已有手册（保留原文件备份）'),
+        ),
+        currentRootDir ? h('div', { style: { fontSize: '11px', opacity: 0.7, wordBreak: 'break-all' } }, `当前生效目录：${currentRootDir}`) : null,
+      ),
+      h('div', { style: { borderTop: '1px solid var(--border-subtle, rgba(128,128,128,0.2))', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' } },
+        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+          h('label', { style: { fontWeight: 600, fontSize: '12.5px' } }, '项目根目录记忆与 AGENTS.md（所有智能体可见）'),
+          h('div', { style: { display: 'inline-flex', gap: '6px', flexWrap: 'wrap' } },
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', disabled: busy || docBusy, onClick: handleInitMemory }, '一键初始化缺失文件'),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-active': editingDocKind === 'memory' ? 'true' : 'false', disabled: busy || docBusy, onClick: () => handleOpenDocEditor('memory') }, '编辑 PROJECT_MEMORY.md'),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-active': editingDocKind === 'agents' ? 'true' : 'false', disabled: busy || docBusy, onClick: () => handleOpenDocEditor('agents') }, '编辑 AGENTS.md'),
+          ),
+        ),
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', fontSize: '11.5px', opacity: 0.8 } },
+          h('span', { className: 'dshwg-pill', 'data-tone': memStatus?.memory?.exists ? 'ok' : undefined }, `PROJECT_MEMORY.md：${memStatus?.memory?.exists ? '已就绪' : '未创建'}`),
+          h('span', { className: 'dshwg-pill', 'data-tone': memStatus?.agents?.exists ? 'ok' : undefined }, `AGENTS.md：${memStatus?.agents?.exists ? '已就绪' : '未创建'}`),
+        ),
+        editingDocKind ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+          h('textarea', {
+            className: 'dshwg-textarea',
+            style: { minHeight: '160px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace', fontSize: '12px', lineHeight: 1.5 },
+            value: editingDocText,
+            disabled: docBusy,
+            onChange: (e) => setEditingDocText(e.target.value),
+          }),
+          h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '6px' } },
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', disabled: docBusy, onClick: () => setEditingDocKind(null) }, '收起'),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-variant': 'primary', disabled: docBusy, onClick: handleSaveDocEditor }, docBusy ? '保存中…' : `保存 ${editingDocKind === 'agents' ? 'AGENTS.md' : 'PROJECT_MEMORY.md'}`),
+          ),
+        ) : null,
+      ),
+      infoMsg ? h('div', { style: { color: '#16a34a', fontSize: '12px' } }, infoMsg) : null,
       err ? h('div', { style: { color: '#dc2626', fontSize: '12px' } }, err) : null,
       h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px' } },
         h('button', { type: 'button', className: 'dshwg-btn', disabled: busy, onClick: onClose }, '取消'),
-        h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', disabled: busy, onClick: submit }, busy ? '保存中…' : '保存策略'),
+        h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', disabled: busy, onClick: submit }, busy ? '保存中…' : '保存设置'),
       ),
     ),
   )
 }
 
-function WsgPlannedNodeEditor({ node, modelDirectories, refSessionId, panelWidth, onClose, onSave, onApprove, onReject }) {
+function WsgPlannedNodeEditor({ node, store, initialTab = 'config', modelDirectories, refSessionId, panelWidth, onClose, onSave, onApprove, onReject }) {
   const agentCatalog = useWsgAgentCatalog(modelDirectories, refSessionId)
   const isReviewer = node.role === 'reviewer' || node.tempId === 'REV'
+  const [viewTab, setViewTab] = useState(() => (initialTab === 'playbook' && node.playbookPath ? 'playbook' : 'config'))
   const [title, setTitle] = useState(node.title || '')
   const [role, setRole] = useState(node.role || 'implementer')
   const [provider, setProvider] = useState(node.route?.providerId || node.provider || 'dsh')
   const [model, setModel] = useState(node.route?.model || node.model || '')
+  const [reasoningEffort, setReasoningEffort] = useState(node.route?.reasoningEffort || '')
   const [isolation, setIsolation] = useState(node.isolation || 'shared')
   const [prompt, setPrompt] = useState(isReviewer ? (node.reviewCriteria || node.prompt || '') : (node.prompt || ''))
   const [contextMode, setContextMode] = useState(node.contextMode || (isReviewer ? 'full' : 'brief'))
+  const [startMode, setStartMode] = useState(node.startMode === 'wait_deps' ? 'wait_deps' : 'immediate')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
@@ -613,9 +923,11 @@ function WsgPlannedNodeEditor({ node, modelDirectories, refSessionId, panelWidth
     setRole(node.role || 'implementer')
     setProvider(node.route?.providerId || node.provider || 'dsh')
     setModel(node.route?.model || node.model || '')
+    setReasoningEffort(node.route?.reasoningEffort || '')
     setIsolation(node.isolation || 'shared')
     setPrompt(isReviewer ? (node.reviewCriteria || node.prompt || '') : (node.prompt || ''))
     setContextMode(node.contextMode || (isReviewer ? 'full' : 'brief'))
+    setStartMode(node.startMode === 'wait_deps' ? 'wait_deps' : 'immediate')
     setErr('')
   }, [node.id, node.updatedAt, isReviewer])
 
@@ -624,9 +936,11 @@ function WsgPlannedNodeEditor({ node, modelDirectories, refSessionId, panelWidth
     role: isReviewer ? 'reviewer' : role,
     provider: provider || 'dsh',
     model: model || null,
+    reasoningEffort: reasoningEffort || null,
     isolation: isReviewer ? 'shared' : isolation,
     ...(isReviewer ? { reviewCriteria: prompt.trim(), prompt: prompt.trim() } : { prompt: prompt.trim() }),
     contextMode,
+    ...(!isReviewer ? { startMode } : {}),
   })
 
   const handleSave = async () => {
@@ -665,6 +979,14 @@ function WsgPlannedNodeEditor({ node, modelDirectories, refSessionId, panelWidth
       ),
       h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: onClose }, '关闭'),
     ),
+    node.playbookPath ? h('div', { style: { display: 'flex', gap: '6px' } },
+      h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-active': viewTab === 'config' ? 'true' : 'false', onClick: () => setViewTab('config') }, '节点配置'),
+      h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-active': viewTab === 'playbook' ? 'true' : 'false', onClick: () => setViewTab('playbook') }, '📄 执行手册'),
+    ) : null,
+    viewTab === 'playbook' && node.playbookPath
+      ? h(WsgPlaybookEditorPane, { store, filePath: node.playbookPath, compact: true })
+      : null,
+    viewTab === 'config' ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
     h('div', { style: { fontSize: '11.5px', opacity: 0.78, lineHeight: 1.45 } },
       node.reuseNodeId
         ? '这是一个复用返工草稿节点：批准后将直接唤醒原真实会话继续修改，不新建会话。'
@@ -678,9 +1000,14 @@ function WsgPlannedNodeEditor({ node, modelDirectories, refSessionId, panelWidth
       catalog: agentCatalog,
       provider,
       model,
+      reasoningEffort,
       layout: 'labeled',
       disabled: busy,
-      onChange: (next) => { setProvider(next.provider); setModel(next.model) },
+      onChange: (next) => {
+        setProvider(next.provider)
+        setModel(next.model)
+        setReasoningEffort(next.reasoningEffort || '')
+      },
     }),
     !isReviewer ? h('div', { style: { display: 'flex', gap: '8px' } },
       h('div', { className: 'dshwg-field', style: { flex: 1 } },
@@ -699,12 +1026,21 @@ function WsgPlannedNodeEditor({ node, modelDirectories, refSessionId, panelWidth
         ),
       ),
     ) : null,
-    h('div', { className: 'dshwg-field' },
-      h('label', null, '上下文传递方式'),
-      h('select', { className: 'dshwg-input', value: contextMode, disabled: busy, onChange: (e) => setContextMode(e.target.value) },
-        h('option', { value: 'brief' }, '虚线 · 简介'),
-        h('option', { value: 'full' }, '实线 · 全文'),
+    h('div', { style: { display: 'flex', gap: '8px' } },
+      h('div', { className: 'dshwg-field', style: { flex: 1 } },
+        h('label', null, '上下文传递方式'),
+        h('select', { className: 'dshwg-input', value: contextMode, disabled: busy, onChange: (e) => setContextMode(e.target.value) },
+          h('option', { value: 'brief' }, '虚线 · 简介'),
+          h('option', { value: 'full' }, '实线 · 全文'),
+        ),
       ),
+      !isReviewer ? h('div', { className: 'dshwg-field', style: { flex: 1 } },
+        h('label', null, '启动顺序'),
+        h('select', { className: 'dshwg-input', value: startMode, disabled: busy, onChange: (e) => setStartMode(e.target.value) },
+          h('option', { value: 'immediate' }, '立即并行执行'),
+          h('option', { value: 'wait_deps' }, '等前置完成（串行）'),
+        ),
+      ) : null,
     ),
     h('div', { className: 'dshwg-field' },
       h('label', null, isReviewer ? '审查验收标准' : '任务指令'),
@@ -716,6 +1052,7 @@ function WsgPlannedNodeEditor({ node, modelDirectories, refSessionId, panelWidth
         onChange: (e) => setPrompt(e.target.value),
       }),
     ),
+    ) : null,
     err ? h('div', { style: { color: '#dc2626', fontSize: '12px' } }, err) : null,
     h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' } },
       h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', disabled: busy, onClick: handleApprove }, busy ? '启动中…' : (isReviewer ? '批准并挂接审查' : '批准并立即执行')),
@@ -728,6 +1065,8 @@ function WsgPlannedNodeEditor({ node, modelDirectories, refSessionId, panelWidth
 export function WsgInspector({
   node,
   edge,
+  store,
+  initialTab = 'chat',
   nodesById,
   resolveTitle,
   previewText,
@@ -762,10 +1101,12 @@ export function WsgInspector({
   const [quickPrompt, setQuickPrompt] = useState('')
   const [sendError, setSendError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [sessionTab, setSessionTab] = useState(() => (initialTab === 'playbook' && node?.playbookPath ? 'playbook' : 'chat'))
   useEffect(() => {
     setQuickPrompt('')
     setSendError('')
-  }, [node?.id])
+    setSessionTab(initialTab === 'playbook' && node?.playbookPath ? 'playbook' : 'chat')
+  }, [node?.id, initialTab])
   const titleOf = (n, fallback) => (n ? (resolveTitle ? resolveTitle(n) : (n.alias || n.title || fallback)) : fallback)
   const renderEndpoint = (n, fallback) => {
     const isExt = n?.kind === 'external-session'
@@ -858,6 +1199,7 @@ export function WsgInspector({
         h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', onClick: () => onSyncEdge(edge, false) }, '仅静默同步上下文 (inject)'),
         h('button', { type: 'button', className: 'dshwg-btn', onClick: () => onSyncEdge(edge, true) }, '同步并立即唤醒目标执行'),
         h('button', { type: 'button', className: 'dshwg-btn', onClick: () => onPreviewEdge(edge) }, '预览实际注入文本'),
+        edge.curveOffset ? h('button', { type: 'button', className: 'dshwg-btn', onClick: () => onUpdateEdge(edge, { curveOffset: null }) }, '重置线条弧度（恢复自动布局）') : null,
         h('button', { type: 'button', className: 'dshwg-btn', onClick: () => onDisconnectEdge(edge) }, '断开此连线'),
       ),
       previewText ? h('pre', { className: 'dshwg-pre' }, previewText) : null,
@@ -870,6 +1212,8 @@ export function WsgInspector({
     return h(WsgPlannedNodeEditor, {
       key: `plan-edit-${node.id}`,
       node,
+      store,
+      initialTab,
       modelDirectories,
       refSessionId,
       panelWidth,
@@ -927,17 +1271,12 @@ export function WsgInspector({
     'data-mode': 'session',
     style: Number.isFinite(panelWidth) ? { width: `${panelWidth}px` } : undefined,
   },
-    // Slim top header bar (no dropdown menus here so nothing gets clipped at top)
+    // Compact two-row header: Row 1 gives the title room + window actions; Row 2 holds metadata & role/policy selectors.
     h('div', { className: 'dshwg-inspector-head' },
-      h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' } },
+      h('div', { className: 'dshwg-inspector-head-row' },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flex: 1 } },
           h('span', { className: 'dshwg-dot', 'data-status': node.status || 'idle' }),
-          h('h4', { style: { margin: 0, fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: titleOf(node, node.id) }, titleOf(node, node.id)),
-          h('span', { className: 'dshwg-pill', 'data-tone': isExt ? 'ext' : 'ok', style: { flexShrink: 0 } }, isExt ? `跨项目 · ${node.sourceWorkspaceTitle || '其他项目'}` : '本项目'),
-          h(WsgRoleDropdown, {
-            value: roleKey,
-            onChange: (nextRole) => onUpdateNodeMeta(node, { role: nextRole }),
-          }),
+          h('h4', { style: { margin: 0, fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: titleOf(node, node.id) }, titleOf(node, node.id)),
         ),
         h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 } },
           h('button', {
@@ -971,22 +1310,47 @@ export function WsgInspector({
           h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-variant': 'ghost', onClick: onClose }, '关闭'),
         ),
       ),
+      h('div', { className: 'dshwg-inspector-meta-row' },
+        h('span', { className: 'dshwg-pill', 'data-tone': isExt ? 'ext' : 'ok', style: { flexShrink: 0 } }, isExt ? `跨项目 · ${node.sourceWorkspaceTitle || '其他项目'}` : '本项目'),
+        h(WsgRoleDropdown, {
+          value: roleKey,
+          onChange: (nextRole) => onUpdateNodeMeta(node, { role: nextRole }),
+        }),
+        (roleKey === 'decision' || roleKey === 'reviewer') ? h('select', {
+          className: 'dshwg-select',
+          style: { height: '24px', fontSize: '11px', padding: '0 22px 0 7px', width: 'auto', minWidth: '96px', maxWidth: '132px', flexShrink: 0 },
+          title: '多上游节点汇聚策略：控制收到几条上游交接后再唤醒本会话',
+          value: node.joinPolicy || 'on_all_upstream',
+          onChange: (e) => onUpdateNodeMeta(node, { joinPolicy: e.target.value }),
+        },
+        h('option', { value: 'on_all_upstream' }, '等全部上游'),
+        h('option', { value: 'on_any' }, '任一完成即醒'),
+        h('option', { value: 'manual' }, '仅手动触发'),
+        ) : null,
+        node.playbookPath ? h('div', { style: { display: 'inline-flex', gap: '3px', marginLeft: 'auto', flexShrink: 0 } },
+          h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-active': sessionTab === 'chat' ? 'true' : 'false', onClick: () => setSessionTab('chat') }, '实时对话'),
+          h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-active': sessionTab === 'playbook' ? 'true' : 'false', onClick: () => setSessionTab('playbook') }, '📄 手册'),
+        ) : null,
+      ),
     ),
-    // Center: 100% native host real-time conversation (includes native composer + UnifiedModelSelector!)
-    h('div', { className: 'dshwg-inspector-chat' },
-      canEmbedHostChat
-        ? h(WsgEmbeddedHostChat, {
-          key: `chat-${node.sessionId}`,
-          sessionId: node.sessionId,
-          getSessionsSvc,
-          sessionsSvc: activeSessionsSvc,
-          SessionProvider,
-          renderSlot,
-          childSlotName,
-          onFallback: fallbackComposer,
-        })
-        : fallbackComposer('当前宿主未提供嵌入式会话槽位，可点击上方「全屏」打开真实对话。'),
-    ),
+    // Center: either Markdown playbook editor or 100% native host real-time conversation
+    sessionTab === 'playbook' && node.playbookPath
+      ? h('div', { className: 'dshwg-inspector-chat', style: { display: 'flex', flexDirection: 'column', minHeight: 0 } },
+        h(WsgPlaybookEditorPane, { store, filePath: node.playbookPath }))
+      : h('div', { className: 'dshwg-inspector-chat' },
+        canEmbedHostChat
+          ? h(WsgEmbeddedHostChat, {
+            key: `chat-${node.sessionId}`,
+            sessionId: node.sessionId,
+            getSessionsSvc,
+            sessionsSvc: activeSessionsSvc,
+            SessionProvider,
+            renderSlot,
+            childSlotName,
+            onFallback: fallbackComposer,
+          })
+          : fallbackComposer('当前宿主未提供嵌入式会话槽位，可点击上方「全屏」打开真实对话。'),
+      ),
     // Only show bottom dock bar when falling back without native host composer.
     !canEmbedHostChat && node.sessionId && modelDirectories
       ? h('div', { className: 'dshwg-inspector-foot' },
@@ -1001,5 +1365,93 @@ export function WsgInspector({
         }),
       )
       : null,
+  )
+}
+
+function WsgQuickGuideModal({ onClose }) {
+  return h('div', { className: 'dshwg-modal-mask', onClick: onClose },
+    h('div', { className: 'dshwg-modal', style: { width: '620px' }, onClick: (e) => e.stopPropagation() },
+      h('div', { className: 'dshwg-modal-head' },
+        h('h3', null, '编排画布快速上手'),
+        h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: onClose }, '关闭'),
+      ),
+      h('div', { className: 'dshwg-guide-grid' },
+        h('div', { className: 'dshwg-guide-card' },
+          h('b', null, '1. 四向圆点：点一下加卡，拖一下连线'),
+          h('div', null, '卡片上下左右 4 个圆点不分进出口。鼠标指到任意圆点变「+」后：'),
+          h('div', null, '• 轻点：在对应方向直接新建并连线一张真实会话卡片'),
+          h('div', null, '• 按住拖拽：拉出连线接到任意其他卡片（系统自动选最优绕行路径）'),
+        ),
+        h('div', { className: 'dshwg-guide-card' },
+          h('b', null, '2. 连线颜色与电流方向'),
+          h('div', null, '连线上的箭头与流动电流表示数据流向（源 → 目标）：'),
+          h('div', null, '• 灰色虚线（┄ 简介）：传递摘要，省 token，点胶囊可切全文'),
+          h('div', null, '• 蓝色实线（━ 全文）：传递完整对话，可供下游深度审查'),
+          h('div', null, '• 橙色弧线（↺ 回流）：闭环回流主决策，全部执行完自动汇聚唤醒'),
+        ),
+        h('div', { className: 'dshwg-guide-card' },
+          h('b', null, '3. 三种编排模式怎么选'),
+          h('div', null, '• 手动：自己点圆点建好节点与模型，点「启动闭环」自动补全橙色回流线，主决策直接派发既有节点'),
+          h('div', null, '• 审批建点（推荐）：主决策自动拆解草稿卡片，逐个审核/改模型后批准启动'),
+          h('div', null, '• 全自动：主决策自动拆解、自动建真实会话并执行→审查→回流（受轮次上限保护）'),
+        ),
+        h('div', { className: 'dshwg-guide-card' },
+          h('b', null, '4. 画布操控与常用技巧'),
+          h('div', null, '• 鼠标滚轮：以指针为中心缩放画布（不再误滚）'),
+          h('div', null, '• 左键空白处 / 鼠标中键任意位置：按住拖动画布'),
+          h('div', null, '• 卡片内直接点角色或模型徽章可就地切换；单点卡片右侧展开原生对话'),
+          h('div', null, '• 左下角「适应画布」一键居中，顶栏「立即汇总回流审查」可随时手动触发审查'),
+        ),
+      ),
+      h('div', { style: { display: 'flex', justifyContent: 'flex-end' } },
+        h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', onClick: onClose }, '知道了'),
+      ),
+    ),
+  )
+}
+
+function WsgRemoveNodeModal({
+  node,
+  title,
+  supportsNativeArchive = true,
+  supportsNativeDelete = false,
+  busy = false,
+  onArchive,
+  onDelete,
+  onHideOnly,
+  onClose,
+}) {
+  return h('div', { className: 'dshwg-modal-mask', onClick: busy ? undefined : onClose },
+    h('div', { className: 'dshwg-modal', style: { width: '440px' }, onClick: (e) => e.stopPropagation() },
+      h('div', { className: 'dshwg-modal-head' },
+        h('h3', null, '处理已有记录的会话'),
+        h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', disabled: busy, onClick: onClose }, '关闭'),
+      ),
+      h('div', { style: { fontSize: '12.5px', lineHeight: 1.6, color: 'var(--dsw-alias-label-secondary, #475569)' } },
+        h('div', null, '「', h('b', { style: { color: 'var(--dsw-alias-label-primary, inherit)' } }, title || node?.title || '未命名会话'), '」已有历史对话记录，请选择处理方式：'),
+        !supportsNativeDelete
+          ? h('div', { style: { marginTop: '8px', fontSize: '11.5px', opacity: 0.85, padding: '7px 10px', borderRadius: '8px', background: 'var(--dsw-alias-bg-layer-2, rgba(127,127,127,.06))' } },
+            '说明：当前版本 DSH 宿主原生仅开放「归档会话」接口，暂未提供单会话物理删除 API；归档后会从左侧列表与画布同步隐藏，并可在 DSH「已归档」中随时恢复。')
+          : null,
+      ),
+      h('div', { style: { display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '8px' } },
+        h('button', { type: 'button', className: 'dshwg-btn', disabled: busy, onClick: onClose }, '取消'),
+        h('button', { type: 'button', className: 'dshwg-btn', disabled: busy, onClick: onHideOnly }, '仅从画布移除'),
+        supportsNativeDelete ? h('button', {
+          type: 'button',
+          className: 'dshwg-btn',
+          'data-variant': 'danger',
+          disabled: busy,
+          onClick: onDelete,
+        }, busy ? '处理中…' : '彻底删除') : null,
+        supportsNativeArchive ? h('button', {
+          type: 'button',
+          className: 'dshwg-btn',
+          'data-variant': 'primary',
+          disabled: busy,
+          onClick: onArchive,
+        }, busy ? '归档中…' : '归档此会话') : null,
+      ),
+    ),
   )
 }

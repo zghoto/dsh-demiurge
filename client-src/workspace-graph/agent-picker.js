@@ -14,9 +14,42 @@ function wsgOrderModels(provider, models, modelOrders) {
   return [...models].sort((a, b) => (rank.get(a.id) ?? order.length) - (rank.get(b.id) ?? order.length))
 }
 
+function wsgEffortsOf(model) {
+  if (!model || typeof model !== 'object') return []
+  const raw = Array.isArray(model.reasoning?.efforts) && model.reasoning.efforts.length > 0
+    ? model.reasoning.efforts
+    : (Array.isArray(model.reasoningEfforts) ? model.reasoningEfforts : [])
+  return raw
+    .map((entry) => {
+      if (typeof entry === 'string') return { id: entry, name: entry }
+      if (entry && typeof entry === 'object' && entry.id) return { id: String(entry.id), name: String(entry.name || entry.id) }
+      return null
+    })
+    .filter(Boolean)
+}
+
+function wsgMapModelMeta(model) {
+  const efforts = wsgEffortsOf(model)
+  const defaultEffort = typeof model?.reasoning?.defaultEffort === 'string' && model.reasoning.defaultEffort
+    ? model.reasoning.defaultEffort
+    : null
+  return {
+    id: model.id,
+    name: model.name || model.id,
+    reasoningEfforts: efforts,
+    defaultEffort,
+  }
+}
+
+function wsgMergeEfforts(primary, fallback) {
+  const a = wsgEffortsOf(primary)
+  if (a.length > 0) return a
+  return wsgEffortsOf(fallback)
+}
+
 /**
  * Subscribe to the registered agent providers (DSH host + Codex native + ACP agents)
- * and their enabled/ordered models.
+ * and their enabled/ordered models (including reasoning effort options).
  */
 export function useWsgAgentCatalog(modelDirectories, refSessionId) {
   const agentList = useSyncExternalStore(subscribeAgents, () => agents, () => null)
@@ -55,15 +88,25 @@ export function useWsgAgentCatalog(modelDirectories, refSessionId) {
     const rawNativeSource = dirGroups.length > 0 ? dirGroups : (Array.isArray(backendNativeGroups) ? backendNativeGroups : [])
     const nativeGroups = rawNativeSource
       .filter((g) => g?.id && !externalIds.has(g.id))
-      .map((g) => ({
-        id: g.id,
-        name: g.name || g.id,
-        models: wsgOrderModels(
-          g.id,
-          (g.models ?? []).filter((m) => m?.id && !isDisabled(g.id, m.id)).map((m) => ({ id: m.id, name: m.name || m.id })),
-          modelOrders,
-        ),
-      }))
+      .map((g) => {
+        const backendGroup = (Array.isArray(backendNativeGroups) ? backendNativeGroups : []).find((bg) => bg?.id === g.id)
+        return {
+          id: g.id,
+          name: g.name || g.id,
+          models: wsgOrderModels(
+            g.id,
+            (g.models ?? [])
+              .filter((m) => m?.id && !isDisabled(g.id, m.id))
+              .map((m) => {
+                const bgModel = backendGroup?.models?.find((bm) => bm?.id === m.id)
+                const base = wsgMapModelMeta(m)
+                const efforts = wsgMergeEfforts(m, bgModel)
+                return { ...base, reasoningEfforts: efforts, defaultEffort: base.defaultEffort || bgModel?.reasoning?.defaultEffort || null }
+              }),
+            modelOrders,
+          ),
+        }
+      })
       .filter((g) => g.models.length > 0)
 
     const nativeProviderSet = new Set(nativeGroups.map((g) => g.id))
@@ -73,7 +116,14 @@ export function useWsgAgentCatalog(modelDirectories, refSessionId) {
       const sourceModels = (agent.models?.length ? agent.models : (dirMatch?.models ?? []))
       const filtered = wsgOrderModels(
         agent.provider,
-        sourceModels.filter((m) => m?.id && !isDisabled(agent.provider, m.id)).map((m) => ({ id: m.id, name: m.name || m.id })),
+        sourceModels
+          .filter((m) => m?.id && !isDisabled(agent.provider, m.id))
+          .map((m) => {
+            const dirModel = dirMatch?.models?.find((dm) => dm?.id === m.id)
+            const base = wsgMapModelMeta(m)
+            const efforts = wsgMergeEfforts(m, dirModel)
+            return { ...base, reasoningEfforts: efforts, defaultEffort: base.defaultEffort || dirModel?.reasoning?.defaultEffort || null }
+          }),
         modelOrders,
       )
       return {
@@ -98,6 +148,8 @@ export function useWsgAgentCatalog(modelDirectories, refSessionId) {
           rawModel: m.id,
           groupName: g.name,
           name: m.name,
+          reasoningEfforts: m.reasoningEfforts,
+          defaultEffort: m.defaultEffort,
         }))),
       },
       ...externalAgents,
@@ -113,20 +165,24 @@ export function useWsgAgentCatalog(modelDirectories, refSessionId) {
 }
 
 /**
- * Cascading Agent Provider + Model dropdown pair.
+ * Cascading Agent Provider + Model (+ Reasoning Effort) dropdown group.
  *
  * Props:
  *   - catalog: result of `useWsgAgentCatalog(...)`
  *   - provider: current provider id ('dsh' | native provider id like 'xing' | external agent id like 'codex-native')
  *   - model: current model id (or '' / null)
- *   - onChange: ({ provider, model }) => void
- *   - layout: 'labeled' (two `.dshwg-field` columns) | 'compact' (inline `.dshwg-select` pair)
+ *   - reasoningEffort: current reasoning effort id (or '' / null)
+ *   - showEffort: boolean (default true; only renders when the active model exposes efforts)
+ *   - onChange: ({ provider, model, reasoningEffort }) => void
+ *   - layout: 'labeled' (`.dshwg-field` columns) | 'compact' (inline `.dshwg-select` group)
  *   - disabled: boolean
  */
 export function WsgAgentModelSelect({
   catalog,
   provider,
   model,
+  reasoningEffort = '',
+  showEffort = true,
   onChange,
   layout = 'labeled',
   disabled = false,
@@ -135,6 +191,7 @@ export function WsgAgentModelSelect({
   const nativeProviderSet = catalog?.nativeProviderSet ?? new Set()
   const rawProvider = String(provider || 'dsh').trim() || 'dsh'
   const rawModel = String(model || '').trim()
+  const rawEffort = String(reasoningEffort || '').trim()
 
   // Resolve which top-level Agent Provider option is selected.
   const isNativeSubProvider = rawProvider !== 'dsh' && nativeProviderSet.has(rawProvider)
@@ -147,6 +204,18 @@ export function WsgAgentModelSelect({
     ? (isNativeSubProvider && rawModel ? `${rawProvider}::${rawModel}` : '')
     : rawModel
 
+  // Resolve active model metadata for reasoning efforts.
+  const activeModelMeta = isDshSelected
+    ? (matchedAgent?.nativeGroups ?? [])
+      .find((g) => g.id === rawProvider)?.models
+      ?.find((m) => m.id === rawModel) || null
+    : ((matchedAgent?.models ?? []).find((m) => m.id === rawModel)
+      || (!rawModel ? (matchedAgent?.models?.[0] ?? null) : null))
+
+  const effortOptions = showEffort ? (activeModelMeta?.reasoningEfforts ?? []) : []
+  const defaultEffort = activeModelMeta?.defaultEffort || ''
+  const validEffortValue = effortOptions.some((e) => e.id === rawEffort) ? rawEffort : ''
+
   // Detect if current value is not in the active model options (preserve custom/legacy value safely).
   const hasCurrentModelOption = !selectedModelValue || (
     isDshSelected
@@ -156,29 +225,40 @@ export function WsgAgentModelSelect({
 
   const handleAgentChange = (nextKey) => {
     if (nextKey === 'dsh') {
-      onChange({ provider: 'dsh', model: '' })
+      onChange({ provider: 'dsh', model: '', reasoningEffort: '' })
       return
     }
     const target = providers.find((p) => p.key === nextKey)
-    const firstModel = target?.models?.[0]?.id ?? ''
-    onChange({ provider: nextKey, model: firstModel })
+    const firstModel = target?.models?.[0] ?? null
+    const nextEffort = firstModel?.defaultEffort || ''
+    onChange({ provider: nextKey, model: firstModel?.id ?? '', reasoningEffort: nextEffort })
   }
 
   const handleModelChange = (nextVal) => {
     if (isDshSelected) {
       if (!nextVal) {
-        onChange({ provider: 'dsh', model: '' })
+        onChange({ provider: 'dsh', model: '', reasoningEffort: '' })
         return
       }
       const sep = nextVal.indexOf('::')
       if (sep > 0) {
-        onChange({ provider: nextVal.slice(0, sep), model: nextVal.slice(sep + 2) })
+        const nextProv = nextVal.slice(0, sep)
+        const nextMod = nextVal.slice(sep + 2)
+        const mMeta = (matchedAgent?.nativeGroups ?? []).find((g) => g.id === nextProv)?.models?.find((m) => m.id === nextMod)
+        const keepEffort = mMeta?.reasoningEfforts?.some((e) => e.id === rawEffort) ? rawEffort : (mMeta?.defaultEffort || '')
+        onChange({ provider: nextProv, model: nextMod, reasoningEffort: keepEffort })
       } else {
-        onChange({ provider: 'dsh', model: nextVal })
+        onChange({ provider: 'dsh', model: nextVal, reasoningEffort: '' })
       }
       return
     }
-    onChange({ provider: selectedAgentKey, model: nextVal })
+    const mMeta = (matchedAgent?.models ?? []).find((m) => m.id === nextVal)
+    const keepEffort = mMeta?.reasoningEfforts?.some((e) => e.id === rawEffort) ? rawEffort : (mMeta?.defaultEffort || '')
+    onChange({ provider: selectedAgentKey, model: nextVal, reasoningEffort: keepEffort })
+  }
+
+  const handleEffortChange = (nextEffort) => {
+    onChange({ provider: rawProvider, model: rawModel, reasoningEffort: nextEffort })
   }
 
   const selectClass = layout === 'compact' ? 'dshwg-select' : 'dshwg-input'
@@ -222,21 +302,41 @@ export function WsgAgentModelSelect({
   !hasCurrentModelOption ? h('option', { value: selectedModelValue }, isDshSelected ? `${rawProvider} · ${rawModel}` : rawModel) : null,
   )
 
+  const effortSelect = effortOptions.length > 0
+    ? h('select', {
+      className: selectClass,
+      style: layout === 'compact' ? { width: '92px', flexShrink: 0, height: '26px', maxWidth: 'none' } : undefined,
+      value: validEffortValue,
+      disabled,
+      'aria-label': '思考强度',
+      title: '思考强度',
+      onChange: (e) => handleEffortChange(e.target.value),
+    },
+    h('option', { key: '__default__', value: '' }, defaultEffort ? `默认 (${defaultEffort})` : '跟随默认'),
+    effortOptions.map((ef) => h('option', { key: ef.id, value: ef.id }, ef.name || ef.id)),
+    )
+    : null
+
   if (layout === 'compact') {
     return h('div', { style: { display: 'flex', gap: '6px', flex: 1, minWidth: 0 } },
       agentSelect,
       modelSelect,
+      effortSelect,
     )
   }
 
   return h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-    h('div', { className: 'dshwg-field', style: { flex: 1, minWidth: '140px' } },
+    h('div', { className: 'dshwg-field', style: { flex: 1.2, minWidth: '130px' } },
       h('label', null, '智能体提供方'),
       agentSelect,
     ),
-    h('div', { className: 'dshwg-field', style: { flex: 1, minWidth: '140px' } },
+    h('div', { className: 'dshwg-field', style: { flex: 1.2, minWidth: '130px' } },
       h('label', null, '模型'),
       modelSelect,
     ),
+    effortSelect ? h('div', { className: 'dshwg-field', style: { flex: 0.9, minWidth: '104px' } },
+      h('label', null, '思考强度'),
+      effortSelect,
+    ) : null,
   )
 }

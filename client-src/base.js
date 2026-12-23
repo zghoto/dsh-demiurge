@@ -223,6 +223,66 @@ window.__ModuleLoader__.load({
       'mcp.title': 'MCP configuration',
       'mcp.hint': 'Every server lists every target below it. A ticked target has this server written into its own native configuration. Servers sharing a name are collapsed; expand one to choose which source definition to use.',
       'tabs.mcp': 'MCP',
+      'tabs.orchestration': 'Orchestration & Preferences',
+      'orch.title': 'Orchestration & Preferences',
+      'orch.hint': 'Configure Markdown playbooks, optional Obsidian integration, closed-loop defaults, single-session handoff quality, and process safeguards. Changes apply live without restarting DSH.',
+      'orch.playbookTitle': 'Markdown Playbooks & Obsidian (Plugin-managed by default)',
+      'orch.autoGeneratePlaybook': 'Auto-generate .md playbooks when proposing plans',
+      'orch.storageMode': 'Default storage location',
+      'orch.modeWorkspace': 'Plugin-managed · Inside each project',
+      'orch.modeCustom': 'Plugin-managed · Unified custom folder',
+      'orch.modeObsidian': 'Obsidian Vault (Optional)',
+      'orch.relativeDir': 'Project-relative directory',
+      'orch.baseDir': 'Unified custom base directory',
+      'orch.obsidianDetect': 'Detect local Obsidian',
+      'orch.obsidianDetecting': 'Detecting…',
+      'orch.obsidianNotFound': 'Obsidian not detected. Using plugin-managed Markdown inside each project.',
+      'orch.obsidianFound': 'Obsidian detected ({count} vaults found)',
+      'orch.obsidianVault': 'Obsidian Vault',
+      'orch.obsidianSubdir': 'Subdirectory inside Vault',
+      'orch.obsidianCompat': 'Write Obsidian-compatible syntax (YAML frontmatter + [[wikilinks]])',
+      'orch.autoMigratePlaybooks': 'Auto-migrate existing playbooks when changing default location (keeps original backup)',
+      'orch.defaultsTitle': 'Canvas Orchestration Global Defaults',
+      'orch.defaultMode': 'Default automation mode',
+      'orch.defaultReviewPolicy': 'Default review policy',
+      'orch.reviewLeadDirect': 'Lead decision reviews directly (recommended, saves tokens)',
+      'orch.reviewAutoScale': 'Auto enable separate reviewer by scale',
+      'orch.reviewAlways': 'Always enable separate reviewer',
+      'orch.reviewThreshold': 'Auto-review threshold (workers)',
+      'orch.defaultMaxRounds': 'Default max feedback rounds',
+      'orch.defaultMaxAutoNodes': 'Max auto-created nodes per plan',
+      'orch.defaultIsolation': 'Default directory isolation',
+      'orch.autoNudgeLimit': 'Auto-nudge retries on missed handoff',
+      'orch.defaultRouting': 'Default role model tiers',
+      'orch.roleDecision': 'Decision (strong)',
+      'orch.roleArchitect': 'Architect (strong)',
+      'orch.roleImplementer': 'Implementer (fast)',
+      'orch.roleResearcher': 'Researcher (fast)',
+      'orch.roleTester': 'Tester (fast)',
+      'orch.roleReviewer': 'Reviewer (strong)',
+      'orch.roleGeneral': 'General (fallback)',
+      'orch.roleWorker': 'Worker (fast/small)',
+      'orch.handoffTitle': 'Single-Session Multi-Agent Switching',
+      'orch.handoffTokenCap': 'Handoff token cap',
+      'orch.handoffByteCap': 'Handoff byte cap',
+      'orch.handoffByteCapAuto': 'Auto-scale byte cap with token cap (6 bytes/token for CJK safety)',
+      'orch.handoffStateSnapshot': 'Include compact state anchor (touched files / commands / todos / live Git)',
+      'orch.forwardDynamicSystem': 'Forward dynamic host system context (rules / canvas roles)',
+      'orch.handoffIncludeProjectMemory': 'Inject project root PROJECT_MEMORY.md summary on switch',
+      'orch.memoryTitle': 'Project Memory & AGENTS.md Governance',
+      'orch.projectMemoryEnabled': 'Enable project memory (PROJECT_MEMORY.md at project root + sessions/)',
+      'orch.memoryAutoCapture': 'Auto-capture session changes across project',
+      'orch.memoryCaptureChanges': 'Turns with file/command changes or handoffs (recommended)',
+      'orch.memoryCaptureAll': 'Every conversation turn',
+      'orch.memoryCaptureOff': 'Off',
+      'orch.useAgentsMdRules': 'Use project root AGENTS.md rules to govern all agents',
+      'orch.liveSteer': 'Live steer into running ACP turns',
+      'orch.accountAccess': 'Read and show account quota badges',
+      'orch.perfTitle': 'Performance, Idle Recycle & Timeout Guards',
+      'orch.acpIdleShutdown': 'ACP idle auto-shutdown',
+      'orch.turnTimeout': 'Single turn timeout',
+      'orch.idleTimeout': 'Streaming idle timeout',
+      'orch.hostHeapGuard': 'Host heap guard threshold (MB, 0 to disable)',
       'mcp.overwrite': 'Allow overwriting same-name configuration',
       'mcp.overwriteHint': 'A same-name conflict stays locked until this is enabled.',
       'mcp.refresh': 'Refresh',
@@ -480,6 +540,66 @@ window.__ModuleLoader__.load({
       'mcp.title': 'MCP 配置',
       'mcp.hint': '每个服务器下方列出所有目标；勾选即把该服务器写入对应目标的原生配置。同名服务器默认折叠，展开后选择要使用的来源定义。',
       'tabs.mcp': 'MCP',
+      'tabs.orchestration': '编排与偏好',
+      'orch.title': '编排与偏好设置',
+      'orch.hint': '统一管理 Markdown 执行手册（默认插件自带、Obsidian 可选）、闭环编排默认策略、单会话切换质量与性能保护阈值；保存即热生效，无需重启 DSH。',
+      'orch.playbookTitle': 'Markdown 执行手册与 Obsidian 管理（默认插件自带）',
+      'orch.autoGeneratePlaybook': '规划拆解时自动落盘 .md 执行手册',
+      'orch.storageMode': '默认保存位置',
+      'orch.modeWorkspace': '插件管理 · 项目内目录（默认）',
+      'orch.modeCustom': '插件管理 · 统一自定义目录',
+      'orch.modeObsidian': 'Obsidian Vault 管理（可选）',
+      'orch.relativeDir': '项目内相对目录',
+      'orch.baseDir': '全局自定义根目录（绝对路径）',
+      'orch.obsidianDetect': '检测本机 Obsidian',
+      'orch.obsidianDetecting': '正在检测…',
+      'orch.obsidianNotFound': '未检测到 Obsidian，当前由插件自带 Markdown 管理。',
+      'orch.obsidianFound': '已检测到本机 Obsidian（发现 {count} 个 Vault）',
+      'orch.obsidianVault': '选择 Obsidian Vault',
+      'orch.obsidianSubdir': 'Vault 内归档子目录',
+      'orch.obsidianCompat': '写入 Obsidian 兼容语法（YAML frontmatter + [[双向链接]]）',
+      'orch.autoMigratePlaybooks': '更换默认保存位置时自动迁移已有手册（保留原文件备份）',
+      'orch.defaultsTitle': '编排画布全局默认策略（各项目可单独覆盖）',
+      'orch.defaultMode': '新项目默认编排模式',
+      'orch.defaultReviewPolicy': '默认审查策略',
+      'orch.reviewLeadDirect': '主决策直接统一验收（省钱推荐）',
+      'orch.reviewAutoScale': '按规模自动启用独立审查',
+      'orch.reviewAlways': '始终启用独立审查节点',
+      'orch.reviewThreshold': '自动审查触发节点数阈值',
+      'orch.defaultMaxRounds': '闭环默认最大回流轮次',
+      'orch.defaultMaxAutoNodes': '全自动单次建点安全上限',
+      'orch.defaultIsolation': '新建执行节点默认目录隔离',
+      'orch.autoNudgeLimit': '忘调交接工具自动轻提醒次数',
+      'orch.defaultRouting': '全局角色默认路由分层',
+      'orch.roleDecision': '主决策（强）',
+      'orch.roleArchitect': '架构（强）',
+      'orch.roleImplementer': '实现（快）',
+      'orch.roleResearcher': '调研（快）',
+      'orch.roleTester': '测试（快）',
+      'orch.roleReviewer': '审查（强）',
+      'orch.roleGeneral': '通用（兜底）',
+      'orch.roleWorker': '执行（快/小模型）',
+      'orch.handoffTitle': '单会话多智能体切换质量',
+      'orch.handoffTokenCap': '历史交接 Token 上限',
+      'orch.handoffByteCap': '历史交接字节上限',
+      'orch.handoffByteCapAuto': '字节上限随 Token 档位自动联动（按 6 字节/token 防中文提前截断）',
+      'orch.handoffStateSnapshot': '切换时附带紧凑状态锚点（已改文件 / 最近命令 / 待办 / 实时 Git 状态）',
+      'orch.forwardDynamicSystem': '切至 Codex / ACP 时增量透传宿主动态系统指令',
+      'orch.handoffIncludeProjectMemory': '单会话切换时自动附带项目根目录 PROJECT_MEMORY.md 摘要',
+      'orch.memoryTitle': '项目记忆与 AGENTS.md 规则约束（放项目根目录，所有智能体可见）',
+      'orch.projectMemoryEnabled': '启用项目内记忆（根目录 PROJECT_MEMORY.md + 手册目录 sessions/ 流水）',
+      'orch.memoryAutoCapture': '自动捕获项目内全会话改动流水',
+      'orch.memoryCaptureChanges': '仅记录有文件/命令改动或交接的轮次（推荐）',
+      'orch.memoryCaptureAll': '记录项目内所有对话轮次',
+      'orch.memoryCaptureOff': '关闭自动捕获',
+      'orch.useAgentsMdRules': '使用项目根目录 AGENTS.md 文件约束规则',
+      'orch.liveSteer': '运行中实时插话（ACP）',
+      'orch.accountAccess': '读取并显示外部智能体剩余配额',
+      'orch.perfTitle': '性能、进程回收与超时保护',
+      'orch.acpIdleShutdown': '外部 ACP 闲置自动回收时间',
+      'orch.turnTimeout': '单轮执行超时上限',
+      'orch.idleTimeout': '流式无响应空闲超时',
+      'orch.hostHeapGuard': '宿主内存保护阈值 MB（填 0 关闭）',
       'mcp.overwrite': '允许覆盖同名配置',
       'mcp.overwriteHint': '同名冲突默认锁定，开启后才能覆盖。',
       'mcp.refresh': '刷新',
@@ -651,7 +771,15 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 .dshbb-mcpToolsPanel{display:flex;flex-wrap:wrap;gap:5px;max-height:240px;overflow:auto;box-sizing:border-box;width:100%;padding:6px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1)}
 .dshbb-mcpToolChip{display:inline-flex;align-items:center;max-width:100%;padding:2px 7px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-settings-card-fill);color:var(--dsw-alias-label-secondary);font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:11px;line-height:16px;overflow-wrap:anywhere;word-break:break-word}
 .dshbb-mcpToolNote{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
-.dshbb-mcpSource{display:inline-flex;align-items:center;padding:1px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:999px;background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}`
+.dshbb-mcpSource{display:inline-flex;align-items:center;padding:1px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:999px;background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.dshbb-labelRow{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+.dshbb-helpBtn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:15px;height:15px;padding:0;border:.5px solid var(--dsw-alias-border-l3);border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-tertiary);font-size:10px;font-weight:700;line-height:1;cursor:pointer;transition:background .12s,color .12s,border-color .12s}
+@media (hover:hover){.dshbb-helpBtn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-state-business-primary)}}
+.dshbb-helpBtn[aria-expanded=true]{background:var(--dsw-alias-state-business-primary);color:#fff;border-color:var(--dsw-alias-state-business-primary)}
+.dshbb-helpPop{margin-top:4px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.55;display:flex;flex-direction:column;gap:4px}
+.dshbb-helpPopHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.dshbb-helpTip{color:var(--dsw-alias-label-tertiary);font-size:11.5px}
+.dshbb-helpClose{flex:none;padding:0 4px;border:none;background:none;color:var(--dsw-alias-label-tertiary);font-size:13px;line-height:1;cursor:pointer}`
     const ensureStyle = () => {
       const head = typeof document === 'undefined' ? null : document.head
       if (!head) return
@@ -1917,6 +2045,11 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const subscribeForm = useCallback((listener) => form.subscribe(listener), [form])
       const getFormSnap = useCallback(() => form.getSnapshot(), [form])
       const snapshot = useSyncExternalStore(subscribeForm, getFormSnap, getFormSnap)
+      const catalogAgents = useSyncExternalStore(subscribeAgents, () => agents, () => null)
+      const catalogNativeGroups = useSyncExternalStore(subscribeAgents, () => nativeCatalogGroups, () => [])
+      useEffect(() => {
+        void loadAgents()
+      }, [])
       const [draft, setDraft] = useState([])
       const [codex, setCodex] = useState(emptyCodex)
       const [selected, setSelected] = useState(CODEX_PROVIDER)
@@ -1938,6 +2071,94 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const [modelRequested, setModelRequested] = useState({})
       const [openSections, setOpenSections] = useState({})
       const [modelDraft, setModelDraft] = useState({})
+      const prefsOf = (raw) => {
+        const src = raw && typeof raw === 'object' ? raw : {}
+        const boolOr = (v, fb) => (typeof v === 'boolean' ? v : fb)
+        const numOr = (v, fb, lo, hi) => {
+          const n = Number(v)
+          if (!Number.isFinite(n)) return fb
+          return Math.max(lo, Math.min(hi, Math.round(n)))
+        }
+        const routeOf = (r, fallback) => {
+          const srcSlot = (r && typeof r === 'object' && ((r.provider && r.provider !== 'dsh') || r.model || r.reasoningEffort))
+            ? r
+            : (fallback && typeof fallback === 'object' ? fallback : r)
+          return {
+            provider: typeof srcSlot?.provider === 'string' && srcSlot.provider.trim() ? srcSlot.provider.trim() : 'dsh',
+            model: typeof srcSlot?.model === 'string' && srcSlot.model.trim() ? srcSlot.model.trim() : '',
+            reasoningEffort: typeof srcSlot?.reasoningEffort === 'string' && srcSlot.reasoningEffort.trim() ? srcSlot.reasoningEffort.trim() : '',
+          }
+        }
+        const rp = src.defaultRoutingPolicy && typeof src.defaultRoutingPolicy === 'object' ? src.defaultRoutingPolicy : {}
+        const workerFallback = rp.worker
+        return {
+          autoGeneratePlaybook: boolOr(src.autoGeneratePlaybook, true),
+          playbookStorageMode: ['workspace', 'custom', 'obsidian'].includes(src.playbookStorageMode) ? src.playbookStorageMode : 'workspace',
+          playbookRelativeDir: typeof src.playbookRelativeDir === 'string' && src.playbookRelativeDir.trim() ? src.playbookRelativeDir : '.demiurge/orchestration',
+          playbookBaseDir: typeof src.playbookBaseDir === 'string' ? src.playbookBaseDir : '',
+          obsidianVaultPath: typeof src.obsidianVaultPath === 'string' ? src.obsidianVaultPath : '',
+          obsidianSubdir: typeof src.obsidianSubdir === 'string' && src.obsidianSubdir.trim() ? src.obsidianSubdir : 'Demiurge',
+          obsidianCompatFormat: boolOr(src.obsidianCompatFormat, false),
+          defaultAutomationMode: ['manual', 'semi_auto', 'full_auto'].includes(src.defaultAutomationMode) ? src.defaultAutomationMode : 'semi_auto',
+          defaultReviewPolicy: ['lead_direct', 'auto_by_scale', 'always_reviewer'].includes(src.defaultReviewPolicy) ? src.defaultReviewPolicy : 'lead_direct',
+          autoReviewScaleThreshold: numOr(src.autoReviewScaleThreshold, 3, 2, 8),
+          defaultRoutingPolicy: {
+            decision: routeOf(rp.decision),
+            architect: routeOf(rp.architect),
+            implementer: routeOf(rp.implementer, workerFallback),
+            researcher: routeOf(rp.researcher, workerFallback),
+            tester: routeOf(rp.tester, workerFallback),
+            reviewer: routeOf(rp.reviewer),
+            general: routeOf(rp.general),
+            worker: routeOf(rp.implementer, workerFallback),
+          },
+          defaultMaxRounds: numOr(src.defaultMaxRounds, 3, 1, 10),
+          defaultMaxAutoNodes: numOr(src.defaultMaxAutoNodes, 5, 1, 12),
+          defaultIsolation: src.defaultIsolation === 'worktree' ? 'worktree' : 'shared',
+          autoNudgeLimit: numOr(src.autoNudgeLimit, 1, 0, 2),
+          handoffTokenCap: numOr(src.handoffTokenCap, 32000, 1000, 200000),
+          handoffByteCapAuto: boolOr(src.handoffByteCapAuto, true),
+          handoffByteCap: (() => {
+            const tc = numOr(src.handoffTokenCap, 32000, 1000, 200000)
+            const auto = boolOr(src.handoffByteCapAuto, true)
+            const bc = numOr(src.handoffByteCap, tc * 6, 4000, 1200000)
+            return auto ? Math.max(bc, tc * 6) : bc
+          })(),
+          handoffStateSnapshot: boolOr(src.handoffStateSnapshot, true),
+          forwardDynamicSystemPrompt: boolOr(src.forwardDynamicSystemPrompt, true),
+          handoffIncludeProjectMemory: boolOr(src.handoffIncludeProjectMemory, true),
+          projectMemoryEnabled: boolOr(src.projectMemoryEnabled, true),
+          memoryAutoCapture: ['changes_only', 'all_turns', 'off'].includes(src.memoryAutoCapture) ? src.memoryAutoCapture : 'changes_only',
+          useAgentsMdRules: boolOr(src.useAgentsMdRules, true),
+          liveSteer: boolOr(src.liveSteer, true),
+          accountAccess: boolOr(src.accountAccess, true),
+          acpIdleShutdownMs: numOr(src.acpIdleShutdownMs, 600000, 0, 86400000),
+          turnTimeoutMs: numOr(src.turnTimeoutMs, 600000, 30000, 3600000),
+          idleTimeoutMs: numOr(src.idleTimeoutMs, 120000, 15000, 1800000),
+          hostHeapGuardMb: numOr(src.hostHeapGuardMb, 3072, 0, 65536),
+        }
+      }
+      const [prefs, setPrefs] = useState(() => prefsOf(snapshot.value))
+      const [prefsEdited, setPrefsEdited] = useState(false)
+      const [autoMigratePlaybooks, setAutoMigratePlaybooks] = useState(true)
+      const [migrateStatus, setMigrateStatus] = useState('')
+      const [openHelpKey, setOpenHelpKey] = useState(null)
+      const [obsidianInfo, setObsidianInfo] = useState(null)
+      const [obsidianLoading, setObsidianLoading] = useState(false)
+      const updatePref = (key, value) => {
+        setPrefsEdited(true)
+        mark(() => setPrefs((cur) => ({ ...cur, [key]: value })))
+      }
+      const detectObsidianNow = () => {
+        setObsidianLoading(true)
+        window.fetch('/api/backend-bridge/obsidian-detect', { cache: 'no-store', credentials: 'same-origin' })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((info) => {
+            if (info) setObsidianInfo(info)
+          })
+          .catch(() => {})
+          .finally(() => setObsidianLoading(false))
+      }
       const [graphMaxParallel, setGraphMaxParallel] = useState(() => {
         const raw = Number(snapshot.value?.graphMaxParallel)
         return Number.isFinite(raw) ? Math.max(1, Math.min(8, Math.round(raw))) : 3
@@ -1956,7 +2177,49 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const [mcpError, setMcpError] = useState('')
       // 'write' puts a server into an agent's own configuration; 'inject' hands it
       // to the agent's sessions instead and leaves that file alone.
-      const [mcpMode, setMcpMode] = useState('inject')
+      const [mcpMode, setMcpMode] = useState('hub')
+      const [hubStatus, setHubStatus] = useState(null)
+      const [hubError, setHubError] = useState('')
+      const [hubBusyKey, setHubBusyKey] = useState('')
+      const [hubExpanded, setHubExpanded] = useState({})
+      const [hubShowAdd, setHubShowAdd] = useState(false)
+      const [hubShowHidden, setHubShowHidden] = useState(false)
+      const [hubAddDraft, setHubAddDraft] = useState({ id: '', type: 'stdio', command: '', args: '', url: '' })
+      const loadHubStatus = useCallback(async () => {
+        try {
+          const res = await window.fetch('/api/backend-bridge/mcp/hub', { cache: 'no-store', credentials: 'same-origin' })
+          const payload = await res.json().catch(() => null)
+          if (!res.ok) throw new Error(payload?.error || `HTTP ${res.status}`)
+          setHubStatus(payload)
+          setHubError('')
+        } catch (err) {
+          setHubError(err?.message ?? String(err))
+        }
+      }, [])
+      useEffect(() => {
+        if (tab === 'mcp') void loadHubStatus()
+      }, [tab, loadHubStatus])
+      const hubPost = useCallback(async (path, body, busyKey = '__global__') => {
+        setHubBusyKey(busyKey)
+        setHubError('')
+        try {
+          const res = await window.fetch(path, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify(body),
+          })
+          const payload = await res.json().catch(() => null)
+          if (payload?.status) setHubStatus(payload.status)
+          if (!res.ok) throw new Error(payload?.error || `HTTP ${res.status}`)
+          await loadHubStatus()
+          return payload
+        } catch (err) {
+          setHubError(err?.message ?? String(err))
+        } finally {
+          setHubBusyKey('')
+        }
+      }, [loadHubStatus])
       // Same-name variants start collapsed; the key is the MCP server id.
       const [mcpOpen, setMcpOpen] = useState({})
       const [mcpOrder, setMcpOrder] = useState([])
@@ -1979,6 +2242,8 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         const rawParallel = Number(snapshot.value?.graphMaxParallel)
         setGraphMaxParallel(Number.isFinite(rawParallel) ? Math.max(1, Math.min(8, Math.round(rawParallel))) : 3)
         setGraphParallelEdited(false)
+        setPrefs(prefsOf(snapshot.value))
+        setPrefsEdited(false)
         setEffortsTextDraft({})
         setAgentTextDraft({})
         setDraftRevision(snapshot.revision)
@@ -2835,13 +3100,93 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           ...(graphParallelEdited || snapshot.value?.graphMaxParallel !== undefined
             ? [{ op: 'set', path: ['graphMaxParallel'], value: Math.max(1, Math.min(8, Math.round(Number(graphMaxParallel) || 3))) }]
             : []),
+          ...(prefsEdited ? [
+            { op: 'set', path: ['autoGeneratePlaybook'], value: prefs.autoGeneratePlaybook },
+            { op: 'set', path: ['playbookStorageMode'], value: prefs.playbookStorageMode },
+            { op: 'set', path: ['playbookRelativeDir'], value: prefs.playbookRelativeDir.trim() || '.demiurge/orchestration' },
+            { op: 'set', path: ['playbookBaseDir'], value: prefs.playbookBaseDir.trim() || null },
+            { op: 'set', path: ['obsidianVaultPath'], value: prefs.obsidianVaultPath.trim() || null },
+            { op: 'set', path: ['obsidianSubdir'], value: prefs.obsidianSubdir.trim() || 'Demiurge' },
+            { op: 'set', path: ['obsidianCompatFormat'], value: prefs.obsidianCompatFormat },
+            { op: 'set', path: ['defaultAutomationMode'], value: prefs.defaultAutomationMode },
+            { op: 'set', path: ['defaultReviewPolicy'], value: prefs.defaultReviewPolicy },
+            { op: 'set', path: ['autoReviewScaleThreshold'], value: prefs.autoReviewScaleThreshold },
+            { op: 'set', path: ['defaultRoutingPolicy'], value: (() => {
+              const pack = (s) => ({
+                provider: s?.provider || 'dsh',
+                model: (s?.model || '').trim() || null,
+                reasoningEffort: (s?.reasoningEffort || '').trim() || null,
+              })
+              const rp = prefs.defaultRoutingPolicy || {}
+              return {
+                decision: pack(rp.decision),
+                architect: pack(rp.architect),
+                implementer: pack(rp.implementer),
+                researcher: pack(rp.researcher),
+                tester: pack(rp.tester),
+                reviewer: pack(rp.reviewer),
+                general: pack(rp.general),
+                worker: pack(rp.implementer),
+              }
+            })() },
+            { op: 'set', path: ['defaultMaxRounds'], value: prefs.defaultMaxRounds },
+            { op: 'set', path: ['defaultMaxAutoNodes'], value: prefs.defaultMaxAutoNodes },
+            { op: 'set', path: ['defaultIsolation'], value: prefs.defaultIsolation },
+            { op: 'set', path: ['autoNudgeLimit'], value: prefs.autoNudgeLimit },
+            { op: 'set', path: ['handoffTokenCap'], value: prefs.handoffTokenCap },
+            { op: 'set', path: ['handoffByteCapAuto'], value: prefs.handoffByteCapAuto },
+            { op: 'set', path: ['handoffByteCap'], value: prefs.handoffByteCapAuto ? Math.max(prefs.handoffByteCap, prefs.handoffTokenCap * 6) : prefs.handoffByteCap },
+            { op: 'set', path: ['handoffStateSnapshot'], value: prefs.handoffStateSnapshot },
+            { op: 'set', path: ['forwardDynamicSystemPrompt'], value: prefs.forwardDynamicSystemPrompt },
+            { op: 'set', path: ['handoffIncludeProjectMemory'], value: prefs.handoffIncludeProjectMemory },
+            { op: 'set', path: ['projectMemoryEnabled'], value: prefs.projectMemoryEnabled },
+            { op: 'set', path: ['memoryAutoCapture'], value: prefs.memoryAutoCapture },
+            { op: 'set', path: ['useAgentsMdRules'], value: prefs.useAgentsMdRules },
+            { op: 'set', path: ['liveSteer'], value: prefs.liveSteer },
+            { op: 'set', path: ['accountAccess'], value: prefs.accountAccess },
+            { op: 'set', path: ['acpIdleShutdownMs'], value: prefs.acpIdleShutdownMs },
+            { op: 'set', path: ['turnTimeoutMs'], value: prefs.turnTimeoutMs },
+            { op: 'set', path: ['idleTimeoutMs'], value: prefs.idleTimeoutMs },
+            { op: 'set', path: ['hostHeapGuardMb'], value: prefs.hostHeapGuardMb },
+          ] : []),
         ]
+        const prevPlaybookTarget = {
+          playbookStorageMode: snapshot.value?.playbookStorageMode || 'workspace',
+          playbookRelativeDir: snapshot.value?.playbookRelativeDir || '.demiurge/orchestration',
+          playbookBaseDir: snapshot.value?.playbookBaseDir || null,
+          obsidianVaultPath: snapshot.value?.obsidianVaultPath || null,
+          obsidianSubdir: snapshot.value?.obsidianSubdir || 'Demiurge',
+        }
+        const nextPlaybookTarget = {
+          playbookStorageMode: prefs.playbookStorageMode,
+          playbookRelativeDir: prefs.playbookRelativeDir.trim() || '.demiurge/orchestration',
+          playbookBaseDir: prefs.playbookBaseDir.trim() || null,
+          obsidianVaultPath: prefs.obsidianVaultPath.trim() || null,
+          obsidianSubdir: prefs.obsidianSubdir.trim() || 'Demiurge',
+        }
+        const playbookLocationChanged = prefsEdited && JSON.stringify(prevPlaybookTarget) !== JSON.stringify(nextPlaybookTarget)
         void form.mutate(ops, draftRevision).then((ok) => {
           setStatus(ok ? 'saved' : 'error')
           if (ok) {
             setDirty(false)
             loadAgents()
             void loadModelVisibility()
+            if (playbookLocationChanged && autoMigratePlaybooks) {
+              setMigrateStatus('正在迁移已有项目手册…')
+              void window.fetch('/api/backend-bridge/playbook/migrate', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ from: prevPlaybookTarget, to: nextPlaybookTarget, removeSource: false }),
+              })
+                .then((r) => r.json().catch(() => ({})))
+                .then((res) => {
+                  if (!res?.ok) { setMigrateStatus(`迁移失败：${res?.error || '未知错误'}`); return }
+                  const conflictNote = res.conflicts?.length ? `，${res.conflicts.length} 个同名冲突保留目标未覆盖` : ''
+                  setMigrateStatus(`已迁移 ${res.projectsMigrated ?? 0} 个项目 / ${res.filesMigrated ?? 0} 个文件（跳过 ${res.filesSkipped ?? 0} 个相同文件${conflictNote}，原文件已保留备份）`)
+                })
+                .catch((err) => setMigrateStatus(`迁移失败：${String(err?.message ?? err)}`))
+            }
             // The 官方/已覆盖 tag and the official numbers come from this route,
             // so a saved override only shows after the list is read again.
             if (modelState[activeId]?.route) void loadModels(activeId, false)
@@ -2851,14 +3196,45 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         }).catch(() => setStatus('error')).finally(() => setSaving(false))
       }
 
-      const field = (label, control, hint) => h('label', { className: 'dshbb-field' },
-        h('span', { className: 'dshbb-label' }, label),
+      const helpIcon = (help) => {
+        if (!help?.key) return null
+        const isOpen = openHelpKey === help.key
+        return h('button', {
+          type: 'button',
+          className: 'dshbb-helpBtn',
+          'data-help-key': help.key,
+          'aria-label': '查看说明与建议',
+          'aria-expanded': isOpen ? 'true' : 'false',
+          title: '点击查看说明与建议',
+          onClick: (e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            setOpenHelpKey((cur) => (cur === help.key ? null : help.key))
+          },
+        }, '!')
+      }
+      const helpPanel = (help) => {
+        if (!help?.key || openHelpKey !== help.key) return null
+        return h('div', { className: 'dshbb-helpPop', role: 'note', onClick: (e) => e.stopPropagation() },
+          h('div', { className: 'dshbb-helpPopHead' },
+            h('span', null, help.desc),
+            h('button', {
+              type: 'button',
+              className: 'dshbb-helpClose',
+              'aria-label': '关闭说明',
+              onClick: (e) => { e.preventDefault(); e.stopPropagation(); setOpenHelpKey(null) },
+            }, '×')),
+          help.tip ? h('span', { className: 'dshbb-helpTip' }, `建议：${help.tip}`) : null)
+      }
+      const field = (label, control, hint, help = null) => h('div', { className: 'dshbb-field' },
+        h('span', { className: 'dshbb-label dshbb-labelRow' }, h('span', null, label), helpIcon(help)),
         control,
+        helpPanel(help),
         hint ? h('span', { className: 'dshbb-hint' }, hint) : null)
-      const textField = (label, value, onChange, hint, placeholder) => field(label,
-        h('input', { value, onChange: (event) => onChange(event.target.value), disabled: saving, placeholder, className: 'dshbb-input' }), hint)
-      const areaField = (label, value, onChange, rows, hint) => field(label,
-        h('textarea', { value, onChange: (event) => onChange(event.target.value), rows, disabled: saving, className: 'dshbb-input' }), hint)
+      const textField = (label, value, onChange, hint, placeholder, help = null) => field(label,
+        h('input', { value, onChange: (event) => onChange(event.target.value), disabled: saving, placeholder, className: 'dshbb-input' }), hint, help)
+      const areaField = (label, value, onChange, rows, hint, help = null) => field(label,
+        h('textarea', { value, onChange: (event) => onChange(event.target.value), rows, disabled: saving, className: 'dshbb-input' }), hint, help)
       const button = (label, variant, props) => h('button', {
         type: 'button',
         className: 'dshbb-button',
@@ -3025,10 +3401,9 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const mcpBusy = mcpPending !== null
       const mcpInject = mcp?.inject ?? { targets: {}, selected: {} }
       const mcpInjectable = (target) => mcpInject.targets?.[target.id]?.applicable === true
-      // Only targets that can actually take the change are listed: a write needs
-      // an installed agent, and an injection needs one this plugin starts.
+      // Only targets that are actually installed on this machine and can take the change are listed.
       const mcpVisibleTargets = mcpTargets.filter((target) => (
-        mcpMode === 'inject' ? mcpInjectable(target) : target.available !== false
+        target.installed !== false && (mcpMode === 'inject' ? mcpInjectable(target) : target.available !== false)
       ))
       const mcpInjected = (server, target) => (mcpInject.selected?.[target.id] ?? []).includes(server.key)
       const mcpStateOf = (server, target) => {
@@ -3252,15 +3627,235 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         disabled: mcpBusy,
         onClick: () => setMcpMode(id),
       }, label)
+      const renderHubPane = () => {
+        const allServers = Array.isArray(hubStatus?.servers) ? hubStatus.servers : []
+        const servers = allServers.filter((srv) => !srv.config?.hidden)
+        const hiddenServers = allServers.filter((srv) => srv.config?.hidden)
+        const targets = (Array.isArray(hubStatus?.targets) ? hubStatus.targets : []).filter((tg) => tg.installed !== false && (tg.id === 'dsh' || tg.applicable))
+        const statusTone = (st) => (st === 'connected' ? 'ok' : (st === 'error' || st === 'auth_required' ? 'error' : (st === 'connecting' ? 'warn' : '')))
+        const statusLabel = (st) => (st === 'connected' ? '已连接' : (st === 'connecting' ? '连接中' : (st === 'error' ? '错误' : (st === 'auth_required' ? '需认证' : '待机'))))
+        return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+          h('div', { className: 'dshbb-statusRow', style: { flexWrap: 'wrap', gap: '6px' } },
+            h('span', { className: 'dshbb-chip', 'data-tone': hubStatus?.hubUrl ? 'ok' : 'warn' },
+              hubStatus?.hubUrl ? `Hub 运行中 · ${hubStatus.hubUrl.replace(/^http:\/\//, '')}` : 'Hub 未就绪'),
+            h('span', { className: 'dshbb-chip' }, `活跃连接 ${hubStatus?.activeConnections ?? 0}`),
+            h('span', { className: 'dshbb-chip' }, `DSH 已热注册 ${hubStatus?.dshRegisteredTools ?? 0} 个工具`),
+            h('span', { style: { flex: 1 } }),
+            button('连接全部 MCP', 'secondary', {
+              'data-size': 'small',
+              'data-hub-connect-all': 'true',
+              disabled: Boolean(hubBusyKey) || servers.length === 0,
+              title: '连接列表中所有未隐藏的 MCP，已隐藏的不会连接',
+              onClick: async () => {
+                const payload = await hubPost('/api/backend-bridge/mcp/hub/action', { action: 'connect-all' }, '__connect_all__')
+                const failed = payload?.result?.failed
+                if (Array.isArray(failed) && failed.length > 0) {
+                  setHubError(`已连接 ${payload.result.connected}/${payload.result.attempted} 个，失败：${failed.map((f) => `${f.id} (${f.error})`).join('；')}`)
+                }
+              },
+            }),
+            button('全部断开回收', 'secondary', {
+              'data-size': 'small',
+              disabled: Boolean(hubBusyKey),
+              onClick: () => hubPost('/api/backend-bridge/mcp/hub/action', { action: 'disconnect-all' }),
+            }),
+            hiddenServers.length > 0
+              ? button(hubShowHidden ? `收起已隐藏 (${hiddenServers.length})` : `恢复显示已隐藏 (${hiddenServers.length})`, 'secondary', {
+                'data-size': 'small',
+                'data-hub-toggle-hidden': 'true',
+                disabled: Boolean(hubBusyKey),
+                onClick: () => setHubShowHidden((v) => !v),
+              })
+              : null,
+            button(hubShowAdd ? '收起新增' : '+ 新增自定义 MCP', 'secondary', {
+              'data-size': 'small',
+              disabled: Boolean(hubBusyKey),
+              onClick: () => setHubShowAdd((v) => !v),
+            })),
+          h('p', { className: 'dshbb-hint' },
+            '勾选后，插件通过内置统一 MCP Hub 网关在单份进程池内托管上游连接，同时零改配置文件共享给 DSH 本体（动态热注册，免重启）、Codex 与全部 ACP 智能体；凭证永不离开插件。'),
+          hubShowAdd ? h('div', { className: 'dshbb-card', style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+            h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 120px', gap: '8px' } },
+              h('input', {
+                className: 'dshbb-input',
+                placeholder: '服务名称 ID（如 my_tool）',
+                value: hubAddDraft.id,
+                onChange: (e) => setHubAddDraft((d) => ({ ...d, id: e.target.value })),
+              }),
+              h('select', {
+                className: 'dshbb-input',
+                value: hubAddDraft.type,
+                onChange: (e) => setHubAddDraft((d) => ({ ...d, type: e.target.value })),
+              },
+              h('option', { value: 'stdio' }, 'stdio'),
+              h('option', { value: 'http' }, 'http'))),
+            hubAddDraft.type === 'stdio'
+              ? h('div', { style: { display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '8px' } },
+                h('input', {
+                  className: 'dshbb-input',
+                  placeholder: '命令（如 npx 或 node）',
+                  value: hubAddDraft.command,
+                  onChange: (e) => setHubAddDraft((d) => ({ ...d, command: e.target.value })),
+                }),
+                h('input', {
+                  className: 'dshbb-input',
+                  placeholder: '参数（空格分隔）',
+                  value: hubAddDraft.args,
+                  onChange: (e) => setHubAddDraft((d) => ({ ...d, args: e.target.value })),
+                }))
+              : h('input', {
+                className: 'dshbb-input',
+                placeholder: 'Streamable HTTP URL（如 https://...）',
+                value: hubAddDraft.url,
+                onChange: (e) => setHubAddDraft((d) => ({ ...d, url: e.target.value })),
+              }),
+            h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '6px' } },
+              button('保存到 Hub', 'primary', {
+                'data-size': 'small',
+                disabled: Boolean(hubBusyKey) || !hubAddDraft.id.trim(),
+                onClick: async () => {
+                  const spec = hubAddDraft.type === 'stdio'
+                    ? { type: 'stdio', command: hubAddDraft.command.trim(), args: hubAddDraft.args.trim() ? hubAddDraft.args.trim().split(/\s+/) : [] }
+                    : { type: 'http', url: hubAddDraft.url.trim() }
+                  await hubPost('/api/backend-bridge/mcp/hub/custom', { id: hubAddDraft.id.trim(), spec, targets: ['dsh'] }, '__add__')
+                  setHubAddDraft({ id: '', type: 'stdio', command: '', args: '', url: '' })
+                  setHubShowAdd(false)
+                },
+              }))) : null,
+          hubError ? h('p', { role: 'alert', className: 'dshbb-notice', 'data-tone': 'error' }, hubError) : null,
+          servers.length === 0
+            ? h('p', { className: 'dshbb-hint', 'data-mcp-list': 'true' },
+              hiddenServers.length > 0
+                ? `当前列表已全部隐藏（共 ${hiddenServers.length} 个），可点击上方「恢复显示已隐藏」查看。`
+                : '暂未扫描到已配置的 MCP 服务，可在上方点击「+ 新增自定义 MCP」。')
+            : h('div', { className: 'dshbb-mcpList', 'data-mcp-list': 'true' }, servers.map((srv) => {
+              const expanded = Boolean(hubExpanded[srv.key])
+              const rt = srv.runtime ?? {}
+              const cfg = srv.config ?? { enabled: true, targets: [], disabledTools: [], mode: 'hub', takeoverSource: false }
+              const busy = hubBusyKey === srv.key
+              const sourceLabels = (srv.sources ?? []).map((s) => (s.target === 'hub' ? 'Hub 自定义' : (s.target === 'dsh' ? 'DSH' : (targets.find((tg) => tg.id === s.target)?.label || s.target)))).join(' / ')
+              const disabledSet = new Set(cfg.disabledTools ?? [])
+              return h('div', { key: srv.key, className: 'dshbb-card', style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+                h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+                  h('strong', { style: { fontSize: '13.5px' } }, srv.id),
+                  h('span', { className: 'dshbb-chip' }, `来源: ${sourceLabels || '未知'}`),
+                  h('span', { className: 'dshbb-chip' }, srv.type),
+                  h('span', { className: 'dshbb-chip', 'data-tone': statusTone(rt.status) },
+                    `${statusLabel(rt.status)}${rt.toolCount ? ` · ${rt.toolCount} 工具` : ''}${rt.latencyMs != null ? ` · ${rt.latencyMs}ms` : ''}`),
+                  cfg.mode === 'direct' ? h('span', { className: 'dshbb-chip', 'data-tone': 'warn' }, '直连兼容') : null,
+                  h('span', { style: { flex: 1 } }),
+                  rt.status === 'connected'
+                    ? button('断开', 'secondary', { 'data-size': 'small', disabled: busy, onClick: () => hubPost('/api/backend-bridge/mcp/hub/action', { action: 'disconnect', key: srv.key }, srv.key) })
+                    : button(rt.status === 'error' || rt.status === 'auth_required' ? '重试连接' : '连接/测活', 'secondary', { 'data-size': 'small', disabled: busy, onClick: () => hubPost('/api/backend-bridge/mcp/hub/action', { action: rt.status === 'error' || rt.status === 'auth_required' ? 'retry' : 'connect', key: srv.key }, srv.key) }),
+                  button(expanded ? '收起' : '策略与工具', 'secondary', { 'data-size': 'small', onClick: () => setHubExpanded((m) => ({ ...m, [srv.key]: !m[srv.key] })) }),
+                  button('隐藏', 'secondary', {
+                    'data-size': 'small',
+                    'data-hub-hide': srv.key,
+                    disabled: busy,
+                    title: '隐藏此 MCP，不出现在列表中且「连接全部」时跳过',
+                    onClick: () => hubPost('/api/backend-bridge/mcp/hub/config', { key: srv.key, patch: { hidden: true } }, srv.key),
+                  }),
+                  srv.isCustom ? button('删除', 'secondary', { 'data-size': 'small', disabled: busy, onClick: () => hubPost('/api/backend-bridge/mcp/hub/custom', { action: 'delete', id: srv.id }, srv.key) }) : null),
+                h('div', { className: 'dshbb-hint', style: { margin: 0, fontFamily: 'var(--font-mono, monospace)', fontSize: '11.5px', wordBreak: 'break-all' } },
+                  `${srv.type} ${srv.summary || ''}`),
+                rt.error ? h('div', { className: 'dshbb-notice', 'data-tone': 'error', style: { margin: 0, fontSize: '11.5px' } }, rt.error) : null,
+                h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
+                  h('span', { className: 'dshbb-label', style: { margin: 0 } }, '共享到'),
+                  targets.map((tg) => {
+                    const isSourceSelf = !srv.isCustom && (srv.sources ?? []).some((s) => s.target === tg.id && s.enabled !== false)
+                    const checked = (cfg.targets ?? []).includes(tg.id)
+                    if (isSourceSelf && !cfg.takeoverSource) {
+                      return h('span', { key: tg.id, className: 'dshbb-chip', title: '该智能体自身已原生配置此 MCP，默认不重复挂载' }, `${tg.label}（原生已有）`)
+                    }
+                    return h('label', { key: tg.id, className: 'dshbb-toggle', style: { cursor: 'pointer' } },
+                      h('input', {
+                        type: 'checkbox',
+                        className: 'dshbb-checkbox',
+                        checked,
+                        disabled: busy,
+                        onChange: (e) => hubPost('/api/backend-bridge/mcp/hub/target', { key: srv.key, target: tg.id, enabled: e.target.checked }, srv.key),
+                      }),
+                      h('span', { className: 'dshbb-label' }, tg.label))
+                  })),
+                expanded ? h('div', { style: { borderTop: '1px solid var(--border-subtle, rgba(128,128,128,0.18))', paddingTop: '8px', display: 'flex', flexDirection: 'column', gap: '8px' } },
+                  h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' } },
+                    h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px' } },
+                      h('span', null, '运行模式：'),
+                      h('select', {
+                        className: 'dshbb-input',
+                        style: { width: 'auto', minWidth: '170px' },
+                        disabled: busy,
+                        value: cfg.mode || 'hub',
+                        onChange: (e) => hubPost('/api/backend-bridge/mcp/hub/config', { key: srv.key, patch: { mode: e.target.value } }, srv.key),
+                      },
+                      h('option', { value: 'hub' }, 'Hub 单例池（推荐）'),
+                      h('option', { value: 'direct' }, '直连转发（兼容宿主绑定工具）'))),
+                    !srv.isCustom ? h('label', { className: 'dshbb-toggle', style: { cursor: 'pointer' } },
+                      h('input', {
+                        type: 'checkbox',
+                        className: 'dshbb-checkbox',
+                        checked: Boolean(cfg.takeoverSource),
+                        disabled: busy,
+                        onChange: (e) => hubPost('/api/backend-bridge/mcp/hub/config', { key: srv.key, patch: { takeoverSource: e.target.checked } }, srv.key),
+                      }),
+                      h('span', { className: 'dshbb-label' }, '允许接管来源自身')) : null),
+                  (rt.tools ?? []).length > 0
+                    ? h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } },
+                      rt.tools.map((tool) => {
+                        const toolEnabled = !disabledSet.has(tool.name)
+                        return h('label', { key: tool.name, className: 'dshbb-toggle', title: tool.description || tool.name, style: { fontSize: '11.5px', cursor: 'pointer' } },
+                          h('input', {
+                            type: 'checkbox',
+                            className: 'dshbb-checkbox',
+                            checked: toolEnabled,
+                            disabled: busy,
+                            onChange: (e) => {
+                              const next = new Set(cfg.disabledTools ?? [])
+                              if (e.target.checked) next.delete(tool.name)
+                              else next.add(tool.name)
+                              hubPost('/api/backend-bridge/mcp/hub/config', { key: srv.key, patch: { disabledTools: [...next] } }, srv.key)
+                            },
+                          }),
+                          h('span', null, tool.name))
+                      }))
+                    : h('div', { className: 'dshbb-hint', style: { margin: 0 } }, '点击「连接/测活」后可查看并单独开关此 MCP 提供的每个工具。')) : null)
+            })),
+          hubShowHidden && hiddenServers.length > 0
+            ? h('div', { className: 'dshbb-card', 'data-hub-hidden-list': 'true', style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+              h('div', { className: 'dshbb-hint', style: { margin: 0, fontWeight: 500 } }, `已隐藏的 MCP（${hiddenServers.length} 个，不会出现在主列表中，连接全部时自动跳过）：`),
+              hiddenServers.map((srv) => {
+                const busy = hubBusyKey === srv.key
+                const sourceLabels = (srv.sources ?? []).map((s) => (s.target === 'hub' ? 'Hub 自定义' : (s.target === 'dsh' ? 'DSH' : (targets.find((tg) => tg.id === s.target)?.label || s.target)))).join(' / ')
+                return h('div', { key: srv.key, style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+                  h('span', { style: { fontSize: '13px', fontWeight: 500 } }, srv.id),
+                  h('span', { className: 'dshbb-chip' }, `来源: ${sourceLabels || '未知'}`),
+                  h('span', { className: 'dshbb-chip' }, srv.type),
+                  h('span', { style: { flex: 1 } }),
+                  button('恢复显示', 'secondary', {
+                    'data-size': 'small',
+                    'data-hub-unhide': srv.key,
+                    disabled: busy,
+                    onClick: () => hubPost('/api/backend-bridge/mcp/hub/config', { key: srv.key, patch: { hidden: false } }, srv.key),
+                  }))
+              }))
+            : null)
+      }
       const mcpPane = h('div', { className: 'dshbb-group', 'data-mcp-tab': 'true' },
         h('div', { className: 'dshbb-header' },
           h('div', { className: 'dshbb-tabs', role: 'tablist' },
-            mcpModeButton('inject', t('mcp.modeInject')),
-            mcpModeButton('write', t('mcp.modeWrite'))),
+            mcpModeButton('hub', '统一网关 (Hub)'),
+            mcpModeButton('write', '高级：写入配置')),
           h('span', { className: 'dshbb-chip', 'data-mcp-count': 'true' },
-            t('mcp.count', { count: mcpServers.length, targets: mcpVisibleTargets.length })),
+            mcpMode === 'hub'
+              ? (() => {
+                const all = hubStatus?.servers ?? []
+                const hiddenCount = all.filter((s) => s.config?.hidden).length
+                const visibleCount = all.length - hiddenCount
+                return hiddenCount > 0 ? `${visibleCount} 个服务器（已隐藏 ${hiddenCount}）` : `${visibleCount} 个服务器`
+              })()
+              : t('mcp.count', { count: mcpServers.length, targets: mcpVisibleTargets.length })),
           h('span', { style: { flex: 1 } }),
-          mcpMode === 'inject' ? null : h('label', { className: 'dshbb-toggle', title: t('mcp.overwriteHint') },
+          mcpMode !== 'write' ? null : h('label', { className: 'dshbb-toggle', title: t('mcp.overwriteHint') },
             h('input', {
               type: 'checkbox',
               className: 'dshbb-checkbox',
@@ -3274,13 +3869,15 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             'data-size': 'small',
             'data-mcp-refresh': 'true',
             disabled: mcpBusy || mcpStatus === 'loading',
-            onClick: () => refreshMcp(),
+            onClick: () => { void loadHubStatus(); refreshMcp() },
           })),
-        h('p', { className: 'dshbb-hint', 'data-mcp-scope-hint': mcpMode },
-          t(mcpMode === 'inject' ? 'mcp.scopeHintInject' : 'mcp.scopeHintWrite')),
-        mcpStatusText ? h('p', { role: 'status', className: 'dshbb-hint', 'data-mcp-status': mcpStatus }, mcpStatusText) : null,
-        mcpError ? h('p', { role: 'alert', className: 'dshbb-notice', 'data-tone': 'error', 'data-mcp-error': 'true' }, mcpError) : null,
-        h('div', { className: 'dshbb-mcpList', 'data-mcp-list': 'true' }, orderedMcpGroups.map((group, index) => mcpGroup(group, index))))
+        mcpMode === 'hub'
+          ? renderHubPane()
+          : h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+            h('p', { className: 'dshbb-hint', 'data-mcp-scope-hint': mcpMode }, t('mcp.scopeHintWrite')),
+            mcpStatusText ? h('p', { role: 'status', className: 'dshbb-hint', 'data-mcp-status': mcpStatus }, mcpStatusText) : null,
+            mcpError ? h('p', { role: 'alert', className: 'dshbb-notice', 'data-tone': 'error', 'data-mcp-error': 'true' }, mcpError) : null,
+            h('div', { className: 'dshbb-mcpList', 'data-mcp-list': 'true' }, orderedMcpGroups.map((group, index) => mcpGroup(group, index)))))
 
       const nativeSummary = h('div', { className: 'dshbb-statusRow' },
         h('span', { className: 'dshbb-chip' }, codexVersion ?? t('providers.versionUnknown')),
@@ -3394,25 +3991,61 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         statusCard(codexAgent, templateOf(codexAgent), `${codexCommand} login`),
         h('p', { className: 'dshbb-hint', 'data-codex-multi-hint': 'true' }, t('providers.codexMultiHint')),
         card('basics', t('providers.basics'), h('div', { className: 'dshbb-grid' },
-          textField(t('providers.displayName'), codex.displayName, (value) => updateCodex({ displayName: value })),
-          h('label', { className: 'dshbb-toggle' },
-            h('span', { className: 'dshbb-field' },
-              h('span', { className: 'dshbb-label' }, t('providers.usageAccess')),
-              h('span', { className: 'dshbb-hint' }, t('providers.usageAccessHint'))),
-            h('input', {
-              type: 'checkbox',
-              className: 'dshbb-checkbox',
-              checked: codex.accountAccess,
-              disabled: saving,
-              onChange: (event) => updateCodex({ accountAccess: event.target.checked }),
+          textField(t('providers.displayName'), codex.displayName, (value) => updateCodex({ displayName: value }), null, null, {
+            key: 'codex.displayName',
+            desc: '在模型选择器和画布节点上展示给你的 Codex 名称。',
+            tip: '默认 Codex 即可；多账号隔离时可改成 Codex (Work) 等便于区分。',
+          }),
+          h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+            h('label', { className: 'dshbb-toggle' },
+              h('span', { className: 'dshbb-field' },
+                h('span', { className: 'dshbb-label dshbb-labelRow' },
+                  h('span', null, t('providers.usageAccess')),
+                  helpIcon({
+                    key: 'codex.accountAccess',
+                    desc: '定期通过 Codex CLI 查询当前账号剩余配额，在聊天框底部展示进度条。',
+                    tip: '建议开启，方便随时留意 5 小时 / 7 天额度使用情况。',
+                  })),
+                h('span', { className: 'dshbb-hint' }, t('providers.usageAccessHint'))),
+              h('input', {
+                type: 'checkbox',
+                className: 'dshbb-checkbox',
+                checked: codex.accountAccess,
+                disabled: saving,
+                onChange: (event) => updateCodex({ accountAccess: event.target.checked }),
+              })),
+            helpPanel({
+              key: 'codex.accountAccess',
+              desc: '定期通过 Codex CLI 查询当前账号剩余配额，在聊天框底部展示进度条。',
+              tip: '建议开启，方便随时留意 5 小时 / 7 天额度使用情况。',
             })))),
         card(`env:${nativeId}`, t('providers.environment'), h('div', { className: 'dshbb-group' },
           h('div', { className: 'dshbb-grid' },
-            textField(t('settings.command'), codex.bin, (value) => updateCodex({ bin: value }), t('providers.codexBinHint'), codexCommand),
-            textField(t('providers.home'), codex.home, (value) => updateCodex({ home: value }), t('providers.homeHint'), '~/.codex')),
-          field(t('providers.isolated'), h('input', { value: '', disabled: true, placeholder: '—', className: 'dshbb-input' }), t('providers.isolatedHint')),
-          areaField(t('providers.launchArgs'), codex.args, (value) => updateCodex({ args: value }), 2, t('providers.launchArgsHint')),
-          areaField(t('settings.env'), codex.env, (value) => updateCodex({ env: value }), 3, t('providers.envHint'))),
+            textField(t('settings.command'), codex.bin, (value) => updateCodex({ bin: value }), t('providers.codexBinHint'), codexCommand, {
+              key: 'codex.bin',
+              desc: 'Codex CLI 可执行文件的绝对路径；留空时自动从 PATH 或 ChatGPT 桌面端内置目录查找。',
+              tip: '如系统装了多个版本，填入指定可执行文件路径可防止误调旧版。',
+            }),
+            textField(t('providers.home'), codex.home, (value) => updateCodex({ home: value }), t('providers.homeHint'), '~/.codex', {
+              key: 'codex.home',
+              desc: '自定义 CODEX_HOME 目录，存放登录凭据、模型配置和认证信息。',
+              tip: '默认留空继承 ~/.codex；需要隔离第二个 Codex 账号时再填独立路径。',
+            })),
+          field(t('providers.isolated'), h('input', { value: '', disabled: true, placeholder: '—', className: 'dshbb-input' }), t('providers.isolatedHint'), {
+            key: 'codex.isolated',
+            desc: '只读指示：通过自定义 CODEX_HOME 可为不同账号隔离本地凭据。',
+            tip: '直接点击上方「添加 Codex 账号」可自动创建隔离配置。',
+          }),
+          areaField(t('providers.launchArgs'), codex.args, (value) => updateCodex({ args: value }), 2, t('providers.launchArgsHint'), {
+            key: 'codex.args',
+            desc: '启动 codex app-server 时额外追加的命令行参数，每行一个。',
+            tip: '一般留空即可，仅在需要指定特殊 profile 或调试参数时填写。',
+          }),
+          areaField(t('settings.env'), codex.env, (value) => updateCodex({ env: value }), 3, t('providers.envHint'), {
+            key: 'codex.env',
+            desc: '启动 Codex 子进程时注入的环境变量，格式 KEY=VALUE，每行一条。',
+            tip: '若本机走代理而 CLI 无法直连，可在此添加 HTTPS_PROXY=http://127.0.0.1:7890。',
+          })),
         [codexCommand, codex.home.trim() || '~/.codex'].join(' · ')))
 
       const agentPane = agentIndex < 0
@@ -3492,25 +4125,49 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             : null,
             statusCard(agent, template, templateLoginHint),
             card('basics', t('providers.basics'), h('div', { className: 'dshbb-grid' },
-              textField(t('settings.name'), agent.name, (value) => updateAgent(agentIndex, { name: value })),
+              textField(t('settings.name'), agent.name, (value) => updateAgent(agentIndex, { name: value }), null, null, {
+                key: `agent.name:${agent.id}`,
+                desc: '该 ACP 智能体在模型下拉框和画布节点上的显示名称。',
+                tip: '可按用途起直观名称，如 Antigravity / MiniMax Code。',
+              }),
               textField(t('settings.id'), agent.id, (value) => {
                 updateAgent(agentIndex, { id: value })
                 setSelected(value)
+              }, null, null, {
+                key: `agent.id:${agent.id}`,
+                desc: '内部唯一提供方标识，用于路由注册和 /backend 命令切换。',
+                tip: '保持简短英文与连字符即可，修改会影响已有会话路由绑定。',
               }),
-              h('label', { className: 'dshbb-toggle', style: { gridColumn: '1 / -1' } },
-                h('span', { className: 'dshbb-field' },
-                  h('span', { className: 'dshbb-label' }, t('providers.enabled')),
-                  h('span', { className: 'dshbb-hint' }, t('providers.enabledHint'))),
-                h('input', {
-                  type: 'checkbox',
-                  className: 'dshbb-checkbox',
-                  'data-agent-enabled': agent.id,
-                  checked: agent.enabled !== false,
-                  disabled: saving,
-                  onChange: (event) => updateAgent(agentIndex, { enabled: event.target.checked }),
+              h('div', { style: { gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '4px' } },
+                h('label', { className: 'dshbb-toggle' },
+                  h('span', { className: 'dshbb-field' },
+                    h('span', { className: 'dshbb-label dshbb-labelRow' },
+                      h('span', null, t('providers.enabled')),
+                      helpIcon({
+                        key: `agent.enabled:${agent.id}`,
+                        desc: '开启后该智能体才会注册到 DSH 模型选择器与画布可选列表中。',
+                        tip: '未安装或暂时不用的智能体建议关闭，界面更清爽且避免无效探测。',
+                      })),
+                    h('span', { className: 'dshbb-hint' }, t('providers.enabledHint'))),
+                  h('input', {
+                    type: 'checkbox',
+                    className: 'dshbb-checkbox',
+                    'data-agent-enabled': agent.id,
+                    checked: agent.enabled !== false,
+                    disabled: saving,
+                    onChange: (event) => updateAgent(agentIndex, { enabled: event.target.checked }),
+                  })),
+                helpPanel({
+                  key: `agent.enabled:${agent.id}`,
+                  desc: '开启后该智能体才会注册到 DSH 模型选择器与画布可选列表中。',
+                  tip: '未安装或暂时不用的智能体建议关闭，界面更清爽且避免无效探测。',
                 })))),
             card(`env:${agent.id}`, t('providers.environment'), h('div', { className: 'dshbb-group' },
-              textField(t('settings.command'), agent.command, (value) => updateAgent(agentIndex, { command: value }), t('providers.binHint')),
+              textField(t('settings.command'), agent.command, (value) => updateAgent(agentIndex, { command: value }), t('providers.binHint'), null, {
+                key: `agent.cmd:${agent.id}`,
+                desc: '启动该 ACP 智能体的命令行可执行程序名称或绝对路径。',
+                tip: '若命令不在默认 PATH 中，可直接填写绝对路径。',
+              }),
               areaField(
                 t('settings.args'),
                 agentTextDraft[`${agentIndex}:args`] ?? textLines(agent.args),
@@ -3519,6 +4176,12 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                   updateAgent(agentIndex, { args: parseLines(value) })
                 },
                 2,
+                null,
+                {
+                  key: `agent.args:${agent.id}`,
+                  desc: '传给 ACP CLI 的启动参数，每行一个（如 acp 或 --acp）。',
+                  tip: '一般保持模板默认值即可，除非需要追加自定义参数。',
+                },
               ),
               areaField(
                 t('settings.env'),
@@ -3528,6 +4191,12 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                   updateAgent(agentIndex, { env: parseEnv(value) })
                 },
                 3,
+                null,
+                {
+                  key: `agent.env:${agent.id}`,
+                  desc: '传递给该 ACP 进程的环境变量，每行一条 KEY=VALUE。',
+                  tip: '常用于配置代理、API Key 或隔离配置目录。',
+                },
               ),
               areaField(
                 t('settings.models'),
@@ -3538,6 +4207,11 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 },
                 3,
                 t('providers.modelsHint'),
+                {
+                  key: `agent.models:${agent.id}`,
+                  desc: '静态兜底模型列表，格式为 模型ID|显示名称|思考档位（逗号分隔）。',
+                  tip: '通常点击「拉取模型列表」自动获取即可；当 CLI 不返回目录时再手动补充。',
+                },
               )),
             agent.command || '—'))
         })()
@@ -3551,35 +4225,294 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         onClick: () => setTab(id),
       }, label)
 
-      return h('section', {
-        'data-backend-bridge-settings': tab,
-        'data-mcp-active': tab === 'mcp' ? 'true' : 'false',
-        className: `dshbb-section${tab === 'mcp' ? ' dshbb-section--mcp' : ''}`,
-      },
-        h('div', { className: 'dshbb-header' },
-          h('h3', { className: 'dshbb-title' }, t(tab === 'mcp' ? 'mcp.title' : 'providers.title')),
-          h('div', { className: 'dshbb-tabs', role: 'tablist' },
-            tabButton('providers', t('providers.title')),
-            tabButton('mcp', t('tabs.mcp'))),
-          h('span', { style: { flex: 1 } }),
-          tab === 'providers' && status === 'saved' ? h('span', { role: 'status', className: 'dshbb-notice', 'data-tone': 'success' }, t('settings.saved')) : null,
-          tab === 'providers' && status === 'error' ? h('span', { role: 'alert', className: 'dshbb-notice', 'data-tone': 'error' }, t('settings.error')) : null,
-          tab === 'providers' || dirty ? button(saving ? t('settings.saving') : t('settings.save'), 'primary', {
-            // Always clickable while the namespace is writable: pressing it
-            // without edits still writes the current values, which is how a
-            // stale draft gets repaired.
-            disabled: saving || !snapshot.writable,
-            onClick: save,
-          }) : null),
-        h('p', { className: 'dshbb-intro' }, t(tab === 'mcp'
-          ? (mcpMode === 'inject' ? 'mcp.injectHint' : 'mcp.hint')
-          : 'providers.hint')),
-        tab === 'mcp' ? mcpPane : h('div', { className: 'dshbb-group' },
-          providerStrip,
-          codex.enabled && nativeEdited ? h('p', { className: 'dshbb-hint', role: 'status' }, t('providers.saveFirst')) : null,
-          activeId === nativeId ? codexPane : agentPane,
-          activeId ? modelsPane(activeId) : null,
-          card('blueprint-concurrency', t('graph.title'), h('div', { className: 'dshbb-grid' },
+      const prefCheckbox = (label, checked, onChange, help = null) => h('div', { style: { display: 'flex', flexDirection: 'column', gap: '2px' } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 0' } },
+          h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' } },
+            h('input', { type: 'checkbox', checked: Boolean(checked), disabled: saving, onChange: (e) => onChange(e.target.checked) }),
+            h('span', null, label)),
+          helpIcon(help)),
+        helpPanel(help))
+
+      const routeCatalog = (() => {
+        const effortsOf = (m) => {
+          const raw = Array.isArray(m?.reasoning?.efforts) && m.reasoning.efforts.length > 0
+            ? m.reasoning.efforts
+            : (Array.isArray(m?.reasoningEfforts) ? m.reasoningEfforts : [])
+          return raw.map((e) => (typeof e === 'string' ? { id: e, name: e } : (e?.id ? { id: String(e.id), name: String(e.name || e.id) } : null))).filter(Boolean)
+        }
+        const mapModel = (m) => ({
+          id: m.id,
+          name: m.name || m.id,
+          reasoningEfforts: effortsOf(m),
+          defaultEffort: typeof m?.reasoning?.defaultEffort === 'string' ? m.reasoning.defaultEffort : '',
+        })
+        const extList = Array.isArray(catalogAgents) ? catalogAgents : []
+        const extIds = new Set([nativeProviderId, ...extList.map((a) => a.provider)].filter(Boolean))
+        const nativeGroups = (Array.isArray(catalogNativeGroups) ? catalogNativeGroups : [])
+          .filter((g) => g?.id && !extIds.has(g.id) && Array.isArray(g.models) && g.models.length > 0)
+          .map((g) => ({
+            id: g.id,
+            name: g.name || g.id,
+            models: g.models.filter((m) => m?.id).map(mapModel),
+          }))
+        const nativeProviderSet = new Set(nativeGroups.map((g) => g.id))
+        const providersList = [
+          { key: 'dsh', label: 'DSH 宿主本体', isDsh: true, nativeGroups, models: [] },
+        ]
+        const seen = new Set(['dsh'])
+        for (const a of extList) {
+          const pid = a.provider || a.id
+          if (!pid || seen.has(pid)) continue
+          seen.add(pid)
+          providersList.push({
+            key: pid,
+            label: a.label || a.name || pid,
+            isDsh: false,
+            models: (Array.isArray(a.models) ? a.models : []).filter((m) => m?.id).map(mapModel),
+          })
+        }
+        // Fallback: include any configured ACP entries from `/providers` even before `/agents` finishes.
+        for (const p of (providers?.providers ?? [])) {
+          if (!p?.id || seen.has(p.id) || p.enabled === false) continue
+          seen.add(p.id)
+          providersList.push({
+            key: p.id,
+            label: p.displayName || p.name || p.id,
+            isDsh: false,
+            models: (Array.isArray(p.status?.models) ? p.status.models : []).filter((m) => m?.id).map(mapModel),
+          })
+        }
+        return { providersList, nativeProviderSet }
+      })()
+
+      const routePickerRow = (roleKey, label) => {
+        const entry = prefs.defaultRoutingPolicy?.[roleKey] ?? { provider: 'dsh', model: '', reasoningEffort: '' }
+        const rawProv = String(entry.provider || 'dsh').trim() || 'dsh'
+        const rawModel = String(entry.model || '').trim()
+        const rawEffort = String(entry.reasoningEffort || '').trim()
+        const isNativeSub = rawProv !== 'dsh' && routeCatalog.nativeProviderSet.has(rawProv)
+        const selectedAgentKey = isNativeSub ? 'dsh' : rawProv
+        const matched = routeCatalog.providersList.find((p) => p.key === selectedAgentKey) || null
+        const isDsh = selectedAgentKey === 'dsh'
+        const selectedModelVal = isDsh ? (isNativeSub && rawModel ? `${rawProv}::${rawModel}` : '') : rawModel
+        const activeModelMeta = isDsh
+          ? (matched?.nativeGroups ?? []).find((g) => g.id === rawProv)?.models?.find((m) => m.id === rawModel) || null
+          : ((matched?.models ?? []).find((m) => m.id === rawModel) || (!rawModel ? (matched?.models?.[0] ?? null) : null))
+        const effortOptions = activeModelMeta?.reasoningEfforts ?? []
+        const defaultEffort = activeModelMeta?.defaultEffort || ''
+        const validEffortVal = effortOptions.some((e) => e.id === rawEffort) ? rawEffort : ''
+        const hasCurrentModel = !selectedModelVal || (isDsh
+          ? (matched?.nativeGroups ?? []).some((g) => g.id === rawProv && g.models.some((m) => m.id === rawModel))
+          : (matched?.models ?? []).some((m) => m.id === rawModel))
+        const updateRole = (patch) => updatePref('defaultRoutingPolicy', {
+          ...prefs.defaultRoutingPolicy,
+          [roleKey]: { ...entry, ...patch },
+          ...(roleKey === 'implementer' ? { worker: { ...entry, ...patch } } : {}),
+        })
+        return h('div', { style: { display: 'grid', gridTemplateColumns: '92px minmax(120px, 1fr) minmax(130px, 1.2fr) minmax(96px, 0.85fr)', gap: '8px', alignItems: 'center' } },
+          h('span', { className: 'dshbb-label', style: { margin: 0, whiteSpace: 'nowrap' } }, label),
+          h('select', {
+            className: 'dshbb-input',
+            disabled: saving,
+            'aria-label': `${label} 智能体提供方`,
+            value: selectedAgentKey,
+            onChange: (e) => {
+              const nextKey = e.target.value
+              if (nextKey === 'dsh') {
+                updateRole({ provider: 'dsh', model: '', reasoningEffort: '' })
+              } else {
+                const target = routeCatalog.providersList.find((p) => p.key === nextKey)
+                const first = target?.models?.[0] ?? null
+                updateRole({ provider: nextKey, model: first?.id ?? '', reasoningEffort: first?.defaultEffort || '' })
+              }
+            },
+          },
+          routeCatalog.providersList.map((p) => h('option', { key: p.key, value: p.key }, p.label)),
+          !matched ? h('option', { value: selectedAgentKey }, `${selectedAgentKey}（自定义）`) : null),
+          h('select', {
+            className: 'dshbb-input',
+            disabled: saving,
+            'aria-label': `${label} 模型`,
+            value: selectedModelVal,
+            onChange: (e) => {
+              const val = e.target.value
+              if (isDsh) {
+                if (!val) { updateRole({ provider: 'dsh', model: '', reasoningEffort: '' }); return }
+                const sep = val.indexOf('::')
+                if (sep > 0) {
+                  const np = val.slice(0, sep)
+                  const nm = val.slice(sep + 2)
+                  const mm = (matched?.nativeGroups ?? []).find((g) => g.id === np)?.models?.find((m) => m.id === nm)
+                  const keep = mm?.reasoningEfforts?.some((ef) => ef.id === rawEffort) ? rawEffort : (mm?.defaultEffort || '')
+                  updateRole({ provider: np, model: nm, reasoningEffort: keep })
+                }
+              } else {
+                const mm = (matched?.models ?? []).find((m) => m.id === val)
+                const keep = mm?.reasoningEfforts?.some((ef) => ef.id === rawEffort) ? rawEffort : (mm?.defaultEffort || '')
+                updateRole({ provider: selectedAgentKey, model: val, reasoningEffort: keep })
+              }
+            },
+          },
+          isDsh
+            ? [
+                h('option', { key: '__default__', value: '' }, '跟随 DSH 默认模型'),
+                ...(matched?.nativeGroups ?? []).map((g) => h('optgroup', { key: g.id, label: g.name },
+                  g.models.map((m) => h('option', { key: `${g.id}::${m.id}`, value: `${g.id}::${m.id}` }, m.name)))),
+              ]
+            : [
+                h('option', { key: '__default__', value: '' }, matched?.models?.length ? '使用该智能体默认模型' : '默认模型（暂无缓存列表）'),
+                ...(matched?.models ?? []).map((m) => h('option', { key: m.id, value: m.id }, m.name)),
+              ],
+          !hasCurrentModel ? h('option', { value: selectedModelVal }, isDsh ? `${rawProv} · ${rawModel}` : rawModel) : null),
+          h('select', {
+            className: 'dshbb-input',
+            disabled: saving || effortOptions.length === 0,
+            'aria-label': `${label} 思考强度`,
+            title: effortOptions.length > 0 ? '选择默认思考强度' : '当前模型不支持切换思考强度',
+            value: validEffortVal,
+            onChange: (e) => updateRole({ reasoningEffort: e.target.value }),
+          },
+          h('option', { value: '' }, effortOptions.length > 0 ? (defaultEffort ? `默认 (${defaultEffort})` : '跟随默认') : '默认强度'),
+          effortOptions.map((ef) => h('option', { key: ef.id, value: ef.id }, ef.name || ef.id))))
+      }
+
+      const orchestrationPane = h('div', { className: 'dshbb-group' },
+        card('orch-playbook', t('orch.playbookTitle'), h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
+          prefCheckbox(t('orch.autoGeneratePlaybook'), prefs.autoGeneratePlaybook, (v) => updatePref('autoGeneratePlaybook', v), {
+            key: 'autoGeneratePlaybook',
+            desc: '主决策节点拆分任务时，自动把每个子任务的目标、允许修改的文件范围、步骤与验收标准写成 .md 手册文件，并维护总览索引 INDEX.md。',
+            tip: '建议开启，方便你在画布右侧或外部编辑器直接审查、修改后再批准执行。',
+          }),
+          h('div', { className: 'dshbb-grid' },
+            field(t('orch.storageMode'), h('select', {
+              className: 'dshbb-input',
+              'data-playbook-storage-mode': 'true',
+              disabled: saving,
+              value: prefs.playbookStorageMode,
+              onChange: (e) => {
+                const mode = e.target.value
+                setPrefsEdited(true)
+                mark(() => setPrefs((cur) => ({
+                  ...cur,
+                  playbookStorageMode: mode,
+                  obsidianCompatFormat: mode === 'obsidian' ? true : cur.obsidianCompatFormat,
+                })))
+              },
+            },
+              h('option', { value: 'workspace' }, t('orch.modeWorkspace')),
+              h('option', { value: 'custom' }, t('orch.modeCustom')),
+              h('option', { value: 'obsidian' }, t('orch.modeObsidian'))),
+            null, {
+              key: 'playbookStorageMode',
+              desc: '决定各项目编排手册默认存放在哪里：存在各自项目工作区内、集中存在某个自定义目录，或存入本机 Obsidian Vault。',
+              tip: '默认「项目内目录」开箱即用且跟项目代码绑定；习惯用 Obsidian 管理知识库时可切换到 Obsidian Vault。',
+            }),
+            prefs.playbookStorageMode === 'workspace'
+              ? textField(t('orch.relativeDir'), prefs.playbookRelativeDir, (v) => updatePref('playbookRelativeDir', v), null, '.demiurge/orchestration', {
+                key: 'playbookRelativeDir',
+                desc: '在每个项目工作区根目录下存放 Markdown 手册的相对子目录路径。',
+                tip: '保持默认 .demiurge/orchestration 即可；如果不希望提交到 Git，可将其加入 .gitignore。',
+              })
+              : null,
+            prefs.playbookStorageMode === 'custom'
+              ? textField(t('orch.baseDir'), prefs.playbookBaseDir, (v) => updatePref('playbookBaseDir', v), null, '/path/to/playbooks', {
+                key: 'playbookBaseDir',
+                desc: '统一存放所有项目手册的绝对目录路径，插件会在其下按项目名自动分文件夹。',
+                tip: '适合希望把所有项目的方案集中归档在同一个云盘/笔记目录的用户。',
+              })
+              : null),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
+            button(obsidianLoading ? t('orch.obsidianDetecting') : t('orch.obsidianDetect'), 'secondary', {
+              disabled: obsidianLoading,
+              onClick: detectObsidianNow,
+            }),
+            obsidianInfo
+              ? h('span', { className: 'dshbb-hint', style: { margin: 0 } },
+                obsidianInfo.installed
+                  ? t('orch.obsidianFound', { count: obsidianInfo.vaults?.length ?? 0 })
+                  : t('orch.obsidianNotFound'))
+              : null),
+          prefs.playbookStorageMode === 'obsidian'
+            ? h('div', { className: 'dshbb-grid' },
+              obsidianInfo?.vaults?.length > 0
+                ? field(t('orch.obsidianVault'), h('select', {
+                  className: 'dshbb-input',
+                  disabled: saving,
+                  value: prefs.obsidianVaultPath || '',
+                  onChange: (e) => updatePref('obsidianVaultPath', e.target.value),
+                },
+                  h('option', { value: '' }, '请选择 Vault'),
+                  obsidianInfo.vaults.map((v) => h('option', { key: v.id || v.path, value: v.path }, `${v.name} — ${v.path}`))),
+                null, {
+                  key: 'obsidianVaultPath',
+                  desc: '自动从本机 Obsidian 配置读取到的知识库（Vault）路径。',
+                  tip: '选择你日常管理研发项目的 Vault 即可，后续各项目也可在画布里单独覆盖。',
+                })
+                : textField(t('orch.obsidianVault'), prefs.obsidianVaultPath, (v) => updatePref('obsidianVaultPath', v), null, '填入 Vault 绝对路径或先点击上方检测', {
+                  key: 'obsidianVaultPath',
+                  desc: 'Obsidian Vault 根目录的绝对路径。',
+                  tip: '先点上方「检测本机 Obsidian」可自动识别下拉列表，无需手敲路径。',
+                }),
+              textField(t('orch.obsidianSubdir'), prefs.obsidianSubdir, (v) => updatePref('obsidianSubdir', v), null, 'Demiurge', {
+                key: 'obsidianSubdir',
+                desc: '在选定 Obsidian Vault 内专门用来归档编排手册的子文件夹名称。',
+                tip: '默认 Demiurge，与你的其他手写笔记保持隔离、整洁不混杂。',
+              }))
+            : null,
+          prefCheckbox(t('orch.obsidianCompat'), prefs.obsidianCompatFormat, (v) => updatePref('obsidianCompatFormat', v), {
+            key: 'obsidianCompatFormat',
+            desc: '开启后手册顶部写入 YAML frontmatter 属性并用 [[双向链接]] 串联节点；关闭则生成标准纯 Markdown 和相对链接。',
+            tip: '用 Obsidian 查看建议开启；仅用普通编辑器或 GitHub 阅读保持关闭更清爽。',
+          }),
+          prefCheckbox(t('orch.autoMigratePlaybooks'), autoMigratePlaybooks, (v) => setAutoMigratePlaybooks(v), {
+            key: 'autoMigratePlaybooks',
+            desc: '更换默认保存位置并点击保存时，自动将所有跟随全局设置的旧目录 .md/.json 手册复制到新位置并更新画布引用路径。',
+            tip: '建议保持勾选；迁移默认保留原文件作为备份，同名不同内容不会覆盖。',
+          }),
+          migrateStatus ? h('p', { className: 'dshbb-hint', role: 'status', style: { margin: 0 } }, migrateStatus) : null)),
+
+        card('orch-defaults', t('orch.defaultsTitle'), h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
+          h('div', { className: 'dshbb-grid' },
+            field(t('orch.defaultMode'), h('select', {
+              className: 'dshbb-input',
+              disabled: saving,
+              value: prefs.defaultAutomationMode,
+              onChange: (e) => updatePref('defaultAutomationMode', e.target.value),
+            },
+              h('option', { value: 'manual' }, '手动'),
+              h('option', { value: 'semi_auto' }, '审批建点'),
+              h('option', { value: 'full_auto' }, '全自动')),
+            null, {
+              key: 'defaultAutomationMode',
+              desc: '新项目画布的默认编排控制级别：手动（自己建节点连线）、审批建点（主决策出草稿卡片，逐个审核再跑）、全自动（直接建点并启动）。',
+              tip: '推荐「审批建点」，既能省去手建节点的麻烦，又能在消耗 Token 前核对分工和模型。',
+            }),
+            field(t('orch.defaultReviewPolicy'), h('select', {
+              className: 'dshbb-input',
+              disabled: saving,
+              value: prefs.defaultReviewPolicy,
+              onChange: (e) => updatePref('defaultReviewPolicy', e.target.value),
+            },
+              h('option', { value: 'lead_direct' }, t('orch.reviewLeadDirect')),
+              h('option', { value: 'auto_by_scale' }, t('orch.reviewAutoScale')),
+              h('option', { value: 'always_reviewer' }, t('orch.reviewAlways'))),
+            null, {
+              key: 'defaultReviewPolicy',
+              desc: '控制执行节点完成后是由主决策会话直接汇总验收，还是额外建立独立的审查节点先审一轮再回流。',
+              tip: '默认「主决策直接统一验收」既保证全局上下文完整又省去一层转述成本；大型多模块任务可选「按规模自动」。',
+            }),
+            prefs.defaultReviewPolicy === 'auto_by_scale'
+              ? field(t('orch.reviewThreshold'), h('select', {
+                className: 'dshbb-input',
+                disabled: saving,
+                value: String(prefs.autoReviewScaleThreshold),
+                onChange: (e) => updatePref('autoReviewScaleThreshold', Number(e.target.value) || 3),
+              }, [2, 3, 4, 5, 6, 7, 8].map((n) => h('option', { key: n, value: String(n) }, `${n} 个节点`))), null, {
+                key: 'autoReviewScaleThreshold',
+                desc: '当审查策略为「按规模自动」时，本轮拆分出的执行节点数达到该值才自动增加独立审查节点。',
+                tip: '推荐 3 个节点：1–2 个小任务主决策直审，3 个以上大任务启用独立审查。',
+              })
+              : null,
             field(t('graph.maxParallel'), h('select', {
               className: 'dshbb-input',
               'data-graph-max-parallel': 'true',
@@ -3590,7 +4523,274 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 mark(() => setGraphMaxParallel(Math.max(1, Math.min(8, Number(event.target.value) || 3))))
               },
             }, [1, 2, 3, 4, 5, 6, 7, 8].map((n) => h('option', { key: n, value: String(n) }, String(n)))),
-            t('graph.maxParallelHint'))), `${graphMaxParallel} / 8`)))
+            null, {
+              key: 'graphMaxParallel',
+              desc: '画布同一时刻最多同时运行的执行节点数量；超出上限的节点会显示「排队中」，前序节点完成后自动出队启动。',
+              tip: '默认 3 兼顾速度与内存占用；机器内存充裕且多用远程 API 时可调至 4–6。',
+            }),
+            field(t('orch.defaultMaxRounds'), h('select', {
+              className: 'dshbb-input',
+              disabled: saving,
+              value: String(prefs.defaultMaxRounds),
+              onChange: (e) => updatePref('defaultMaxRounds', Number(e.target.value) || 3),
+            }, [1, 2, 3, 4, 5, 6, 8, 10].map((n) => h('option', { key: n, value: String(n) }, `${n} 轮`))), null, {
+              key: 'defaultMaxRounds',
+              desc: '闭环编排「执行 → 验收 → 返工」最多自动回流的轮次上限，达到后自动熔断暂停等待你拍板。',
+              tip: '推荐 3 轮，避免模型在棘手问题上无限死循环烧费用。',
+            }),
+            field(t('orch.defaultMaxAutoNodes'), h('select', {
+              className: 'dshbb-input',
+              disabled: saving,
+              value: String(prefs.defaultMaxAutoNodes),
+              onChange: (e) => updatePref('defaultMaxAutoNodes', Number(e.target.value) || 5),
+            }, [1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => h('option', { key: n, value: String(n) }, `${n} 个节点`))), null, {
+              key: 'defaultMaxAutoNodes',
+              desc: '全自动模式下单次规划最多允许自动创建的新会话数量；超出上限会自动降级为画布草稿卡片，等你逐个审批。',
+              tip: '推荐 5 个，防止主决策一次性拆出过多节点失控。',
+            }),
+            field(t('orch.defaultIsolation'), h('select', {
+              className: 'dshbb-input',
+              disabled: saving,
+              value: prefs.defaultIsolation,
+              onChange: (e) => updatePref('defaultIsolation', e.target.value),
+            },
+              h('option', { value: 'shared' }, 'shared（共享目录）'),
+              h('option', { value: 'worktree' }, 'worktree（独立工作树）')),
+            null, {
+              key: 'defaultIsolation',
+              desc: '决定新建执行节点是在当前项目目录直接读写（shared），还是创建独立 Git Worktree 隔离改动（worktree）。',
+              tip: '日常协作且文件分工明确选 shared 最轻量；多个节点要同时大改同一代码库且用 Git 管理时选 worktree 防冲突。',
+            }),
+            field(t('orch.autoNudgeLimit'), h('select', {
+              className: 'dshbb-input',
+              disabled: saving,
+              value: String(prefs.autoNudgeLimit),
+              onChange: (e) => updatePref('autoNudgeLimit', Number(e.target.value)),
+            },
+              h('option', { value: '0' }, '0（关闭自动提醒）'),
+              h('option', { value: '1' }, '1 次（推荐）'),
+              h('option', { value: '2' }, '2 次')),
+            null, {
+              key: 'autoNudgeLimit',
+              desc: '当小模型跑完一轮但忘记调用交接工具或输出交接块时，系统自动发一条极短提醒追要交接的最多重试次数。',
+              tip: '推荐 1 次，能解决绝大多数小模型忘交接卡流程的问题，同时不会反复骚扰。',
+            })),
+          h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '6px', borderTop: '1px solid var(--border-subtle, rgba(128,128,128,0.18))' } },
+            h('span', { className: 'dshbb-label dshbb-labelRow' },
+              h('span', null, t('orch.defaultRouting')),
+              helpIcon({
+                key: 'defaultRoutingPolicy',
+                desc: '为「主决策 / 执行 / 审查」三类角色预设全局默认智能体与模型分层，新项目画布会自动套用。',
+                tip: '推荐「强模型做主决策与审查 + 高性价比快速模型做执行」，兼顾任务质量与费用控制。',
+              })),
+            helpPanel({
+              key: 'defaultRoutingPolicy',
+              desc: '为「主决策 / 执行 / 审查」三类角色预设全局默认智能体与模型分层，新项目画布会自动套用。',
+              tip: '推荐「强模型做主决策与审查 + 高性价比快速模型做执行」，兼顾任务质量与费用控制。',
+            }),
+            h('div', { style: { display: 'grid', gridTemplateColumns: '92px minmax(120px, 1fr) minmax(130px, 1.2fr) minmax(96px, 0.85fr)', gap: '8px', fontSize: '11px', opacity: 0.65, padding: '0 2px' } },
+              h('span', null, '角色'),
+              h('span', null, '智能体提供方'),
+              h('span', null, '模型'),
+              h('span', null, '思考强度')),
+            routePickerRow('decision', t('orch.roleDecision')),
+            routePickerRow('architect', t('orch.roleArchitect')),
+            routePickerRow('implementer', t('orch.roleImplementer')),
+            routePickerRow('researcher', t('orch.roleResearcher')),
+            routePickerRow('tester', t('orch.roleTester')),
+            routePickerRow('reviewer', t('orch.roleReviewer')),
+            routePickerRow('general', t('orch.roleGeneral'))))),
+
+        card('orch-memory', t('orch.memoryTitle'), h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+          prefCheckbox(t('orch.projectMemoryEnabled'), prefs.projectMemoryEnabled, (v) => updatePref('projectMemoryEnabled', v), {
+            key: 'projectMemoryEnabled',
+            desc: '在项目根目录维护精简热记忆 PROJECT_MEMORY.md（所有智能体都能直接读到），同时在手册目录下维护各会话隔离流水 sessions/ 与总览 CHANGELOG.md。',
+            tip: '建议开启，可大幅减少跨会话/跨天恢复上下文的重复沟通；不会未经允许覆盖已存在的根目录文件。',
+          }),
+          h('div', { className: 'dshbb-grid' },
+            field(t('orch.memoryAutoCapture'), h('select', {
+              className: 'dshbb-input',
+              'data-memory-auto-capture': 'true',
+              disabled: saving || !prefs.projectMemoryEnabled,
+              value: prefs.memoryAutoCapture,
+              onChange: (e) => updatePref('memoryAutoCapture', e.target.value),
+            },
+              h('option', { value: 'changes_only' }, t('orch.memoryCaptureChanges')),
+              h('option', { value: 'all_turns' }, t('orch.memoryCaptureAll')),
+              h('option', { value: 'off' }, t('orch.memoryCaptureOff'))),
+            null, {
+              key: 'memoryAutoCapture',
+              desc: '由插件后端自动监听项目内任意会话（含普通单会话、画布节点及外部 Codex/ACP）结束事件，把改过的文件、命令结果与摘要写入 sessions/<sid>.md 与 CHANGELOG.md，避免模型忘记录。',
+              tip: '推荐「仅记录有文件/命令改动或交接的轮次」，既保证零遗漏又不会把纯闲聊刷屏记进去。',
+            })),
+          prefCheckbox(t('orch.useAgentsMdRules'), prefs.useAgentsMdRules, (v) => updatePref('useAgentsMdRules', v), {
+            key: 'useAgentsMdRules',
+            desc: '自动读取项目根目录的 AGENTS.md（或 agents.md）并作为规则约束同步注入当前会话及外部 Codex / ACP，确保所有智能体遵守同一套项目工作指令与归档口径。',
+            tip: '建议开启；若某项目尚未建 AGENTS.md，可在画布「路由与手册」弹窗一键初始化模板。',
+          }),
+          prefCheckbox(t('orch.handoffIncludeProjectMemory'), prefs.handoffIncludeProjectMemory, (v) => updatePref('handoffIncludeProjectMemory', v), {
+            key: 'handoffIncludeProjectMemory',
+            desc: '在同一会话切换智能体（如 DSH → Codex / ACP）时，在状态锚点内自动附带根目录 PROJECT_MEMORY.md 摘要，防止新智能体丢掉项目全局约束。',
+            tip: '建议保持开启，配合 32K 交接预算可最大化保障切换后的任务质量。',
+          }))),
+
+        card('orch-handoff', t('orch.handoffTitle'), h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+          h('div', { className: 'dshbb-grid' },
+            field(t('orch.handoffTokenCap'), h('select', {
+              className: 'dshbb-input',
+              disabled: saving,
+              value: String(prefs.handoffTokenCap),
+              onChange: (e) => {
+                const nextTc = Number(e.target.value) || 32000
+                setPrefsEdited(true)
+                mark(() => setPrefs((cur) => ({
+                  ...cur,
+                  handoffTokenCap: nextTc,
+                  handoffByteCap: cur.handoffByteCapAuto ? Math.max(64000, nextTc * 6) : cur.handoffByteCap,
+                })))
+              },
+            }, [8000, 16000, 32000, 64000].map((n) => h('option', { key: n, value: String(n) }, `${n / 1000}K tokens${n === 32000 ? '（推荐）' : ''}`))), null, {
+              key: 'handoffTokenCap',
+              desc: '在同一会话里中途切换智能体（如 DSH → Codex / ACP）时，最多把多少历史对话 Token 注入给新智能体；超出部分会自动归档并落盘为本地只读文件，供外部 CLI 直接读取找回。',
+              tip: '质量优先推荐 32K（长研发对话可选 64K）；普通短对话 16K 足够。',
+            }),
+            field(t('orch.handoffByteCap'), h('input', {
+              type: 'number',
+              className: 'dshbb-input',
+              disabled: saving || prefs.handoffByteCapAuto,
+              value: String(prefs.handoffByteCapAuto ? Math.max(64000, prefs.handoffTokenCap * 6) : prefs.handoffByteCap),
+              onChange: (e) => updatePref('handoffByteCap', Math.max(4000, Number(e.target.value) || 192000)),
+            }), null, {
+              key: 'handoffByteCap',
+              desc: '与 Token 上限配合的 UTF-8 字节硬上限（中文约 3 字节/字），实际取两者中较小值。',
+              tip: '建议开启下方自动联动（按 6 字节/token 计算，32K 对应 192,000 字节），防止中文会话被字节上限提前腰斩。',
+            })),
+          prefCheckbox(t('orch.handoffByteCapAuto'), prefs.handoffByteCapAuto, (v) => {
+            setPrefsEdited(true)
+            mark(() => setPrefs((cur) => ({
+              ...cur,
+              handoffByteCapAuto: v,
+              handoffByteCap: v ? Math.max(64000, cur.handoffTokenCap * 6) : cur.handoffByteCap,
+            })))
+          }, {
+            key: 'handoffByteCapAuto',
+            desc: '开启后字节上限会自动按「Token 上限 × 6」计算，解决中文 UTF-8 字节偏多导致 32K/64K 实际被旧版 64KB 截断的问题。',
+            tip: '强烈建议开启；仅需手动精细限流字节时再关闭。',
+          }),
+          prefCheckbox(t('orch.handoffStateSnapshot'), prefs.handoffStateSnapshot, (v) => updatePref('handoffStateSnapshot', v), {
+            key: 'handoffStateSnapshot',
+            desc: '切换智能体时，自动提取并附带一段紧凑状态锚点（已改文件、最近命令成败、最新待办及实时 Git 工作区变更摘要），确保新智能体不会基于过时记忆重复返工。',
+            tip: '强烈建议保持开启，对切换后的任务连续性提升非常明显且占用极小。',
+          }),
+          prefCheckbox(t('orch.forwardDynamicSystem'), prefs.forwardDynamicSystemPrompt, (v) => updatePref('forwardDynamicSystemPrompt', v), {
+            key: 'forwardDynamicSystemPrompt',
+            desc: '切换到 Codex / ACP 时，把宿主动态注入的项目编排角色职责、关联会话说明等上下文同步透传过去（按内容哈希去重，仅首次或变更时发送一次）。',
+            tip: '建议保持开启，否则切换到外部 CLI 后模型会丢失画布角色和交接协议约束。',
+          }),
+          prefCheckbox(t('orch.liveSteer'), prefs.liveSteer, (v) => updatePref('liveSteer', v), {
+            key: 'liveSteer',
+            desc: '外部 ACP 智能体正在执行长任务时，你中途发出的新指示会立刻插队送达正在运行的回合，无需等本轮全部跑完。',
+            tip: '建议保持开启，方便随时纠偏。',
+          }),
+          prefCheckbox(t('orch.accountAccess'), prefs.accountAccess, (v) => updatePref('accountAccess', v), {
+            key: 'accountAccess',
+            desc: '允许插件定时读取 Codex / MiniMax / OpenCode 等账户的剩余额度，并在输入框下方展示配额徽章。',
+            tip: '建议开启，方便随时掌握外部额度消耗；如不想后台拉取配额可关闭。',
+          }))),
+
+        card('orch-perf', t('orch.perfTitle'), h('div', { className: 'dshbb-grid' },
+          field(t('orch.acpIdleShutdown'), h('select', {
+            className: 'dshbb-input',
+            disabled: saving,
+            value: String(prefs.acpIdleShutdownMs),
+            onChange: (e) => updatePref('acpIdleShutdownMs', Number(e.target.value)),
+          },
+            h('option', { value: '180000' }, '3 分钟'),
+            h('option', { value: '600000' }, '10 分钟（默认）'),
+            h('option', { value: '1800000' }, '30 分钟'),
+            h('option', { value: '0' }, '永不关闭')),
+          null, {
+            key: 'acpIdleShutdownMs',
+            desc: '外部 ACP 子进程连续闲置这么久后自动退出释放内存，下次发消息时会自动拉起并续接历史，不会丢失对话。',
+            tip: '默认 10 分钟；内存紧张可调 3 分钟，频繁来回切换希望零冷启动延迟可调 30 分钟。',
+          }),
+          field(t('orch.turnTimeout'), h('select', {
+            className: 'dshbb-input',
+            disabled: saving,
+            value: String(prefs.turnTimeoutMs),
+            onChange: (e) => updatePref('turnTimeoutMs', Number(e.target.value)),
+          },
+            h('option', { value: '300000' }, '5 分钟'),
+            h('option', { value: '600000' }, '10 分钟（默认）'),
+            h('option', { value: '1200000' }, '20 分钟'),
+            h('option', { value: '1800000' }, '30 分钟')),
+          null, {
+            key: 'turnTimeoutMs',
+            desc: '外部智能体单轮回答/工具执行的最长允许时间，超时会自动中止防止永久挂起。',
+            tip: '常规代码开发 10 分钟足够；如果经常跑大型全量测试或科研仿真，建议调至 20–30 分钟。',
+          }),
+          field(t('orch.idleTimeout'), h('select', {
+            className: 'dshbb-input',
+            disabled: saving,
+            value: String(prefs.idleTimeoutMs),
+            onChange: (e) => updatePref('idleTimeoutMs', Number(e.target.value)),
+          },
+            h('option', { value: '60000' }, '1 分钟'),
+            h('option', { value: '120000' }, '2 分钟（默认）'),
+            h('option', { value: '300000' }, '5 分钟'),
+            h('option', { value: '600000' }, '10 分钟')),
+          null, {
+            key: 'idleTimeoutMs',
+            desc: '流式输出期间如果连续这么久既没有新文字也没有任何工具活动，就判定连接假死并中止本轮。',
+            tip: '默认 2 分钟；若使用超长思考推理模型或慢速代理网络，建议调到 5 分钟。',
+          }),
+          field(t('orch.hostHeapGuard'), h('input', {
+            type: 'number',
+            className: 'dshbb-input',
+            disabled: saving,
+            value: String(prefs.hostHeapGuardMb),
+            onChange: (e) => updatePref('hostHeapGuardMb', Math.max(0, Math.round(Number(e.target.value) || 0))),
+          }), null, {
+            key: 'hostHeapGuardMb',
+            desc: 'Electron 宿主进程 V8 堆内存安全阈值（单位 MB）。超过该值时拒绝再启动新的 Codex 回合，防止整个 DSH 直接内存溢出闪退；填 0 表示关闭保护。',
+            tip: '16 GB 及以上内存电脑保持默认 3072 MB（3 GB）即可，8 GB 内存可适当调低至 2048 MB。',
+          }))))
+
+      return h('section', {
+        'data-backend-bridge-settings': tab,
+        'data-mcp-active': tab === 'mcp' ? 'true' : 'false',
+        className: `dshbb-section${tab === 'mcp' ? ' dshbb-section--mcp' : ''}`,
+      },
+        h('div', { className: 'dshbb-header' },
+          h('h3', { className: 'dshbb-title' }, t(tab === 'mcp' ? 'mcp.title' : tab === 'orchestration' ? 'orch.title' : 'providers.title')),
+          h('div', { className: 'dshbb-tabs', role: 'tablist' },
+            tabButton('providers', t('providers.title')),
+            tabButton('mcp', t('tabs.mcp')),
+            tabButton('orchestration', t('tabs.orchestration'))),
+          h('span', { style: { flex: 1 } }),
+          (tab === 'providers' || tab === 'orchestration') && status === 'saved' ? h('span', { role: 'status', className: 'dshbb-notice', 'data-tone': 'success' }, t('settings.saved')) : null,
+          (tab === 'providers' || tab === 'orchestration') && status === 'error' ? h('span', { role: 'alert', className: 'dshbb-notice', 'data-tone': 'error' }, t('settings.error')) : null,
+          (tab === 'providers' || tab === 'orchestration' || dirty) ? button(saving ? t('settings.saving') : t('settings.save'), 'primary', {
+            // Always clickable while the namespace is writable: pressing it
+            // without edits still writes the current values, which is how a
+            // stale draft gets repaired.
+            disabled: saving || !snapshot.writable,
+            onClick: save,
+          }) : null),
+        h('p', { className: 'dshbb-intro' }, t(tab === 'mcp'
+          ? (mcpMode === 'inject' ? 'mcp.injectHint' : 'mcp.hint')
+          : tab === 'orchestration'
+            ? 'orch.hint'
+            : 'providers.hint')),
+        tab === 'mcp'
+          ? mcpPane
+          : tab === 'orchestration'
+            ? orchestrationPane
+            : h('div', { className: 'dshbb-group' },
+              providerStrip,
+              codex.enabled && nativeEdited ? h('p', { className: 'dshbb-hint', role: 'status' }, t('providers.saveFirst')) : null,
+              activeId === nativeId ? codexPane : agentPane,
+              activeId ? modelsPane(activeId) : null))
     }
 
     // Settings-panel row icon: one route forking into two providers.

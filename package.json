@@ -5,7 +5,8 @@
   "author": "zht0727",
   "type": "module",
   "engines": {
-    "node": "^22.19.0 || >=24.0.0"
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": ">=0.3.0-rc.1"
   },
   "main": "lib/index.js",
   "exports": {
@@ -24,7 +25,10 @@
   "scripts": {
     "build:client": "node client-src/build.mjs",
     "check:client": "node client-src/build.mjs --check",
-    "test": "node client-src/build.mjs --check && node scripts/test-mapper.mjs && node scripts/test-wire.mjs && node scripts/test-handoff.mjs && node scripts/test-adapter.mjs && node scripts/test-threads.mjs && node scripts/test-approval.mjs && node scripts/test-permission.mjs && node scripts/test-host.mjs && node scripts/test-agent-check.mjs && node scripts/test-updates.mjs && node scripts/test-mcp.mjs && node scripts/test-mcp-tools.mjs && node scripts/test-host-monitor.mjs && node scripts/test-quota.mjs && node scripts/test-acp.mjs && node scripts/test-models.mjs && node scripts/test-minimax-quota.mjs && node scripts/test-opencode-quota.mjs && node scripts/test-account-quota.mjs && node scripts/test-workspace-graph.mjs && node scripts/test-orchestrator.mjs && node scripts/test-cross-platform.mjs && node scripts/test-client.mjs",
+    "test": "node client-src/build.mjs --check && node scripts/test-mapper.mjs && node scripts/test-wire.mjs && node scripts/test-handoff.mjs && node scripts/test-adapter.mjs && node scripts/test-threads.mjs && node scripts/test-approval.mjs && node scripts/test-permission.mjs && node scripts/test-host.mjs && node scripts/test-agent-check.mjs && node scripts/test-updates.mjs && node scripts/test-mcp.mjs && node scripts/test-mcp-tools.mjs && node scripts/test-mcp-hub.mjs && node scripts/test-host-monitor.mjs && node scripts/test-quota.mjs && node scripts/test-acp.mjs && node scripts/test-models.mjs && node scripts/test-minimax-quota.mjs && node scripts/test-opencode-quota.mjs && node scripts/test-account-quota.mjs && node scripts/test-playbook.mjs && node scripts/test-memory.mjs && node scripts/test-workspace-graph.mjs && node scripts/test-orchestrator.mjs && node scripts/test-ws-mcp.mjs && node scripts/test-cross-platform.mjs && node scripts/test-client.mjs",
+    "test:ws-mcp": "node scripts/test-ws-mcp.mjs",
+    "test:playbook": "node scripts/test-playbook.mjs",
+    "test:memory": "node scripts/test-memory.mjs",
     "test:workspace-graph": "node scripts/test-workspace-graph.mjs",
     "test:orchestrator": "node scripts/test-orchestrator.mjs",
     "test:cross-platform": "node scripts/test-cross-platform.mjs",
@@ -73,7 +77,7 @@
     },
     "compatibility": {
       "dshReleases": {
-        "0.2.2-rc.5": "compatible"
+        "0.3.0-rc.4": "compatible"
       }
     }
   },

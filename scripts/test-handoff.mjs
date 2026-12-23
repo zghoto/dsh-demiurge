@@ -1,7 +1,7 @@
 // Handoff contract test. Pure functions only, so it costs no Codex quota.
 //
 //   node scripts/test-handoff.mjs
-import { attachmentTokens, handoffBudget, imageBlocksOf, selectHistory, buildInjection, turnInput, coverageText, alreadyDelivered, renderedText, HandoffArchive } from '../lib/codex/handoff.mjs'
+import { attachmentTokens, handoffBudget, imageBlocksOf, selectHistory, buildInjection, turnInput, coverageText, alreadyDelivered, renderedText, extractStateSnapshot, extractDynamicSystemPrompt, safeArchiveFilename, DEFAULT_TOKEN_CAP, DEFAULT_BYTE_CAP, HandoffArchive } from '../lib/codex/handoff.mjs'
 
 let failures = 0
 const check = (label, condition, detail) => {
@@ -369,6 +369,77 @@ const assistant = (id, text) => ({ id, role: 'assistant', content: [{ type: 'tex
   const trimmedBudget = 500 + 1500 + 400
   const keptByTruncation = selectHistory([toolMessage], trimmedBudget).kept.length === 1
   check('truncation lets a big tool item fit a small budget', keptByTruncation)
+}
+
+// ── v3.1 state snapshot & dynamic system prompt extraction ─────────────────
+{
+  const msgs = [
+    user('u1', 'fix auth'),
+    {
+      id: 'a1',
+      role: 'assistant',
+      content: [
+        { type: 'tool-call', id: 'tc1', name: 'edit_file', arguments: { Path: 'lib/auth.mjs' } },
+        { type: 'tool-call', id: 'tc2', name: 'run_command', arguments: { CommandLine: 'npm test' } },
+        { type: 'tool-call', id: 'tc3', name: 'update_steps', arguments: { steps: [{ title: 'Patch auth', status: 'done' }, { title: 'Add tests', status: 'pending' }] } },
+      ],
+    },
+    {
+      id: 'r1',
+      role: 'user',
+      content: [{ type: 'tool-result', toolCallId: 'tc2', isError: false, text: 'ok' }],
+    },
+  ]
+  const snap = extractStateSnapshot(msgs)
+  check('snapshot extracts touched files', snap?.touchedFiles?.includes('lib/auth.mjs'))
+  check('snapshot extracts recent command with pass flag', snap?.recentCommands?.[0]?.command === 'npm test' && snap?.recentCommands?.[0]?.ok === true)
+  check('snapshot extracts todos', snap?.latestTodos?.length === 2)
+  const inj = buildInjection(msgs, 50_000)
+  check('buildInjection attaches state snapshot anchor', inj.stateSnapshot !== null && inj.items.some((i) => i.content[0].text.includes('[State Snapshot')))
+  const noSnap = buildInjection([user('u2', 'hi')], 50_000)
+  check('plain prose produces no snapshot anchor', noSnap.stateSnapshot === null)
+  const dyn = extractDynamicSystemPrompt('base rules\n\n[项目编排画布 · 节点职责]\n你是主决策节点')
+  check('extractDynamicSystemPrompt finds canvas block', Boolean(dyn?.text?.includes('主决策节点') && dyn?.hash?.length === 16))
+  const dynFromReminder = extractDynamicSystemPrompt('', [
+    {
+      role: 'user',
+      content: [{ type: 'text', text: '<system-reminder>\nThe following information describes your current session:\n\n[项目编排画布 · 节点职责]\n你当前在项目编排画布中的角色是【主决策节点 (decision)】。\n</system-reminder>\n\n帮我做个小测试' }],
+    },
+  ])
+  check('extractDynamicSystemPrompt recovers canvas role from <system-reminder>', Boolean(dynFromReminder?.text?.includes('主决策节点 (decision)')))
+  const dynIgnoresPlainReminder = extractDynamicSystemPrompt('', [
+    { role: 'user', content: '<system-reminder>Plain permission state only</system-reminder>\nhi' },
+  ])
+  check('extractDynamicSystemPrompt ignores plain permission reminders', dynIgnoresPlainReminder === null)
+}
+
+// ── v3.2 quality-first defaults, disk-mirrored HandoffArchive & live Git/memory anchor ──
+{
+  const { existsSync, mkdtempSync, readFileSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  check('default token cap upgraded to 32K', DEFAULT_TOKEN_CAP === 32_000)
+  check('default byte cap upgraded to 192KB for CJK safety', DEFAULT_BYTE_CAP === 192_000)
+  const cacheRoot = mkdtempSync(join(tmpdir(), 'dsh-handoff-cache-'))
+  try {
+    const arc = new HandoffArchive({ cacheDir: cacheRoot })
+    arc.remember('sess:abc', [{ id: 'a1#tool0', role: 'assistant', kind: 'activity', text: 'omitted payload' }])
+    const expectedPath = join(arc.dirFor('sess:abc'), `${safeArchiveFilename('a1#tool0')}.txt`)
+    check('omitted item mirrored to disk for external CLIs', existsSync(expectedPath))
+    check('mirrored file holds original text', readFileSync(expectedPath, 'utf8').includes('omitted payload'))
+    const cov = coverageText({ total: 5, kept: 3, omittedIds: ['a1#tool0'], readTool: 'handoff_read', omittedDir: arc.dirFor('sess:abc') })
+    check('coverage mentions local omittedDir for external CLIs', cov.includes(arc.dirFor('sess:abc')))
+    const injWithMem = buildInjection([user('u1', 'continue')], 50_000, new Set(), {
+      gitSnapshot: { text: 'Branch: main\nWorking tree: clean' },
+      projectMemory: '# Project\n- Never break schema',
+    })
+    const joined = injWithMem.items.map((i) => i.content[0].text).join('\n')
+    check('state snapshot includes live git status & project memory', joined.includes('Branch: main') && joined.includes('Never break schema'))
+    arc.forget('sess:abc')
+    check('forget cleans session disk cache', !existsSync(expectedPath))
+  } finally {
+    rmSync(cacheRoot, { recursive: true, force: true })
+  }
 }
 
 if (failures > 0) {

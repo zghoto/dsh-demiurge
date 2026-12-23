@@ -254,4 +254,356 @@ assert.equal(finished.status, 'completed')
   assert.equal(disp.dispatched.length, 1)
 }
 
+// ── v3.1: lead_direct, DAG dependsOn + waiting_input, concurrency queue, external CLI fence & auto-nudge ──
+{
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const tmpPb = mkdtempSync(join(tmpdir(), 'dsh-orch-v31-'))
+  try {
+    const wsId = 'ws-v31'
+    const sent = []
+    let sidSeq = 0
+    const mockCtx31 = {
+      workspaceRegistry: {
+        list: () => [{ id: wsId, path: tmpPb, title: 'Proj31', sessionIds: ['lead-31'] }],
+        get: (id) => ({ id, path: tmpPb, title: 'Proj31', sessionIds: ['lead-31'] }),
+        archivedSessionIds: [],
+        pinnedSessionIds: [],
+      },
+      sessionQuery: {
+        listSessions: async () => [{ header: { id: 'lead-31', cwd: tmpPb, title: 'Lead31', updatedAt: 1000 }, live: true, persisted: true }],
+        readSurface: async (sid) => ({ session: { id: sid }, events: [] }),
+      },
+      sessionController: {
+        create: async () => ({ sessionId: `s31-${++sidSeq}` }),
+        selectModel: async () => {},
+        resolveAgent: async (sessionId) => ({
+          agent: {
+            status: 'idle',
+            inject: async (m) => { sent.push({ kind: 'inject', sessionId, text: m.content[0].text }) },
+            followup: async (m) => { sent.push({ kind: 'followup', sessionId, text: m.content[0].text }) },
+            steer: async (m) => { sent.push({ kind: 'steer', sessionId, text: m.content[0].text }) },
+          },
+        }),
+      },
+    }
+    const st31 = new WorkspaceGraphStore({ dir: null })
+    st31.syncLocalSessions(wsId, { title: 'Proj31', path: tmpPb }, [
+      { sessionId: 'lead-31', title: 'Lead31', provider: 'dsh', updatedAt: 1000 },
+    ])
+    // Explicit lead_direct review policy + graphMaxParallel: 2 + autoNudgeLimit: 1
+    st31.setRoutingPolicy(wsId, { reviewPolicy: 'lead_direct', maxAutoNodes: 6 })
+    const cat31 = new WorkspaceCatalog({ ctx: mockCtx31 })
+    const br31 = new WorkspaceGraphBridge({ ctx: mockCtx31, catalog: cat31, store: st31 })
+    const o31 = new WorkspaceOrchestrator({
+      store: st31,
+      catalog: cat31,
+      bridge: br31,
+      liveCfg: () => ({ graphMaxParallel: 2, autoGeneratePlaybook: true, autoNudgeLimit: 1 }),
+    })
+
+    // 1. Lead submits plan via fenced ```ws-plan```? Test direct proposePlan with A -> B -> C + independent D
+    o31.startRun(wsId, { leadNodeId: 'lead-31', goal: 'ABCD 并行流水线', automationMode: 'full_auto', maxRounds: 3 })
+    const plan31 = await o31.proposePlan(wsId, {
+      proposedByNodeId: 'lead-31',
+      rationale: 'A/B/D 先并行，C 等 B 完再启',
+      workers: [
+        { tempId: 'A', taskId: 'A', title: '任务A', prompt: '执行A' },
+        { tempId: 'B', taskId: 'B', title: '任务B', prompt: '独立部分先做，再等A', dependsOn: ['A'], startMode: 'immediate' },
+        { tempId: 'C', taskId: 'C', title: '任务C', prompt: '等待B完成', dependsOn: ['B'], startMode: 'wait_deps' },
+        { tempId: 'D', taskId: 'D', title: '任务D', prompt: '完全独立任务' },
+      ],
+      reviewer: { title: '不应生成的冗余审查' },
+    })
+    assert.equal(plan31.autoApplied, true)
+    assert.equal(plan31.proposal.reviewer, null, 'lead_direct must drop redundant reviewer node')
+    const g31 = st31.getOrCreate(wsId)
+    const nodes31 = Object.values(g31.nodes).filter((n) => n.currentTaskId)
+    const byTask = new Map(nodes31.map((n) => [n.currentTaskId, n]))
+    assert.equal(byTask.get('A').orchestrationState, 'running')
+    assert.equal(byTask.get('B').orchestrationState, 'running')
+    assert.equal(byTask.get('C').orchestrationState, 'waiting_upstream')
+    assert.equal(byTask.get('D').orchestrationState, 'queued', '3rd immediate worker must queue when graphMaxParallel=2')
+    assert.ok(byTask.get('A').playbookPath && byTask.get('A').handoffFilePath, 'playbook & handoff file paths must be assigned')
+
+    // 2. B reports `waiting_input` -> frees a concurrency slot -> D automatically dequeues!
+    await o31.submitHandoff(wsId, { nodeId: byTask.get('B').id, status: 'waiting_input', summary: 'B 独立部分已完成，等 A' })
+    assert.equal(byTask.get('B').orchestrationState, 'waiting_upstream')
+    assert.equal(byTask.get('D').orchestrationState, 'running', 'D must dequeue after B enters waiting_input')
+
+    // 3. A writes handoff JSON file (external CLI channel) -> onSessionTurnEnd detects & submits automatically
+    writeFileSync(byTask.get('A').handoffFilePath, JSON.stringify({ status: 'done', summary: 'A finished via file' }), 'utf8')
+    const hitA = o31.onSessionTurnEnd(byTask.get('A').sessionId, { enableAutoNudge: true })
+    assert.equal(hitA.status, 'handoff_from_file')
+    await new Promise((r) => setTimeout(r, 40))
+    assert.equal(byTask.get('A').orchestrationState, 'completed')
+    assert.equal(byTask.get('B').orchestrationState, 'running', 'B must auto-wake once dependency A completes')
+
+    // 4. B submits via fenced ```ws-handoff``` block -> auto-wakes C!
+    const hitB = o31.onSessionTurnEnd(byTask.get('B').sessionId, {
+      enableAutoNudge: true,
+      lastAssistantText: '全部完成\n```ws-handoff\n{"status":"done","summary":"B done via fence"}\n```',
+    })
+    assert.equal(hitB.status, 'handoff_from_fence')
+    await new Promise((r) => setTimeout(r, 40))
+    assert.equal(byTask.get('B').orchestrationState, 'completed')
+    assert.equal(byTask.get('C').orchestrationState, 'running', 'C must auto-wake once dependency B completes')
+
+    // 5. Auto-nudge fires once when D ends turn without handoff, then falls back to pending_handoff on 2nd miss
+    const nudge1 = o31.onSessionTurnEnd(byTask.get('D').sessionId, { enableAutoNudge: true })
+    assert.equal(nudge1.status, 'auto_nudged')
+    assert.equal(byTask.get('D').autoNudgeCount, 1)
+    const miss2 = o31.onSessionTurnEnd(byTask.get('D').sessionId, { enableAutoNudge: true })
+    assert.equal(miss2.status, 'pending_handoff')
+  } finally {
+    rmSync(tmpPb, { recursive: true, force: true })
+  }
+}
+
+// ── Test 6: Manual mode closed-loop auto feedback wiring + Fan-in barrier back to Lead + forceFeedbackToLead ──
+{
+  const wsId = 'ws-manual-loop'
+  const sent = []
+  const mockCtxM = {
+    workspaceRegistry: {
+      list: () => [{ id: wsId, path: '/tmp', title: 'ManualProj', sessionIds: ['lead-m', 'w1-m', 'w2-m', 'w3-m'] }],
+      get: (id) => ({ id, path: '/tmp', title: 'ManualProj', sessionIds: ['lead-m', 'w1-m', 'w2-m', 'w3-m'] }),
+      archivedSessionIds: [],
+      pinnedSessionIds: [],
+    },
+    sessionQuery: {
+      listSessions: async () => ['lead-m', 'w1-m', 'w2-m', 'w3-m'].map((id) => ({ header: { id, cwd: '/tmp', title: id, updatedAt: 1000 }, live: true, persisted: true })),
+      readSurface: async (sid) => ({ session: { id: sid }, events: [] }),
+    },
+    sessionController: {
+      create: async () => ({ sessionId: 'unused' }),
+      selectModel: async () => {},
+      resolveAgent: async (sessionId) => ({
+        agent: {
+          status: 'idle',
+          inject: async (m) => { sent.push({ kind: 'inject', sessionId, text: m.content[0].text }) },
+          followup: async (m) => { sent.push({ kind: 'followup', sessionId, text: m.content[0].text }) },
+          steer: async (m) => { sent.push({ kind: 'steer', sessionId, text: m.content[0].text }) },
+        },
+      }),
+    },
+  }
+  const stM = new WorkspaceGraphStore({ dir: null })
+  stM.syncLocalSessions(wsId, { title: 'ManualProj', path: '/tmp' }, [
+    { sessionId: 'lead-m', title: '主决策测试', provider: 'dsh', updatedAt: 1000 },
+    { sessionId: 'w1-m', title: '实现节点 1', provider: 'dsh', updatedAt: 1001 },
+    { sessionId: 'w2-m', title: '实现节点 2', provider: 'dsh', updatedAt: 1002 },
+    { sessionId: 'w3-m', title: '实现节点 3', provider: 'dsh', updatedAt: 1003 },
+  ])
+  stM.updateNodeMeta(wsId, 'sess:lead-m', { role: 'decision' })
+  stM.updateNodeMeta(wsId, 'sess:w1-m', { role: 'implementer' })
+  stM.updateNodeMeta(wsId, 'sess:w2-m', { role: 'implementer' })
+  stM.updateNodeMeta(wsId, 'sess:w3-m', { role: 'implementer' })
+  // User manually links lead -> 3 workers with brief context edges
+  for (const wid of ['sess:w1-m', 'sess:w2-m', 'sess:w3-m']) {
+    stM.connectEdge(wsId, { from: 'sess:lead-m', to: wid, mode: 'brief', kind: 'context' })
+  }
+  const catM = new WorkspaceCatalog({ ctx: mockCtxM })
+  const brM = new WorkspaceGraphBridge({ ctx: mockCtxM, catalog: catM, store: stM })
+  const oM = new WorkspaceOrchestrator({ store: stM, catalog: catM, bridge: brM })
+
+  // 1. Clicking "启动闭环" automatically wires orange feedback edges from all 3 workers back to Lead & groups them
+  oM.startRun(wsId, { leadNodeId: 'lead-m', goal: '手动三节点闭环测试', automationMode: 'manual', maxRounds: 3 })
+  const gM = stM.getOrCreate(wsId)
+  const fbEdges = Object.values(gM.edges).filter((e) => e.kind === 'feedback' && e.to === 'sess:lead-m')
+  assert.equal(fbEdges.length, 3, 'startRun must auto-wire orange feedback edges from all manually linked workers')
+  assert.ok(gM.nodes['sess:lead-m'].groupId && gM.nodes['sess:w1-m'].groupId === gM.nodes['sess:lead-m'].groupId, 'all closed-loop members must share one group')
+
+  // 2. Lead dispatches tasks via ws_dispatch_existing
+  await oM.dispatchExisting(wsId, {
+    leadNodeId: 'lead-m',
+    targets: [
+      { nodeId: 'sess:w1-m', prompt: '回复 222 (1)' },
+      { nodeId: 'sess:w2-m', prompt: '回复 222 (2)' },
+      { nodeId: 'sess:w3-m', prompt: '回复 222 (3)' },
+    ],
+  })
+  assert.equal(sent.filter((s) => s.sessionId !== 'lead-m').length, 3, 'all 3 workers must receive dispatch message')
+
+  // 3. First two workers finish -> Lead MUST wait at Fan-in barrier (not wake prematurely!)
+  const r1 = await oM.submitHandoff(wsId, { nodeId: 'sess:w1-m', status: 'done', summary: 'W1 done' })
+  assert.equal(r1.triggered[0]?.status, 'waiting_upstream')
+  const r2 = await oM.submitHandoff(wsId, { nodeId: 'sess:w2-m', status: 'done', summary: 'W2 done' })
+  assert.equal(r2.triggered[0]?.status, 'waiting_upstream')
+  assert.equal(sent.filter((s) => s.sessionId === 'lead-m').length, 0, 'lead must not wake until all 3 workers finish')
+
+  // 4. Third worker finishes -> Lead automatically wakes ONCE with all 3 summaries bundled!
+  const r3 = await oM.submitHandoff(wsId, { nodeId: 'sess:w3-m', status: 'done', summary: 'W3 done' })
+  assert.equal(r3.triggered[0]?.status, 'woke')
+  const leadMsgs = sent.filter((s) => s.sessionId === 'lead-m')
+  assert.equal(leadMsgs.length, 1, 'lead must wake exactly once with aggregated results')
+  assert.ok(leadMsgs[0].text.includes('W1 done') && leadMsgs[0].text.includes('W2 done') && leadMsgs[0].text.includes('W3 done'), 'lead prompt must contain all 3 worker handoffs')
+
+  // 5. Manual forceFeedbackToLead also succeeds on demand without overflowing round/maxRounds
+  const forced = await oM.forceFeedbackToLead(wsId)
+  assert.equal(forced.triggered[0]?.status, 'woke')
+  assert.equal(sent.filter((s) => s.sessionId === 'lead-m').length, 2)
+  const runAfterForce = stM.getActiveRun(wsId)
+  assert.ok(runAfterForce.round <= runAfterForce.maxRounds, 'forceWake must not overflow round past maxRounds')
+
+  // 6. Native archive & delete guards
+  const archivedIds = []
+  mockCtxM.workspaceRegistry.archiveSession = async (sid) => { archivedIds.push(sid) }
+  assert.equal(await brM.hasSessionHistory('w1-m'), false)
+  assert.equal(brM.getNativeDeleteFn(), null, 'DSH 0.3.0-rc.4 has no native single-session delete API')
+  await assert.rejects(() => brM.deleteNodeNative(wsId, { nodeId: 'sess:w1-m' }), /物理删除/)
+  const archRes = await brM.archiveNodeNative(wsId, { nodeId: 'sess:w1-m', stopActivity: true })
+  assert.equal(archRes.archived, true)
+  assert.deepEqual(archivedIds, ['w1-m'])
+  assert.equal(stM.getOrCreate(wsId).nodes['sess:w1-m'], undefined)
+}
+
+// ── Test 7: Dynamic node expansion (`mode: 'append'`) from 3 workers (A,B,C) -> 5 workers (A,B,C,D,E) ──
+{
+  // Part A: full_auto auto-expands within maxAutoNodes, then smoothly falls back to drafts when exceeding limit
+  const wsId = 'ws-expand-auto'
+  const sent = []
+  let seq = 0
+  const mockCtxE = {
+    workspaceRegistry: {
+      list: () => [{ id: wsId, path: '/tmp', title: 'ExpandProj', sessionIds: ['lead-e'] }],
+      get: (id) => ({ id, path: '/tmp', title: 'ExpandProj', sessionIds: ['lead-e'] }),
+      archivedSessionIds: [],
+      pinnedSessionIds: [],
+    },
+    sessionQuery: {
+      listSessions: async () => [{ header: { id: 'lead-e', cwd: '/tmp', title: 'LeadE', updatedAt: 1000 }, live: true, persisted: true }],
+      readSurface: async (sid) => ({ session: { id: sid }, events: [] }),
+    },
+    sessionController: {
+      create: async () => ({ sessionId: `se-${++seq}` }),
+      selectModel: async () => {},
+      resolveAgent: async (sessionId) => ({
+        agent: {
+          status: 'idle',
+          inject: async (m) => { sent.push({ kind: 'inject', sessionId, text: m.content[0].text }) },
+          followup: async (m) => { sent.push({ kind: 'followup', sessionId, text: m.content[0].text }) },
+          steer: async (m) => { sent.push({ kind: 'steer', sessionId, text: m.content[0].text }) },
+        },
+      }),
+    },
+  }
+  const stE = new WorkspaceGraphStore({ dir: null })
+  stE.syncLocalSessions(wsId, { title: 'ExpandProj', path: '/tmp' }, [
+    { sessionId: 'lead-e', title: 'LeadE', provider: 'dsh', updatedAt: 1000 },
+  ])
+  stE.setRoutingPolicy(wsId, { reviewPolicy: 'lead_direct', maxAutoNodes: 5 })
+  const catE = new WorkspaceCatalog({ ctx: mockCtxE })
+  const brE = new WorkspaceGraphBridge({ ctx: mockCtxE, catalog: catE, store: stE })
+  const oE = new WorkspaceOrchestrator({ store: stE, catalog: catE, bridge: brE, liveCfg: () => ({ graphMaxParallel: 6, autoGeneratePlaybook: false }) })
+
+  // 1. Start with 3 workers: A, B, C (full_auto)
+  oE.startRun(wsId, { leadNodeId: 'lead-e', goal: '动态扩容测试', automationMode: 'full_auto', maxAutoNodes: 5 })
+  const p1 = await oE.proposePlan(wsId, {
+    proposedByNodeId: 'lead-e',
+    rationale: '首批 3 节点',
+    workers: [
+      { tempId: 'A', taskId: 'A', title: '任务A', prompt: '做A' },
+      { tempId: 'B', taskId: 'B', title: '任务B', prompt: '做B' },
+      { tempId: 'C', taskId: 'C', title: '任务C', prompt: '做C' },
+    ],
+  })
+  assert.equal(p1.autoApplied, true)
+  const gE = stE.getOrCreate(wsId)
+  const firstGroupId = gE.nodes['sess:lead-e'].groupId
+  const nodeA = Object.values(gE.nodes).find((n) => n.currentTaskId === 'A')
+  const nodeB = Object.values(gE.nodes).find((n) => n.currentTaskId === 'B')
+  const nodeC = Object.values(gE.nodes).find((n) => n.currentTaskId === 'C')
+  assert.ok(nodeA && nodeB && nodeC)
+
+  // A completes before expansion!
+  const hA = await oE.submitHandoff(wsId, { nodeId: nodeA.id, status: 'done', summary: 'A finished' })
+  assert.equal(hA.triggered[0]?.status, 'waiting_upstream')
+
+  // 2. Mid-run expansion: add D & E (total 3 + 2 = 5 <= maxAutoNodes 5 -> auto-applied!)
+  const p2 = await oE.proposePlan(wsId, {
+    proposedByNodeId: 'lead-e',
+    mode: 'append',
+    rationale: '中途发现需要扩容 D、E 两个节点',
+    workers: [
+      { tempId: 'D', taskId: 'D', title: '任务D', prompt: '基于A做D', dependsOn: ['A'], startMode: 'wait_deps' },
+      { tempId: 'E', taskId: 'E', title: '任务E', prompt: '做E' },
+    ],
+  })
+  assert.equal(p2.autoApplied, true, '3 + 2 <= maxAutoNodes(5) must auto-apply seamlessly')
+  assert.equal(p2.run.roundTracker.expectedWorkerIds.length, 5, 'expectedWorkerIds must merge A,B,C + D,E = 5')
+  assert.ok(p2.run.roundTracker.completedWorkerIds.includes(nodeA.id), 'A completion must be preserved')
+  const nodeD = Object.values(gE.nodes).find((n) => n.currentTaskId === 'D')
+  const nodeE = Object.values(gE.nodes).find((n) => n.currentTaskId === 'E')
+  assert.equal(nodeD.groupId, firstGroupId, 'appended node D must share existing closed-loop group')
+  assert.equal(nodeD.orchestrationState, 'running', 'D depends on already-completed A so it must start immediately')
+  assert.ok(nodeE.y > nodeC.y, 'appended nodes must sit cleanly below A/B/C without overlapping')
+
+  // B and C finish -> Lead MUST still wait for D and E!
+  await oE.submitHandoff(wsId, { nodeId: nodeB.id, status: 'done', summary: 'B finished' })
+  await oE.submitHandoff(wsId, { nodeId: nodeC.id, status: 'done', summary: 'C finished' })
+  assert.equal(sent.filter((s) => s.sessionId === 'lead-e').length, 0, 'lead must wait until newly added D & E finish too')
+
+  // D finishes -> still waiting for E
+  await oE.submitHandoff(wsId, { nodeId: nodeD.id, status: 'done', summary: 'D finished' })
+  assert.equal(sent.filter((s) => s.sessionId === 'lead-e').length, 0)
+
+  // E finishes -> ALL 5 DONE -> Lead wakes ONCE with A..E bundled!
+  const hE = await oE.submitHandoff(wsId, { nodeId: nodeE.id, status: 'done', summary: 'E finished' })
+  assert.equal(hE.triggered[0]?.status, 'woke')
+  const leadWakes = sent.filter((s) => s.sessionId === 'lead-e')
+  assert.equal(leadWakes.length, 1)
+  for (const tag of ['A finished', 'B finished', 'C finished', 'D finished', 'E finished']) {
+    assert.ok(leadWakes[0].text.includes(tag), `lead prompt missing ${tag}`)
+  }
+
+  // 3. Expanding a 6th node F exceeds cumulative maxAutoNodes(5) -> smoothly degrades to draft card (never throws!)
+  const p3 = await oE.proposePlan(wsId, {
+    proposedByNodeId: 'lead-e',
+    mode: 'append',
+    rationale: '超出上限时自动转草稿审批',
+    workers: [{ tempId: 'F', taskId: 'F', title: '任务F', prompt: '做F' }],
+  })
+  assert.equal(p3.autoApplied, false, 'exceeding cumulative maxAutoNodes must fall back to draft cards')
+  assert.equal(p3.plannedNodeIds.length, 1)
+  assert.equal(p3.run.status, 'deciding', 'append drafts must preserve current run status (deciding) instead of clobbering it')
+  assert.equal(p3.run.roundTracker.expectedWorkerIds.length, 6)
+  // User approves draft F -> real session created, status enters executing, and expectedWorkerIds updated from draft -> real
+  const appF = await oE.approvePlannedNode(wsId, { nodeId: p3.plannedNodeIds[0] })
+  assert.equal(appF.remainingDrafts, 0)
+  assert.equal(appF.run.status, 'executing')
+  assert.ok(p3.run.roundTracker.expectedWorkerIds.includes(appF.nodeId))
+  assert.ok(!p3.run.roundTracker.expectedWorkerIds.includes(p3.plannedNodeIds[0]))
+
+  // 4. Verify ZERO overlap across all created workers A..F
+  const allWorkersE = [nodeA, nodeB, nodeC, nodeD, nodeE, gE.nodes[appF.nodeId]]
+  for (let i = 0; i < allWorkersE.length; i += 1) {
+    for (let j = i + 1; j < allWorkersE.length; j += 1) {
+      const a = allWorkersE[i]; const b = allWorkersE[j]
+      assert.ok(
+        Math.abs(a.x - b.x) >= 296 || Math.abs(a.y - b.y) >= 196,
+        `workers ${a.title} and ${b.title} must never overlap (${a.x},${a.y} vs ${b.x},${b.y})`,
+      )
+    }
+  }
+
+  // 5. Dynamic rebalance down to 2 connected nodes (A, B) WITHOUT deleting/archiving C, D, E, F!
+  const reb = await oE.proposePlan(wsId, {
+    proposedByNodeId: 'lead-e',
+    mode: 'rebalance',
+    keepNodeIds: ['A', 'B'],
+    rationale: '收敛为只需连接 A、B 两个节点',
+  })
+  assert.equal(reb.mode, 'rebalance')
+  assert.equal(reb.kept.length, 2)
+  assert.equal(reb.detached.length, 4)
+  assert.equal(reb.run.roundTracker.expectedWorkerIds.length, 2)
+  // C, D, E, F MUST still exist intact on canvas!
+  assert.ok(gE.nodes[nodeC.id] && gE.nodes[nodeD.id] && gE.nodes[nodeE.id] && gE.nodes[appF.nodeId], 'rebalance must keep detached sessions intact')
+  // Active edges from lead must ONLY point to A and B now!
+  const activeLeadOut = Object.values(gE.edges).filter((e) => e.from === 'sess:lead-e' && e.kind !== 'feedback')
+  assert.equal(activeLeadOut.length, 2)
+}
+
 console.log('orchestrator: all checks passed')

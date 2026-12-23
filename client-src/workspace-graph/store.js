@@ -7,6 +7,27 @@ const WSG_EMPTY = {
   snapshot: null,
 }
 
+const WSG_SNAP_STORAGE_PREFIX = 'dshwg:snap:v1:'
+
+function readCachedSnapshot(workspaceId) {
+  if (!workspaceId || typeof window === 'undefined' || !window.localStorage) return null
+  try {
+    const raw = window.localStorage.getItem(`${WSG_SNAP_STORAGE_PREFIX}${workspaceId}`)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' && Array.isArray(parsed.nodes) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function writeCachedSnapshot(workspaceId, snapshot) {
+  if (!workspaceId || !snapshot || typeof window === 'undefined' || !window.localStorage) return
+  try {
+    window.localStorage.setItem(`${WSG_SNAP_STORAGE_PREFIX}${workspaceId}`, JSON.stringify(snapshot))
+  } catch { /* quota exceeded or private mode */ }
+}
+
 const wsgStores = new Map()
 let wsgProjectsCache = { at: 0, items: [] }
 let wsgProjectsInFlight = null
@@ -70,7 +91,10 @@ export function getWorkspaceGraphStore(workspaceId) {
   let store = wsgStores.get(key)
   if (store) return store
 
-  let state = { ...WSG_EMPTY }
+  const cached = readCachedSnapshot(key)
+  let state = cached
+    ? { status: 'ready', error: '', snapshot: cached }
+    : { ...WSG_EMPTY }
   const listeners = new Set()
   let es = null
   let reconnectTimer = null
@@ -84,6 +108,7 @@ export function getWorkspaceGraphStore(workspaceId) {
     if (!snapshot || typeof snapshot !== 'object') return
     if (!force && state.snapshot && Number(snapshot.rev) < Number(state.snapshot.rev)) return
     state = { status: 'ready', error: '', snapshot }
+    writeCachedSnapshot(key, snapshot)
     emit()
   }
 
@@ -192,6 +217,12 @@ export function getWorkspaceGraphStore(workspaceId) {
           ...snap,
           nodes: snap.nodes.map((n) => n.id === payload.nodeId ? { ...n, hiddenOnCanvas: true } : n),
         }))
+      } else if (payload?.action === 'archive-and-remove' || payload?.action === 'delete-and-remove') {
+        prev = optimisticUpdate((snap) => ({
+          ...snap,
+          nodes: snap.nodes.filter((n) => n.id !== payload.nodeId),
+          edges: snap.edges.filter((e) => e.from !== payload.nodeId && e.to !== payload.nodeId),
+        }))
       }
       return post('/api/backend-bridge/ws-graph/node', payload, prev)
     },
@@ -213,6 +244,13 @@ export function getWorkspaceGraphStore(workspaceId) {
             return { ...e, mode: nextMode }
           }),
         }))
+      } else if (payload?.action === 'update' && payload.patch && Object.prototype.hasOwnProperty.call(payload.patch, 'curveOffset')) {
+        prev = optimisticUpdate((snap) => ({
+          ...snap,
+          edges: snap.edges.map((e) => (e.from === payload.from && e.to === payload.to)
+            ? { ...e, curveOffset: payload.patch.curveOffset }
+            : e),
+        }))
       }
       return post('/api/backend-bridge/ws-graph/edge', payload, prev)
     },
@@ -221,6 +259,43 @@ export function getWorkspaceGraphStore(workspaceId) {
     forkTurn: (payload) => post('/api/backend-bridge/ws-graph/turns/fork', payload),
     composeTurns: (payload) => post('/api/backend-bridge/ws-graph/turns/compose', payload),
     runAction: (payload) => post('/api/backend-bridge/ws-graph/run', payload),
+    detectObsidian: async () => {
+      const res = await fetch('/api/backend-bridge/obsidian-detect', { cache: 'no-store', credentials: 'same-origin' })
+      if (!res.ok) return { installed: false, vaults: [] }
+      return res.json()
+    },
+    readPlaybook: async (path = null) => {
+      const qs = new URLSearchParams({ workspaceId: key })
+      if (path) qs.set('path', path)
+      const res = await fetch(`/api/backend-bridge/ws-graph/playbook?${qs.toString()}`, { cache: 'no-store', credentials: 'same-origin' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`)
+      return data
+    },
+    savePlaybook: async (path, content) => {
+      const res = await fetch('/api/backend-bridge/ws-graph/playbook', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ workspaceId: key, action: 'save', path, content }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`)
+      return data
+    },
+    updatePlaybookConfig: (config, opts = {}) => post('/api/backend-bridge/ws-graph/playbook', { action: 'config', config, migrate: opts.migrate !== false, removeSource: opts.removeSource === true }),
+    openPlaybookDir: async () => {
+      const res = await fetch('/api/backend-bridge/ws-graph/playbook', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ workspaceId: key, action: 'open-dir' }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`)
+      return data
+    },
+    memoryAction: (payload) => post('/api/backend-bridge/ws-graph/memory', payload),
   }
 
   wsgStores.set(key, store)
