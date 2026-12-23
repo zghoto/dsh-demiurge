@@ -20,8 +20,40 @@
         let layoutSvc = null
         let contextMenusSvc = null
         let sessionsSvc = null
+        const sessionAlertMap = new Map()
+        const sessionAlertListeners = new Set()
+        const notifySessionAlerts = () => {
+          const snap = Object.fromEntries(sessionAlertMap.entries())
+          for (const fn of sessionAlertListeners) {
+            try { fn(snap) } catch { /* ignore */ }
+          }
+        }
+        const subscribeSessionAlerts = (fn) => {
+          sessionAlertListeners.add(fn)
+          return () => { sessionAlertListeners.delete(fn) }
+        }
+        const getSessionAlertsSnapshot = () => Object.fromEntries(sessionAlertMap.entries())
+        const clearSessionAlert = (sid) => {
+          if (!sid || !sessionAlertMap.has(sid)) return
+          sessionAlertMap.delete(sid)
+          notifySessionAlerts()
+        }
         const WSG_PANEL_ID = 'demiurge-ws-canvas'
         if (typeof ctx.inject === 'function') {
+          try {
+            ctx.inject(['remote'], (scope) => {
+              const remote = scope.remote
+              if (typeof remote?.$on === 'function') {
+                scope.effect(() => remote.$on('api-session/error', (ev) => {
+                  const sid = String(ev?.sessionId ?? ev?.id ?? '').trim()
+                  if (!sid) return
+                  const msg = String(ev?.message ?? ev?.error?.message ?? ev?.error ?? '会话执行出错').slice(0, 240)
+                  sessionAlertMap.set(sid, { message: msg, at: Date.now() })
+                  notifySessionAlerts()
+                }), 'demiurge: api-session error alerts')
+              }
+            })
+          } catch { /* optional remote service */ }
           try {
             ctx.inject(['sessions'], (scope) => {
               sessionsSvc = scope.sessions ?? null
@@ -203,6 +235,9 @@
           sessionsSvc,
           modelDirectories: ctx.modelDirectories,
           childSlotName: WSG_CHILD_SLOT_MAIN,
+          subscribeSessionAlerts,
+          getSessionAlertsSnapshot,
+          clearSessionAlert,
         }))))
       },
     }

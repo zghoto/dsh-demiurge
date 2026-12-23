@@ -5376,7 +5376,53 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       }
     }
     .dshwg-dot[data-status="idle"] { background: var(--dsw-alias-state-success-primary, #16a34a); }
-    .dshwg-dot[data-status="error"] { background: var(--dsw-alias-state-error-primary, #dc2626); }
+    .dshwg-dot[data-status="unread"] {
+      background: var(--dsw-alias-state-success-primary, #16a34a);
+      box-shadow: 0 0 0 3px rgba(22,163,74,.22);
+    }
+    .dshwg-dot[data-status="approval"] {
+      background: var(--dsw-alias-state-warning-primary, #d97706);
+      box-shadow: 0 0 0 3px rgba(217,119,6,.25);
+      animation: dshwg-dot-pulse 1.4s ease-in-out infinite;
+    }
+    .dshwg-dot[data-status="error"] {
+      background: var(--dsw-alias-state-error-primary, #dc2626);
+      box-shadow: 0 0 0 3px rgba(220,38,38,.22);
+    }
+    .dshwg-node[data-approval="true"] {
+      border-color: var(--dsw-alias-state-warning-primary, #d97706);
+      box-shadow: 0 0 0 2px rgba(217,119,6,.18), 0 6px 18px rgba(217,119,6,.12);
+    }
+    .dshwg-node[data-error="true"] {
+      border-color: var(--dsw-alias-state-error-primary, #dc2626);
+      box-shadow: 0 0 0 2px rgba(220,38,38,.16), 0 6px 18px rgba(220,38,38,.1);
+    }
+    .dshwg-status-badge {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      height: 18px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .dshwg-status-badge[data-tone="warn"] {
+      color: #b45309;
+      background: rgba(245,158,11,.16);
+      border: 1px solid rgba(217,119,6,.36);
+    }
+    .dshwg-status-badge[data-tone="error"] {
+      color: #b91c1c;
+      background: rgba(239,68,68,.14);
+      border: 1px solid rgba(220,38,38,.36);
+    }
+    .dshwg-status-badge[data-tone="ok"] {
+      color: #15803d;
+      background: rgba(34,197,94,.14);
+      border: 1px solid rgba(22,163,74,.32);
+    }
     .dshwg-node-title {
       flex: 1;
       min-width: 0;
@@ -8660,6 +8706,10 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         t,
         useWorkspaces,
         useSessions,
+        useSessionStatus,
+        subscribeSessionAlerts,
+        getSessionAlertsSnapshot,
+        clearSessionAlert,
         sessionId: propSessionId,
       } = props || {}
       const [projects, setProjects] = useState([])
@@ -8761,8 +8811,26 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       // Unconditional React Hook invocations (satisfies Rules of Hooks even when optional host hooks are absent).
       const useWorkspacesHook = typeof useWorkspaces === 'function' ? useWorkspaces : WSG_NOOP_LIST_HOOK
       const useSessionsHook = typeof useSessions === 'function' ? useSessions : WSG_NOOP_MAP_HOOK
+      const useSessionStatusHook = typeof useSessionStatus === 'function' ? useSessionStatus : WSG_NOOP_MAP_HOOK
       const wsItems = useWorkspacesHook((s) => s?.items ?? []) || []
       const hostSessionsById = useSessionsHook((s) => s?.byId ?? {}) || {}
+      const rawSessionStatus = useSessionStatusHook((s) => s)
+      const getLiveSessionFact = (sid) => {
+        if (!sid || !rawSessionStatus) return null
+        if (typeof rawSessionStatus.get === 'function') return rawSessionStatus.get(sid) ?? null
+        return rawSessionStatus[sid] ?? null
+      }
+      const [sessionAlerts, setSessionAlerts] = useState(() => (typeof getSessionAlertsSnapshot === 'function' ? getSessionAlertsSnapshot() : {}))
+      useEffect(() => {
+        if (typeof subscribeSessionAlerts !== 'function') return undefined
+        setSessionAlerts(typeof getSessionAlertsSnapshot === 'function' ? getSessionAlertsSnapshot() : {})
+        return subscribeSessionAlerts((next) => setSessionAlerts(next || {}))
+      }, [subscribeSessionAlerts, getSessionAlertsSnapshot])
+      useEffect(() => {
+        if (!selectedNodeId || typeof clearSessionAlert !== 'function') return
+        const sel = snapshot?.nodes?.find((n) => n.id === selectedNodeId)
+        if (sel?.sessionId) clearSessionAlert(sel.sessionId)
+      }, [selectedNodeId, snapshot, clearSessionAlert])
       const { workspaceId: autoWsId, currentSessionId: activeMainSessionId } = wsgDeriveCurrentWorkspace(wsItems, hostSessionsById, projects)
       const resolveNodeTitle = (node) => {
         if (node?.alias) return node.alias
@@ -10212,7 +10280,17 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             const isSelected = selectedNodeId === node.id
             const isExternal = node.kind === 'external-session'
             const isPlanned = node.kind === 'planned-node'
-            const isWorking = !isPlanned && (node.status === 'running' || node.status === 'working' || node.status === 'streaming')
+            const sid = node.sessionId || ''
+            const hostRow = !isPlanned && sid ? hostSessionsById[sid] : null
+            const statusFact = !isPlanned && sid ? getLiveSessionFact(sid) : null
+            const alertInfo = !isPlanned && sid ? sessionAlerts[sid] : null
+            const isPendingApproval = !isPlanned && Boolean(statusFact?.pendingInteraction || hostRow?.pendingInteraction)
+            const hasError = !isPlanned && Boolean(alertInfo || statusFact?.completionFailed || node.status === 'error')
+            const isWorking = !isPlanned && Boolean(statusFact?.running || hostRow?.running || node.status === 'running' || node.status === 'working' || node.status === 'streaming')
+            const isUnreadDone = !isPlanned && !isWorking && !isPendingApproval && !hasError && Boolean(statusFact?.completionUnread)
+            const dotStatus = isPlanned
+              ? 'pending'
+              : (isPendingApproval ? 'approval' : (hasError ? 'error' : (isWorking ? 'running' : (isUnreadDone ? 'unread' : (node.status || 'idle')))))
             const isActiveLead = Boolean(activeRun && !['completed', 'stopped'].includes(activeRun.status) && activeRun.leadNodeId === node.id)
             const turnsOpen = Boolean(expandedTurns[node.id])
             const turns = node.sessionId ? (turnsCache[node.sessionId] || []) : []
@@ -10234,6 +10312,8 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               'data-external': isExternal ? 'true' : 'false',
               'data-planned': isPlanned ? 'true' : 'false',
               'data-working': isWorking ? 'true' : 'false',
+              'data-approval': isPendingApproval ? 'true' : 'false',
+              'data-error': hasError ? 'true' : 'false',
               'data-flash': flashNodeId === node.id ? 'true' : 'false',
               'data-popover-open': inlinePicker?.nodeId === node.id ? 'true' : 'false',
               style: { left: 0, top: 0, transform: `translate3d(${pos.x}px, ${pos.y}px, 0)` },
@@ -10257,9 +10337,15 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               }, !isPlanned ? h('span', { className: 'dshwg-port-plus', 'aria-hidden': 'true' }, portBusy ? '…' : '+') : null)
             }),
             h('div', { className: 'dshwg-node-head' },
-              h('span', { className: 'dshwg-dot', 'data-status': isPlanned ? 'pending' : (isWorking ? 'running' : (node.status || 'idle')) }),
+              h('span', { className: 'dshwg-dot', 'data-status': dotStatus }),
               h('span', { className: 'dshwg-node-title', title: resolveNodeTitle(node) }, resolveNodeTitle(node)),
-              isWorking ? h('span', { className: 'dshwg-working-badge' }, '工作中') : null,
+              isPendingApproval
+                ? h('span', { className: 'dshwg-status-badge', 'data-tone': 'warn', title: '该会话正在等待你的权限审批或输入确认' }, '待审批')
+                : (hasError
+                  ? h('span', { className: 'dshwg-status-badge', 'data-tone': 'error', title: alertInfo?.message || '本轮执行出现错误，点击卡片查看详情' }, '报错')
+                  : (isWorking
+                    ? h('span', { className: 'dshwg-working-badge' }, '工作中')
+                    : (isUnreadDone ? h('span', { className: 'dshwg-status-badge', 'data-tone': 'ok', title: '后台执行已完成，点击查看结果' }, '新完成') : null))),
               h('button', {
                 type: 'button',
                 className: 'dshwg-node-remove',
@@ -10812,8 +10898,40 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         let layoutSvc = null
         let contextMenusSvc = null
         let sessionsSvc = null
+        const sessionAlertMap = new Map()
+        const sessionAlertListeners = new Set()
+        const notifySessionAlerts = () => {
+          const snap = Object.fromEntries(sessionAlertMap.entries())
+          for (const fn of sessionAlertListeners) {
+            try { fn(snap) } catch { /* ignore */ }
+          }
+        }
+        const subscribeSessionAlerts = (fn) => {
+          sessionAlertListeners.add(fn)
+          return () => { sessionAlertListeners.delete(fn) }
+        }
+        const getSessionAlertsSnapshot = () => Object.fromEntries(sessionAlertMap.entries())
+        const clearSessionAlert = (sid) => {
+          if (!sid || !sessionAlertMap.has(sid)) return
+          sessionAlertMap.delete(sid)
+          notifySessionAlerts()
+        }
         const WSG_PANEL_ID = 'demiurge-ws-canvas'
         if (typeof ctx.inject === 'function') {
+          try {
+            ctx.inject(['remote'], (scope) => {
+              const remote = scope.remote
+              if (typeof remote?.$on === 'function') {
+                scope.effect(() => remote.$on('api-session/error', (ev) => {
+                  const sid = String(ev?.sessionId ?? ev?.id ?? '').trim()
+                  if (!sid) return
+                  const msg = String(ev?.message ?? ev?.error?.message ?? ev?.error ?? '会话执行出错').slice(0, 240)
+                  sessionAlertMap.set(sid, { message: msg, at: Date.now() })
+                  notifySessionAlerts()
+                }), 'demiurge: api-session error alerts')
+              }
+            })
+          } catch { /* optional remote service */ }
           try {
             ctx.inject(['sessions'], (scope) => {
               sessionsSvc = scope.sessions ?? null
@@ -10995,6 +11113,9 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           sessionsSvc,
           modelDirectories: ctx.modelDirectories,
           childSlotName: WSG_CHILD_SLOT_MAIN,
+          subscribeSessionAlerts,
+          getSessionAlertsSnapshot,
+          clearSessionAlert,
         }))))
       },
     }

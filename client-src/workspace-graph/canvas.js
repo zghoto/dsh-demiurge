@@ -326,6 +326,10 @@ export function WorkspaceOrchestrationView(props) {
     t,
     useWorkspaces,
     useSessions,
+    useSessionStatus,
+    subscribeSessionAlerts,
+    getSessionAlertsSnapshot,
+    clearSessionAlert,
     sessionId: propSessionId,
   } = props || {}
   const [projects, setProjects] = useState([])
@@ -427,8 +431,26 @@ export function WorkspaceOrchestrationView(props) {
   // Unconditional React Hook invocations (satisfies Rules of Hooks even when optional host hooks are absent).
   const useWorkspacesHook = typeof useWorkspaces === 'function' ? useWorkspaces : WSG_NOOP_LIST_HOOK
   const useSessionsHook = typeof useSessions === 'function' ? useSessions : WSG_NOOP_MAP_HOOK
+  const useSessionStatusHook = typeof useSessionStatus === 'function' ? useSessionStatus : WSG_NOOP_MAP_HOOK
   const wsItems = useWorkspacesHook((s) => s?.items ?? []) || []
   const hostSessionsById = useSessionsHook((s) => s?.byId ?? {}) || {}
+  const rawSessionStatus = useSessionStatusHook((s) => s)
+  const getLiveSessionFact = (sid) => {
+    if (!sid || !rawSessionStatus) return null
+    if (typeof rawSessionStatus.get === 'function') return rawSessionStatus.get(sid) ?? null
+    return rawSessionStatus[sid] ?? null
+  }
+  const [sessionAlerts, setSessionAlerts] = useState(() => (typeof getSessionAlertsSnapshot === 'function' ? getSessionAlertsSnapshot() : {}))
+  useEffect(() => {
+    if (typeof subscribeSessionAlerts !== 'function') return undefined
+    setSessionAlerts(typeof getSessionAlertsSnapshot === 'function' ? getSessionAlertsSnapshot() : {})
+    return subscribeSessionAlerts((next) => setSessionAlerts(next || {}))
+  }, [subscribeSessionAlerts, getSessionAlertsSnapshot])
+  useEffect(() => {
+    if (!selectedNodeId || typeof clearSessionAlert !== 'function') return
+    const sel = snapshot?.nodes?.find((n) => n.id === selectedNodeId)
+    if (sel?.sessionId) clearSessionAlert(sel.sessionId)
+  }, [selectedNodeId, snapshot, clearSessionAlert])
   const { workspaceId: autoWsId, currentSessionId: activeMainSessionId } = wsgDeriveCurrentWorkspace(wsItems, hostSessionsById, projects)
   const resolveNodeTitle = (node) => {
     if (node?.alias) return node.alias
@@ -1878,7 +1900,17 @@ export function WorkspaceOrchestrationView(props) {
         const isSelected = selectedNodeId === node.id
         const isExternal = node.kind === 'external-session'
         const isPlanned = node.kind === 'planned-node'
-        const isWorking = !isPlanned && (node.status === 'running' || node.status === 'working' || node.status === 'streaming')
+        const sid = node.sessionId || ''
+        const hostRow = !isPlanned && sid ? hostSessionsById[sid] : null
+        const statusFact = !isPlanned && sid ? getLiveSessionFact(sid) : null
+        const alertInfo = !isPlanned && sid ? sessionAlerts[sid] : null
+        const isPendingApproval = !isPlanned && Boolean(statusFact?.pendingInteraction || hostRow?.pendingInteraction)
+        const hasError = !isPlanned && Boolean(alertInfo || statusFact?.completionFailed || node.status === 'error')
+        const isWorking = !isPlanned && Boolean(statusFact?.running || hostRow?.running || node.status === 'running' || node.status === 'working' || node.status === 'streaming')
+        const isUnreadDone = !isPlanned && !isWorking && !isPendingApproval && !hasError && Boolean(statusFact?.completionUnread)
+        const dotStatus = isPlanned
+          ? 'pending'
+          : (isPendingApproval ? 'approval' : (hasError ? 'error' : (isWorking ? 'running' : (isUnreadDone ? 'unread' : (node.status || 'idle')))))
         const isActiveLead = Boolean(activeRun && !['completed', 'stopped'].includes(activeRun.status) && activeRun.leadNodeId === node.id)
         const turnsOpen = Boolean(expandedTurns[node.id])
         const turns = node.sessionId ? (turnsCache[node.sessionId] || []) : []
@@ -1900,6 +1932,8 @@ export function WorkspaceOrchestrationView(props) {
           'data-external': isExternal ? 'true' : 'false',
           'data-planned': isPlanned ? 'true' : 'false',
           'data-working': isWorking ? 'true' : 'false',
+          'data-approval': isPendingApproval ? 'true' : 'false',
+          'data-error': hasError ? 'true' : 'false',
           'data-flash': flashNodeId === node.id ? 'true' : 'false',
           'data-popover-open': inlinePicker?.nodeId === node.id ? 'true' : 'false',
           style: { left: 0, top: 0, transform: `translate3d(${pos.x}px, ${pos.y}px, 0)` },
@@ -1923,9 +1957,15 @@ export function WorkspaceOrchestrationView(props) {
           }, !isPlanned ? h('span', { className: 'dshwg-port-plus', 'aria-hidden': 'true' }, portBusy ? '…' : '+') : null)
         }),
         h('div', { className: 'dshwg-node-head' },
-          h('span', { className: 'dshwg-dot', 'data-status': isPlanned ? 'pending' : (isWorking ? 'running' : (node.status || 'idle')) }),
+          h('span', { className: 'dshwg-dot', 'data-status': dotStatus }),
           h('span', { className: 'dshwg-node-title', title: resolveNodeTitle(node) }, resolveNodeTitle(node)),
-          isWorking ? h('span', { className: 'dshwg-working-badge' }, '工作中') : null,
+          isPendingApproval
+            ? h('span', { className: 'dshwg-status-badge', 'data-tone': 'warn', title: '该会话正在等待你的权限审批或输入确认' }, '待审批')
+            : (hasError
+              ? h('span', { className: 'dshwg-status-badge', 'data-tone': 'error', title: alertInfo?.message || '本轮执行出现错误，点击卡片查看详情' }, '报错')
+              : (isWorking
+                ? h('span', { className: 'dshwg-working-badge' }, '工作中')
+                : (isUnreadDone ? h('span', { className: 'dshwg-status-badge', 'data-tone': 'ok', title: '后台执行已完成，点击查看结果' }, '新完成') : null))),
           h('button', {
             type: 'button',
             className: 'dshwg-node-remove',
