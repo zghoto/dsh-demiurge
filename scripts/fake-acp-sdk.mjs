@@ -97,6 +97,7 @@ export function createFakeAcpSdk() {
               const id = nextId++
               return new Promise((resolve, reject) => {
                 const timer = setTimeout(() => { pending.delete(id); reject(new Error(`ACP request timed out: ${method}`)) }, 5000)
+                timer.unref?.()
                 pending.set(id, { resolve, reject, timer })
                 void write({ jsonrpc: '2.0', id, method, params }).catch(reject)
               })

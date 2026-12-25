@@ -151,7 +151,7 @@ const check = (label, condition, detail) => {
 // The settings page keeps the last fetched list per route on disk, so a restart
 // still shows the models without starting every agent again.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'dshbb-models-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dshdm-models-'))
   const file = join(dir, 'models.json')
   check('a missing cache reads as nothing', readModelCache(file, 'codex-native') === null)
   writeModelCache(file, 'codex-native', { provider: 'codex-native', models: [{ id: 'm' }] })

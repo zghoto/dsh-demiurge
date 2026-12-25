@@ -18,7 +18,7 @@ import {
   selectionSinks,
 } from '../lib/workspace-graph/context-compiler.mjs'
 import { parseTurnsFromEvents, WorkspaceCatalog } from '../lib/workspace-graph/catalog.mjs'
-import { WorkspaceGraphBridge } from '../lib/workspace-graph/bridge.mjs'
+import { WorkspaceGraphBridge, normalizePermissionPreset, resolveEffectivePermissionPreset } from '../lib/workspace-graph/bridge.mjs'
 
 // 1. Turn parsing with exact endSeq
 const sampleEvents = [
@@ -59,12 +59,14 @@ assert.match(full.text, /turns="1"/)
 assert.match(full.text, /源会话历史工具执行记录/)
 assert.doesNotMatch(full.text, /补一下登出逻辑/)
 
-// 3. Native UserMessage shape (never bare string)
+// 3. Native UserMessage shape (never bare string, format v4 forbids `source.kind === 'plugin'`)
 const msg = createNativeUserMessage('hello', { form: 'context', summary: 's1' })
 assert.equal(msg.role, 'user')
 assert.equal(msg.content[0].type, 'text')
-assert.equal(msg.source.kind, 'plugin')
-assert.equal(msg.source.plugin, 'dsh-demiurge')
+assert.equal(msg.source.kind, 'agent-message')
+assert.equal(msg.source.plugin, undefined)
+assert.equal(msg.source.form, 'context')
+assert.equal(createNativeUserMessage('legacy', { sourceKind: 'plugin', form: 'delegate' }).source.kind, 'agent-message')
 
 // 4. Transitive reduction
 const sinks = selectionSinks(['A', 'B', 'C'], [
@@ -388,6 +390,110 @@ assert.equal(computeEdgeSyncState({ lastSyncedAt: 1000, lastSyncedSourceUpdatedA
   assert.equal(res.model, 'gpt-6-luna')
   assert.equal(selCalls.length, 1)
   assert.equal(st.getOrCreate('ws-sel').nodes[sessionNodeId('s-sel-1')].route.model, 'gpt-6-luna')
+}
+
+// ── 11. Permission presets follow DSH default by default and sync on explicit change ──
+{
+  assert.equal(normalizePermissionPreset('read-only'), 'read-only')
+  assert.equal(normalizePermissionPreset('auto'), null)
+  assert.equal(normalizePermissionPreset('invalid'), null)
+  assert.equal(resolveEffectivePermissionPreset(null, 'reviewer'), null)
+  assert.equal(resolveEffectivePermissionPreset(null, 'researcher'), null)
+  assert.equal(resolveEffectivePermissionPreset(null, 'implementer'), null)
+  assert.equal(resolveEffectivePermissionPreset('workspace-write', 'reviewer'), 'workspace-write')
+
+  const presetCalls = []
+  const st = new WorkspaceGraphStore({ dir: null })
+  st.syncLocalSessions('ws-perm', { title: 'Perm', path: '/perm' }, [
+    { sessionId: 's-perm-1', title: 'Worker', provider: 'dsh', updatedAt: 100 },
+  ])
+  const nid = sessionNodeId('s-perm-1')
+  const mockCtx = {
+    workspaceRegistry: { list: () => [{ id: 'ws-perm', title: 'Perm', path: '/perm' }] },
+    sessionQuery: { list: () => [], readSurface: async () => null },
+    permissionPresets: {
+      catalog: async () => ({ defaultPreset: 'danger-full-access' }),
+      setPreset: async (sid, preset) => { presetCalls.push([sid, preset]) },
+    },
+  }
+  const cat = new WorkspaceCatalog({ ctx: mockCtx })
+  const br = new WorkspaceGraphBridge({ ctx: mockCtx, catalog: cat, store: st })
+
+  // Switching role without explicit permissionPreset stays on DSH default (no forced read-only).
+  st.updateNodeMeta('ws-perm', nid, { role: 'reviewer' })
+  const r0 = await br.syncNodePermission('ws-perm', nid, { prevPermissionPreset: null })
+  assert.equal(r0.applied, false)
+  assert.equal(r0.method, 'unchanged')
+
+  // Explicitly switching permissionPreset to read-only applies it immediately.
+  st.updateNodeMeta('ws-perm', nid, { permissionPreset: 'read-only' })
+  const r1 = await br.syncNodePermission('ws-perm', nid, { prevPermissionPreset: null })
+  assert.equal(r1.applied, true)
+  assert.equal(r1.preset, 'read-only')
+  assert.equal(st.getOrCreate('ws-perm').nodes[nid].readOnlySandbox, true)
+
+  // Explicitly switching to workspace-write applies it immediately.
+  st.updateNodeMeta('ws-perm', nid, { permissionPreset: 'workspace-write' })
+  const r2 = await br.syncNodePermission('ws-perm', nid, { prevPermissionPreset: 'read-only' })
+  assert.equal(r2.applied, true)
+  assert.equal(r2.preset, 'workspace-write')
+  assert.equal(st.getOrCreate('ws-perm').nodes[nid].readOnlySandbox, false)
+
+  // Resetting back to null (follow DSH default) restores host defaultPreset.
+  st.updateNodeMeta('ws-perm', nid, { permissionPreset: null })
+  const r3 = await br.syncNodePermission('ws-perm', nid, { prevPermissionPreset: 'workspace-write' })
+  assert.equal(r3.applied, true)
+  assert.equal(r3.preset, 'danger-full-access')
+  assert.equal(st.getOrCreate('ws-perm').nodes[nid].effectivePermission, null)
+
+  // Planned node stores & updates permissionPreset.
+  const draft = st.upsertPlannedNode('ws-perm', { planId: 'p1', tempId: 'T1', title: 'D1', role: 'implementer', permissionPreset: 'workspace-write' })
+  assert.equal(draft.permissionPreset, 'workspace-write')
+  st.updatePlannedNode('ws-perm', draft.id, { permissionPreset: 'read-only' })
+  assert.equal(st.getOrCreate('ws-perm').nodes[draft.id].permissionPreset, 'read-only')
+  st.updatePlannedNode('ws-perm', draft.id, { permissionPreset: 'auto' })
+  assert.equal(st.getOrCreate('ws-perm').nodes[draft.id].permissionPreset, null)
+
+  assert.deepEqual(presetCalls, [
+    ['s-perm-1', 'read-only'],
+    ['s-perm-1', 'workspace-write'],
+    ['s-perm-1', 'danger-full-access'],
+  ])
+}
+
+// ── 12. pruneEmptyGroups cleans up empty frames after removeNode / removePlannedNode / clearPlannedNodes ──
+{
+  const st = new WorkspaceGraphStore({ dir: null })
+  st.syncLocalSessions('ws-prune', { title: 'Prune', path: '/prune' }, [
+    { sessionId: 's-p-1', title: 'OnlyNode', provider: 'dsh', updatedAt: 100 },
+  ])
+  const g = st.getOrCreate('ws-prune')
+  const grpA = st.upsertGroup('ws-prune', { title: 'GroupA', color: '#3b82f6' })
+  const grpB = st.upsertGroup('ws-prune', { title: 'GroupB', color: '#10b981' })
+  const n1 = sessionNodeId('s-p-1')
+  g.nodes[n1].groupId = grpA.id
+
+  // Draft inside grpB
+  const d1 = st.upsertPlannedNode('ws-prune', { planId: 'pl-1', tempId: 'D1', title: 'Draft1', role: 'implementer', groupId: grpB.id })
+  assert.ok(g.groups[grpB.id])
+  st.removePlannedNode('ws-prune', d1.id)
+  assert.equal(g.groups[grpB.id], undefined, 'removePlannedNode must prune empty group')
+
+  // clearPlannedNodes prunes group of cleared drafts
+  const grpC = st.upsertGroup('ws-prune', { title: 'GroupC', color: '#f59e0b' })
+  st.upsertPlannedNode('ws-prune', { planId: 'pl-2', tempId: 'D2', title: 'Draft2', role: 'implementer', groupId: grpC.id })
+  assert.ok(g.groups[grpC.id])
+  st.clearPlannedNodes('ws-prune', 'pl-2')
+  assert.equal(g.groups[grpC.id], undefined, 'clearPlannedNodes must prune empty group')
+
+  // removeNode prunes group and clears stale run.groupId pointer
+  const grpD = st.upsertGroup('ws-prune', { title: 'GroupD', color: '#ef4444' })
+  g.runs['run-prune'] = { id: 'run-prune', leadNodeId: n1, status: 'executing', groupId: grpD.id }
+  g.activeRunId = 'run-prune'
+  g.nodes[n1].groupId = grpD.id
+  st.removeNode('ws-prune', n1)
+  assert.equal(g.groups[grpD.id], undefined, 'removeNode must prune empty group')
+  assert.equal(g.runs['run-prune'].groupId, null, 'removeNode must clear stale run.groupId when pruned')
 }
 
 console.log('workspace-graph: all checks passed')

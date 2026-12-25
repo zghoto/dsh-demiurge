@@ -4,7 +4,7 @@
 export function reportClientError(seat, error) {
   try {
     if (typeof window === 'undefined' || typeof window.fetch !== 'function') return
-    void window.fetch('/api/backend-bridge/client-error', {
+    void window.fetch('/api/demiurge/client-error', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json' },

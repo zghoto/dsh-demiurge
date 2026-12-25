@@ -1,8 +1,13 @@
 {
   "name": "dsh-demiurge",
   "version": "0.12.0",
-  "description": "One conversation across providers for DeepSeek Harness: a native Codex CLI route, in-conversation route switching, and budgeted delegation to one-shot backends.",
+  "description": "Multi-provider agent bridge, Unified MCP Hub gateway, project-scoped closed-loop orchestration canvas, and Markdown memory/playbook governance for DeepSeek Harness.",
   "author": "zht0727",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zghoto/dsh-demiurge.git"
+  },
+  "homepage": "https://github.com/zghoto/dsh-demiurge#readme",
   "type": "module",
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
@@ -44,6 +49,7 @@
     "test:updates": "node scripts/test-updates.mjs",
     "test:mcp": "node scripts/test-mcp.mjs",
     "test:mcp-tools": "node scripts/test-mcp-tools.mjs",
+    "test:mcp-hub": "node scripts/test-mcp-hub.mjs",
     "test:host-monitor": "node scripts/test-host-monitor.mjs",
     "test:quota": "node scripts/test-quota.mjs",
     "test:acp": "node scripts/test-acp.mjs",
@@ -85,17 +91,20 @@
     "dsh",
     "dsh-plugin",
     "codex",
+    "acp",
+    "mcp-hub",
+    "orchestration-canvas",
     "multi-provider",
     "context-handoff"
   ],
   "license": "MIT",
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.2",
-    "@deepseek-ai/dsh-api-session-controller": ">=0.2.2-rc.1",
-    "@deepseek-ai/dsh-commands": ">=0.2.2-rc.1",
-    "@deepseek-ai/dsh-llm": ">=0.2.2-rc.1",
-    "@deepseek-ai/dsh-subagent": ">=0.2.2-rc.1",
-    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.1",
+    "@deepseek-ai/dsh-api-session-controller": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-commands": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-llm": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-subagent": ">=0.3.0-rc.1",
+    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.1",
     "@deepseek-ai/schemastery": "^4.0.0"
   },
   "peerDependenciesMeta": {

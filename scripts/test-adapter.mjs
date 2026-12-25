@@ -72,7 +72,7 @@ const fakeServer = join(here, 'fake-app-server.mjs')
 
 /** Start the fake server and return an adapter wired to it. */
 const makeAdapter = async (script, config = {}) => {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-test-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-test-'))
   const ledgerFile = join(dir, 'ledger.jsonl')
   const adapter = new CodexNativeAdapter({
     config: { providerId: 'codex-native', codexBin: process.execPath, ...config },

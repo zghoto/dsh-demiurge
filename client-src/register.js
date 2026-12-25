@@ -126,16 +126,16 @@
 
         safeInject('settings.section', () => ctx.slots.register({
           name: 'settings.section',
-          id: 'backend-bridge',
+          id: 'demiurge',
           order: 36,
           label: () => tBound()('settings.nav'),
           locale: NS,
           inject: () => ({ form }),
-        }, BackendBridgeSettingsPage))
+        }, DemiurgeSettingsPage))
         safeInject('settings.section.icon', () => ctx.slots.register({
           name: 'settings.section.icon',
-          id: 'backend-bridge',
-        }, BackendBridgeSettingsIcon))
+          id: 'demiurge',
+        }, DemiurgeSettingsIcon))
         safeInject('conversation.input.model', () => ctx.slots.register({
           name: 'conversation.input.model',
           priority: -10,
@@ -151,13 +151,13 @@
         }, UnifiedModelSelector))
         safeInject('conversation.composer.dock', () => ctx.slots.register({
           name: 'conversation.composer.dock',
-          id: 'backend-bridge-quota',
+          id: 'demiurge-quota',
           order: 9999,
           locale: NS,
         }, ComposerQuotaBadge))
         safeInject('conversation.chat.user.before', () => ctx.slots.register({
           name: 'conversation.chat.user.before',
-          id: 'backend-bridge-switch',
+          id: 'demiurge-switch',
           select: () => null,
           locale: NS,
         }, ModelSwitchDivider))
@@ -168,7 +168,7 @@
         }, ToolActivityCard))
         safeInject('conversation.session.header.actions.subagent.footer', () => ctx.slots.register({
           name: 'conversation.session.header.actions.subagent.footer',
-          id: 'backend-bridge-subagents',
+          id: 'demiurge-subagents',
           locale: NS,
         }, SubagentPanel))
 

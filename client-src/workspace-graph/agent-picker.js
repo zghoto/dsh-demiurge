@@ -1,6 +1,6 @@
 // Shared Agent Provider + Model cascading dropdown selector for Workspace Graph modals.
 //
-// Reads directly from the plugin's registered agent registry (`/api/backend-bridge/agents`),
+// Reads directly from the plugin's registered agent registry (`/api/demiurge/agents`),
 // DSH's live `modelDirectories` store, and settings-page visibility/order overrides so
 // modal dropdowns always stay 100% in sync with the composer's UnifiedModelSelector.
 
@@ -83,7 +83,7 @@ export function useWsgAgentCatalog(modelDirectories, refSessionId) {
     const externalIds = new Set([nativeProviderId, ...externalRaw.map((a) => a.provider)].filter(Boolean))
     const isDisabled = (prov, id) => (disabledModels?.[prov] ?? []).includes(id)
 
-    // Merge DSH host native groups from live `modelDirectories` first, falling back to `/api/backend-bridge/agents`.
+    // Merge DSH host native groups from live `modelDirectories` first, falling back to `/api/demiurge/agents`.
     const dirGroups = Array.isArray(dirState?.groups) ? dirState.groups : []
     const rawNativeSource = dirGroups.length > 0 ? dirGroups : (Array.isArray(backendNativeGroups) ? backendNativeGroups : [])
     const nativeGroups = rawNativeSource

@@ -123,6 +123,9 @@ const makeAdapter = (dir, options = {}) => {
       return handle
     },
     idleShutdownMs: 0,
+    settleGraceMs: 0,
+    deferredQuietMs: 120,
+    deferredPollMs: 30,
     ...options.adapter,
   })
   adapter.updateAgents([agent])
@@ -163,7 +166,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // Text, reasoning, tool activity, model and effort selection all cross the
 // adapter boundary; the child remains resident for the next turn.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_LOG: logFile } })
   const chunks = await collect(adapter.stream({
@@ -191,7 +194,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 
 // The second turn sends only undelivered history to the existing ACP session.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-history-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-history-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_LOG: logFile } })
   const firstChunks = await collect(adapter.stream({
@@ -215,7 +218,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // Permission requests become DSH approval questions and the selected option id
 // travels back to the child.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-permission-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-permission-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_LOG: logFile, ACP_TEST_PERMISSION: '1' } })
   const asked = []
@@ -280,7 +283,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // Full access in DSH means the user already granted everything: the agent runs
 // in its bypass mode and no card interrupts the turn.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-full-access-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-full-access-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_LOG: logFile, ACP_TEST_PERMISSION: '1', ACP_TEST_MODES: '1' } })
   adapter.permissionForSession = () => ({ sandbox: 'danger-full-access', approval: 'never' })
@@ -301,7 +304,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 
 // Read-only refuses a mutation without a card, and grants a read the same way.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-read-only-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-read-only-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, {
     env: { ACP_TEST_LOG: logFile, ACP_TEST_PERMISSION: '1', ACP_TEST_MODES: '1', ACP_TEST_PERMISSION_KIND: 'edit' },
@@ -323,7 +326,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // Workspace write lets the agent approve its own edits and asks about the rest,
 // with a card that names the agent and lists the facts.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-workspace-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-workspace-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, {
     env: {
@@ -354,7 +357,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 
 // An agent without standard modes keeps the same levels in a config option.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-permission-option-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-permission-option-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_LOG: logFile, ACP_TEST_MODES: 'option' } })
   adapter.permissionForSession = () => ({ sandbox: 'danger-full-access', approval: 'never' })
@@ -387,7 +390,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 
 // Switching ACP providers in one DSH session must not reuse the previous child.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-switch-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-switch-'))
   const ledger = new Ledger(join(dir, 'ledger.jsonl'))
   const adapter = new AcpAdapter({
     sdk: createFakeAcpSdk(), ledger, sessionCwd: () => dir,
@@ -409,7 +412,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // Host-only title/compaction calls run in their own ACP session and carry the
 // one-shot system prompt; they never overwrite the chat session.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-side-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-side-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_LOG: logFile, ACP_TEST_DELAY_MS: '200' } })
   const chat = collect(adapter.stream({
@@ -432,7 +435,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 
 // A refused user prompt is not marked delivered, so a later retry still sends it.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-refusal-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-refusal-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_LOG: logFile, ACP_TEST_STOP_REASON: 'refusal' } })
   await collect(adapter.stream({ provider: 'acp-one', model: 'model-a', sessionId: 'refusal', messages: messages('refused') }))
@@ -446,7 +449,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 
 // reject_always is a valid ACP rejection option and must travel back by id.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-reject-always-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-reject-always-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_LOG: logFile, ACP_TEST_PERMISSION: '1', ACP_TEST_REJECT_ALWAYS: '1' } })
   adapter.ask = async () => ({ answers: [{ id: 'acp-permission', selected: ['拒绝'] }] })
@@ -460,7 +463,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // A missing model is an explicit failure, not a silent fallback to the child
 // process default.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-model-missing-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-model-missing-'))
   const { adapter } = makeAdapter(dir)
   const chunks = await collect(adapter.stream({
     provider: 'acp-one', model: 'missing-model', sessionId: 'missing', messages: messages('go'),
@@ -475,7 +478,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // An ACP agent that exposes no config options cannot honor a named model or
 // effort; fail explicitly instead of silently running its default.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-no-config-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-no-config-'))
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_NO_CONFIG: '1' } })
   const named = await collect(adapter.stream({
     provider: 'acp-one', model: 'model-a', sessionId: 'no-config', messages: messages('go'),
@@ -495,7 +498,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 
 // Abort while set_config_option is unresponsive must settle the stream.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-config-abort-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-config-abort-'))
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_HANG_CONFIG: '1' } })
   const controller = new AbortController()
   const pending = collect(adapter.stream({
@@ -511,7 +514,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // An aborted turn invalidates its child so a late update from the old prompt
 // cannot bleed into the next turn.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-abort-reuse-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-abort-reuse-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_LOG: logFile, ACP_TEST_DELAY_MS: '500' } })
   const controller = new AbortController()
@@ -534,7 +537,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // Host integration: configured executable agents become real provider routes,
 // and volatile updates replace the route set without replacing the adapter.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-registration-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-registration-'))
   const providers = new Map()
   const events = new Map()
   const register = (ids, value) => {
@@ -574,7 +577,27 @@ const messages = (...texts) => texts.map((text, index) => ({
     models: [{ id: 'model-a' }],
     enabled: true,
   }]
-  apply(ctx, { providerId: 'codex-native', agents })
+  const disposers = []
+  const origEffect = ctx.effect
+  ctx.effect = (fn, ...rest) => {
+    const out = origEffect(fn, ...rest)
+    if (typeof out === 'function') disposers.push(out)
+    return out
+  }
+  apply(ctx, {
+    providerId: 'codex-native',
+    agents,
+    ledgerPath: join(dir, 'ledger.jsonl'),
+    threadStorePath: join(dir, 'threads.json'),
+    approvalStorePath: join(dir, 'approvals.json'),
+    modelCachePath: join(dir, 'models.json'),
+    agentChecksPath: join(dir, 'agent-checks.json'),
+    agentAccountsDir: join(dir, 'accounts'),
+    mcpInjectPath: join(dir, 'mcp-inject.json'),
+    mcpHubPath: join(dir, 'mcp-hub.json'),
+    handoffCacheDir: join(dir, 'handoff-cache'),
+    workspaceGraphsDir: join(dir, 'workspace-graphs'),
+  })
   assert.ok(providers.has('codex-native'))
   assert.equal(providers.get('codex-native') instanceof AcpAdapter, false, 'the native route id is reserved')
   assert.ok(providers.has('acp-one'))
@@ -589,6 +612,7 @@ const messages = (...texts) => texts.map((text, index) => ({
   assert.ok(!providers.has('acp-one'))
   assert.ok(!providers.has('acp-two'))
   assert.ok(providers.has('codex-native'))
+  for (const d of disposers.reverse()) { try { await d() } catch { /* ignore */ } }
   rmSync(dir, { recursive: true, force: true })
 }
 
@@ -598,7 +622,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // agent advertises its own steering extension. A refusal must stay a no-op, not
 // an error: the Host still queues the message for the next step.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-steer-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-steer-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_STEER: '1', ACP_TEST_LOG: logFile } })
 
@@ -613,7 +637,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 
 // An agent that does not advertise the extension must never receive the call.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-nosteer-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-nosteer-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_LOG: logFile } })
   await collect(adapter.stream({ provider: 'acp-one', model: 'model-a', sessionId: 'acp-2', messages: messages('hello') }))
@@ -629,7 +653,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // runs one more step for its own copy, and that step must not ask the agent the
 // same question again.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-steer-dedupe-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-steer-dedupe-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter, handles } = makeAdapter(dir, {
     env: { ACP_TEST_LOG: logFile, ACP_TEST_STEER: '1', ACP_TEST_HOLD_PROMPT: '1' },
@@ -680,7 +704,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 
 // `session/set_model` rather than a config option.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-models-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-models-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_MODELS: '1', ACP_TEST_LOG: logFile } })
 
@@ -732,7 +756,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // An agent that publishes only its active model id (Qoder CLI) still shows one
 // selectable entry, and the selection is left to the agent.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-current-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-current-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_MODELS: 'current', ACP_TEST_LOG: logFile } })
   assert.deepEqual((await adapter.listModels('acp-one')).map((model) => model.id), ['auto'])
@@ -748,7 +772,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // An agent that publishes no `models` block at all (ZCode) still lists what its
 // model config option offers, and the choice goes out as `set_config_option`.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-config-models-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-config-models-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_LOG: logFile } })
 
@@ -772,7 +796,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // An agent that advertises image prompts receives this turn's images as ACP
 // image blocks; a text-only agent receives only text.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-image-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-image-'))
   const logFile = join(dir, 'acp.jsonl')
   const png = Buffer.from('89504e470d0a1a0a', 'hex')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_IMAGES: '1', ACP_TEST_LOG: logFile } })
@@ -807,7 +831,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // `reasoning.efforts` (or it hides the effort picker), and the turn must apply
 // the effort even though the model itself was chosen with `session/set_model`.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-controls-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-controls-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_MODELS: '1', ACP_TEST_IMAGES: '1', ACP_TEST_LOG: logFile } })
 
@@ -841,7 +865,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // a `thought_level` option. The catalog folds to one row, and the effort a turn
 // asks for decides which id the agent is actually told to use.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-variants-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-variants-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_EFFORT_VARIANTS: '1', ACP_TEST_LOG: logFile } })
 
@@ -883,7 +907,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // An overridden context window is pushed into the agent's own option instead of
 // only changing the plugin's books.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-context-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-context-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_MODELS: '1', ACP_TEST_LOG: logFile } })
   adapter.overridesFor = () => ({ 'model-a': { contextWindow: 1_000_000 } })
@@ -905,7 +929,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // sends its updates and then holds the turn open, so an adapter that awaited
 // the request before reading its queue would yield nothing until the release.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-live-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-live-'))
   const env = { ACP_TEST_HOLD_PROMPT: '1' }
   const handle = makeHandle(env)
   const adapter = new AcpAdapter({
@@ -943,7 +967,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // A turn whose prompt resolves while one of its tool calls is still running
 // stays open until that work ends: an agent waiting for a subagent is not done.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-deferred-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-deferred-'))
   const ledgerFile = join(dir, 'ledger.jsonl')
   const { adapter, handles } = makeAdapter(dir, { env: { ACP_TEST_OPEN_TOOL: '1' } })
   const readLedger = () => readFileSync(ledgerFile, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line))
@@ -978,7 +1002,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // Work the agent finished on its own after the turn ended is buffered and
 // replayed at the start of the next turn on the same session.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-late-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-late-'))
   const ledgerFile = join(dir, 'ledger.jsonl')
   const { adapter, handles } = makeAdapter(dir)
   const readLedger = () => readFileSync(ledgerFile, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line))
@@ -1007,7 +1031,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // the turn watches for that, and an update in that window stays in this turn
 // instead of landing in the next one's replay.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-grace-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-grace-'))
   const ledgerFile = join(dir, 'ledger.jsonl')
   const { adapter, handles } = makeAdapter(dir, {
     env: { ACP_TEST_HOLD_PROMPT: '1' },
@@ -1039,7 +1063,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // a late update restarts the countdown, and the session stays until the next
 // turn replays what it buffered.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-idle-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-idle-'))
   const ledgerFile = join(dir, 'ledger.jsonl')
   const { adapter, handles } = makeAdapter(dir, { adapter: { idleShutdownMs: 1000 } })
   const readLedger = () => readFileSync(ledgerFile, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line))
@@ -1064,7 +1088,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // A host request carries the history the host prepared plus its own trailing
 // instruction: it runs in its own session and is not budgeted like a handoff.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-host-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-host-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_LOG: logFile } })
   await collect(adapter.stream({ provider: 'acp-one', model: 'model-a', sessionId: 'host', messages: messages('hello') }))
@@ -1092,7 +1116,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 
 // A request with no typed user message at all is a host request too.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-hostonly-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-hostonly-'))
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_LOG: join(dir, 'acp.jsonl') } })
   await collect(adapter.stream({
     provider: 'acp-one', model: 'model-a', sessionId: 'host-only',
@@ -1106,7 +1130,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // An agent that hands work to a subagent through a tool call: the registry says
 // who created it, what it runs, and the work seen on the session meanwhile.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-delegation-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-delegation-'))
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_DELEGATION_TOOL: '1' } })
   const chunks = await collect(adapter.stream({
     provider: 'acp-one', model: 'model-a', sessionId: 'delegation', messages: messages('go'),
@@ -1135,7 +1159,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // An agent that exposes the subagents it runs: its own snapshot wins over the
 // closed tool call, and the subagent's transcript is readable on demand.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-delegation-snapshot-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-delegation-snapshot-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter, handles } = makeAdapter(dir, {
     env: { ACP_TEST_LOG: logFile, ACP_TEST_DELEGATION: '1', ACP_TEST_DELEGATION_TOOL: '1' },
@@ -1175,7 +1199,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // No host tool reaches the child: `session/new` carries no MCP server, not
 // even to an agent that advertises the HTTP MCP transport.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-no-host-tools-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-no-host-tools-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, {
     env: { ACP_TEST_LOG: logFile, ACP_TEST_MCP_HTTP: '1' },
@@ -1198,7 +1222,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // Servers the settings page injects reach session/new; the catalog probe still
 // starts none.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-mcp-inject-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-mcp-inject-'))
   const logFile = join(dir, 'acp.jsonl')
   const { adapter } = makeAdapter(dir, {
     env: { ACP_TEST_LOG: logFile, ACP_TEST_MCP_HTTP: '1' },
@@ -1224,7 +1248,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // turn stays open on the registry alone — and what the subagent reports back
 // lands in the turn that started it instead of the next one.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-subagent-hold-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-subagent-hold-'))
   const ledgerFile = join(dir, 'ledger.jsonl')
   const { adapter, handles } = makeAdapter(dir, {
     env: { ACP_TEST_DELEGATION: '1', ACP_TEST_BACKGROUND_DELEGATION: '1' },
@@ -1263,7 +1287,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // The agent's own task list reaches the host's plan, so DSH draws it the way it
 // draws its own — and a list resent unchanged is written once.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-plan-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-plan-'))
   const ledgerFile = join(dir, 'ledger.jsonl')
   const executed = []
   const hostTools = {
@@ -1305,7 +1329,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // Work the agent leaves running in the background holds the turn open, and what
 // it reports afterwards lands in the turn that started it.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-background-hold-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-background-hold-'))
   const ledgerFile = join(dir, 'ledger.jsonl')
   const { adapter, handles } = makeAdapter(dir, { env: { ACP_TEST_BACKGROUND_TOOL: '1' } })
   const readLedger = () => readFileSync(ledgerFile, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line))
@@ -1338,7 +1362,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 
 // An agent that never reports back does not hold the turn for ever.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-background-idle-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-background-idle-'))
   const { adapter } = makeAdapter(dir, {
     env: { ACP_TEST_BACKGROUND_TOOL: '1' },
     adapter: { backgroundIdleMs: 200 },
@@ -1355,7 +1379,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // never reaches `finalize`, so the ledger entry is the only thing that says
 // which provider refused it and how long the turn ran.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-turn-failed-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-turn-failed-'))
   const ledgerFile = join(dir, 'ledger.jsonl')
   const { adapter } = makeAdapter(dir, {
     env: {
@@ -1384,7 +1408,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // advertised at `session/new`, and a host selection the agent no longer offers
 // keeps the turn on the agent's own model instead of failing it.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-republish-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-republish-'))
   const ledgerFile = join(dir, 'ledger.jsonl')
   const { adapter } = makeAdapter(dir, { env: { ACP_TEST_REPUBLISH: '1' } })
   const readLedger = () => readFileSync(ledgerFile, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line))
@@ -1408,7 +1432,7 @@ const messages = (...texts) => texts.map((text, index) => ({
 // Readiness probe used by the settings page: one throwaway ACP session; with
 // `test` it sends one tiny prompt and returns what the model answered.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-acp-check-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-acp-check-'))
   const { adapter, agent } = makeAdapter(dir)
   const detected = await adapter.checkAgent(agent)
   assert.equal(detected.ok, true)

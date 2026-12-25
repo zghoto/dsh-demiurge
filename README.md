@@ -13,7 +13,7 @@ plugin adds are the ones the host does not have:
   conversation.
 - **`delegate`** — hand one self-contained task to a one-shot backend with a
   budgeted brief of the conversation.
-- **`/backend`, `/backends`, `/bridge-log`** — the same from the composer.
+- **`/backend`, `/backends`, `/demiurge-log`** — the same from the composer.
 - **Native approval cards** — command, file-change, permission, and user-input
   requests use DSH's own approval UI, with exact operation-scoped session grants.
 - **MCP configuration sync** — the settings page reads the MCP servers of every
@@ -38,12 +38,12 @@ plugin adds are the ones the host does not have:
   one file to another, every unrelated key, comment and `!!js` value stays
   byte-identical, and a same-name server with a different definition is never
   overwritten unless you allow it.
-- **MCP session injection** — the same page has a second mode that leaves every
+- **Unified MCP Hub gateway** — the default MCP tab hosts upstream `stdio` and Streamable HTTP servers in one shared connection pool (`$DSH_HOME/demiurge/mcp-hub.json`, `/api/demiurge/mcp/hub*`), dynamically registers tools into DSH without restarts, shares selectively to Codex & ACP agents with Schema Doctor sanitization and hide/bulk-connect controls; legacy `mcp-inject.json` is auto-migrated. Legacy detail below — the same page also preserves write-to-config mode that leaves every
   agent's configuration file alone. A ticked agent is handed the server when the
   plugin next creates its session: ACP agents get it in `session/new`, Codex as a
   thread-scoped `mcp_servers` override. Only agents this plugin starts can be
   ticked (uninstalled or non-started agents are not listed at all), the selection
-  lives in `$DSH_HOME/backend-bridge/mcp-inject.json`, and a transport the agent
+  lives in `$DSH_HOME/demiurge/mcp-inject.json`, and a transport the agent
   does not advertise is left out. Injection is the default mode; writing
   configuration is the second tab. Checkboxes are always **targets** and are
   labelled `Inject into` / `Write to` next to the server's source badge:
@@ -154,7 +154,7 @@ plugin adds are the ones the host does not have:
   in a terminal with the provider's own environment (private home/`CODEX_HOME`
   included) and leaves the credentials with the vendor CLI. The browser
   sends the staged fields, so unsaved edits are what gets checked. Results are
-  stored per command line in `$DSH_HOME/backend-bridge/agent-checks.json`, so
+  stored per command line in `$DSH_HOME/demiurge/agent-checks.json`, so
   closing and reopening the settings page or restarting DSH restores the last
   checked state; editing command, arguments or environment goes back to Not
   checked.
@@ -198,7 +198,7 @@ For multiple Codex accounts, install the Codex ACP adapter:
 | Switching model route mid-conversation | ✅ history untouched, next turn only |
 | Switching agent preset | ❌ the host locks a preset after the first turn |
 | Codex desktop plugins | ❌ unverified; only `~/.codex` MCP servers and ChatGPT connectors were observed working |
-| Parallel orchestration | ❌ use the host's `workflow` tool or `dsh-workflow-canvas` |
+| Parallel & closed-loop orchestration | ✅ built-in Workspace Orchestration Canvas (nested loops, playbooks, `PROJECT_MEMORY.md`, `AGENTS.md`) |
 
 Tool calls Codex makes for its own tools are mirrored into the transcript as
 collapsible activity blocks. Codex has already executed them, so the host is
@@ -301,13 +301,13 @@ worth knowing:
   writes the agent you tick back into that same file. The injection mode next to
   it writes no agent file at all.
 - `mcpInjectPath` — where the injected-server selection is kept; `null` uses
-  `$DSH_HOME/backend-bridge/mcp-inject.json`.
+  `$DSH_HOME/demiurge/mcp-inject.json`.
 - `dshProfileDir` — optional override for the DSH profile whose MCP rows are
   read as a source (the folder containing `cordis.patch.yml`). When absent the
   running profile is auto-detected from the Host environment/arguments as
   described above, so Desktop reads `profiles/desktop` instead of falling back
   to `profiles/web`.
-  MCP routes: `GET /api/backend-bridge/mcp` (matrix + injection state),
+  MCP routes: `GET /api/demiurge/mcp` (matrix + injection state),
   `POST …/mcp/sync`, `POST …/mcp/inject`, and `POST …/mcp/tools`
   (`{ keys, refresh? }`, up to eight variant keys). The tools route resolves
   the raw definitions server-side and answers `{ ok, tools: [names], count,
@@ -318,9 +318,9 @@ worth knowing:
   `on-request`, or `unless-trusted`. DSH's `ask` maps to `on-request` and `never`
   to `never`, so approval cards appear exactly when the host itself would ask.
 - `approvalStorePath` — session grant file; `null` uses
-  `$DSH_HOME/backend-bridge/approvals.json`.
+  `$DSH_HOME/demiurge/approvals.json`.
 - `modelCachePath` — where the settings page keeps the last fetched model list
-  per route; `null` uses `$DSH_HOME/backend-bridge/models.json`.
+  per route; `null` uses `$DSH_HOME/demiurge/models.json`.
 - `acpIdleShutdownMs` — how long an ACP executable session stays resident after
   its last turn. `0` keeps it until the plugin unloads.
 - `agents` — ACP executable entries (`id`, `name`, `command`, `args`, `env`,
@@ -344,7 +344,7 @@ worth knowing:
   `env`. Added Antigravity/Codex ACP accounts use
   `<agentAccountsDir>/<provider-id>` as their home; the Codex ACP template is
   always isolated, while the first Antigravity route uses the CLI default home.
-  `GET /api/backend-bridge/providers` returns the account folder root as
+  `GET /api/demiurge/providers` returns the account folder root as
   `agentAccountsDir` for the settings page. Login and status commands use the
   same account arguments and environment, so each provider signs in and reports
   status for its own account; the login terminal receives the provider's `env`
@@ -352,18 +352,18 @@ worth knowing:
 - `agentAccountsDir` — root directory for per-account folders created by the
   settings page: Qoder config directories, Antigravity isolated homes and
   Codex ACP `CODEX_HOME` directories. Each provider uses
-  `<root>/<provider-id>`. `null` uses `$DSH_HOME/backend-bridge/accounts`.
+  `<root>/<provider-id>`. `null` uses `$DSH_HOME/demiurge/accounts`.
 
-  The readiness check is exposed as `POST /api/backend-bridge/agent-detect`
+  The readiness check is exposed as `POST /api/demiurge/agent-detect`
   (`{ agent, action: 'detect' | 'test' }`) and sign-in terminal launch as
-  `POST /api/backend-bridge/agent-login` (`{ agent }`). Both accept the staged
+  `POST /api/demiurge/agent-login` (`{ agent }`). Both accept the staged
   agent fields from the settings page; detection never registers a route or
-  writes into the project directory. `GET /api/backend-bridge/providers`
+  writes into the project directory. `GET /api/demiurge/providers`
   returns the stored checks as `agentChecks` keyed by the agent's command-line
   signature.
 - `agentChecksPath` — where the last readiness check per agent signature is
   stored so it survives closing the settings page and restarting DSH; `null`
-  uses `$DSH_HOME/backend-bridge/agent-checks.json`.
+  uses `$DSH_HOME/demiurge/agent-checks.json`.
 
   Qoder publishes two packages at the same version with separate accounts:
   `@qoder-ai/qodercli` (international) and `@qodercn-ai/qoderclicn` (China, phone
@@ -432,7 +432,7 @@ profile itself stays untouched.
 - Switching routes makes the host compact history with the *previous* route
   first, so the previous route must still have a working adapter.
 - `outputSchema` is forwarded unchanged to `turn/start` when a caller supplies
-  it. Stock DSH 0.2.2-rc.5 `GenerateOptions` does not expose that field yet, so
+  it. DSH 0.3+ `GenerateOptions` supports structured output natively; when absent,
   there is no composer control for it. A real 0.174.0 probe passed a raw schema
   through this adapter and received conforming JSON. The old
   `ActiveTurnOutputSchemaMismatch` came from a probe that started several turns
@@ -451,7 +451,7 @@ profile itself stays untouched.
   every `tool-call` block. The Client renderer upgrades marked native activity
   to a card only when the disclosure is expanded.
 - The quota badge polls the authenticated same-origin `connection.fetch` route
-  `/api/backend-bridge/quota` every 30 seconds and keeps the last snapshot during
+  `/api/demiurge/quota` every 30 seconds and keeps the last snapshot during
   a disconnect. Unauthenticated requests receive 401 from the shared API carrier.
 - ACP executable agents are a transport bridge, not a full port of T3code's
   orchestration runtime. They own their tools and sessions; DSH receives text,

@@ -220,10 +220,11 @@ function wsgComputeEdgeGeometry(p1, s1, p2, s2, edge, meta = {}) {
     const a1 = wsgPortAnchor(p1, s1, outSide)
     const a2 = wsgPortAnchor(p2, s2, inSide)
     const pEnd = { x: a2.x + a2.nx * 7, y: a2.y + a2.ny * 7 }
-    const arch = 82 + slot * 48
+    const gBounds = meta.groupBounds || null
+    const arch = 56 + slot * 42
     const outerY = useBottom
-      ? Math.max(a1.y, pEnd.y) + arch
-      : Math.min(a1.y, pEnd.y) - arch
+      ? Math.max(a1.y, pEnd.y, gBounds ? gBounds.bottom : -Infinity) + arch
+      : Math.min(a1.y, pEnd.y, gBounds ? gBounds.top : Infinity) - arch
     cp1 = { x: a1.x, y: outerY }
     cp2 = { x: pEnd.x, y: outerY }
     pillT = (dragMid || customOffset) ? 0.5 : (slotCount > 1 ? Math.max(0.26, Math.min(0.74, 0.5 + (slot - (slotCount - 1) / 2) * 0.18)) : 0.5)
@@ -234,7 +235,7 @@ function wsgComputeEdgeGeometry(p1, s1, p2, s2, edge, meta = {}) {
   }
 
   // Forward / context / delegate edge: pick best side pair automatically from relative geometry,
-  // avoiding ports whose 32px approach corridor is blocked by an intermediate sibling card.
+  // avoiding ports whose corridor or vertical span is blocked by an intermediate sibling card.
   const obstacles = Array.isArray(meta.obstacles) ? meta.obstacles : []
   const corridorBlocked = (p, s, side) => {
     if (obstacles.length === 0) return false
@@ -250,7 +251,42 @@ function wsgComputeEdgeGeometry(p1, s1, p2, s2, edge, meta = {}) {
     }
     return false
   }
-  if (gapX >= gapY) {
+  const hasBetweenVerticalObstacle = () => {
+    if (obstacles.length === 0) return false
+    const topY = Math.min(p1.y + s1.h, p2.y + s2.h)
+    const botY = Math.max(p1.y, p2.y)
+    if (botY <= topY + 6) return false
+    const minX = Math.min(p1.x, p2.x) + 12
+    const maxX = Math.max(p1.x + s1.w, p2.x + s2.w) - 12
+    return obstacles.some((o) => o.y < botY - 4 && o.y + o.h > topY + 4 && o.x + o.w > minX && o.x < maxX)
+  }
+
+  const isLeftToRightColumn = dx > (s1.w + s2.w) * 0.45 && gapX > 36
+  const isSameColumn = Math.abs(dx) < Math.min(s1.w, s2.w) * 0.65 && gapY > 0
+  if (isLeftToRightColumn) {
+    // Lead/left column delegating to right column: always enter target's LEFT port so bottom cards connect cleanly.
+    outSide = dy > s1.h * 0.85 ? 'bottom' : 'right'
+    inSide = 'left'
+  } else if (isSameColumn && hasBetweenVerticalObstacle()) {
+    // Same-column skip edge (e.g. E -> C or E -> T skipping W): route cleanly along the outer side corridor!
+    const a1r = wsgPortAnchor(p1, s1, 'right')
+    const a2r = wsgPortAnchor(p2, s2, 'right')
+    const a1l = wsgPortAnchor(p1, s1, 'left')
+    const a2l = wsgPortAnchor(p2, s2, 'left')
+    const skipRight = !obstacles.some((o) => o.x > Math.max(p1.x + s1.w, p2.x + s2.w) - 4 && o.x < Math.max(a1r.x, a2r.x) + 72 && o.y + o.h > Math.min(a1r.y, a2r.y) && o.y < Math.max(a1r.y, a2r.y))
+    const side = skipRight ? 'right' : 'left'
+    const a1s = skipRight ? a1r : a1l
+    const a2s = skipRight ? a2r : a2l
+    const pEndS = { x: a2s.x + a2s.nx * 7, y: a2s.y + a2s.ny * 7 }
+    const laneOffset = 52 + Math.min(120, Math.abs(dy) * 0.08)
+    const outerX = skipRight ? Math.max(a1s.x, pEndS.x) + laneOffset : Math.min(a1s.x, pEndS.x) - laneOffset
+    const cp1s = { x: outerX, y: a1s.y }
+    const cp2s = { x: outerX, y: pEndS.y }
+    const naturalS = wsgEvalCubic(a1s, cp1s, cp2s, pEndS, 0.5)
+    const desiredS = dragMid || (customOffset ? { x: naturalS.x + customOffset.x, y: naturalS.y + customOffset.y } : null)
+    const resS = wsgApplyCurveTarget(a1s, cp1s, cp2s, pEndS, 0.5, desiredS)
+    return { ...resS, outSide: side, inSide: side }
+  } else if (gapX >= gapY) {
     outSide = dx >= 0 ? 'right' : 'left'
     inSide = dx >= 0 ? 'left' : 'right'
   } else {
@@ -424,7 +460,8 @@ export function WorkspaceOrchestrationView(props) {
   const nodeDragRef = useRef(null)
   const groupDragRef = useRef(null)
   const dragRafRef = useRef(0)
-  const pendingDragPatchRef = useRef({ coords: null, edgeMid: null, link: null })
+  const pendingDragPatchRef = useRef({ coords: null, edgeMid: null, link: null, pan: null })
+  const finalizeRef = useRef(null)
   const [stoppingNodeId, setStoppingNodeId] = useState(null)
   const [draggingGroupId, setDraggingGroupId] = useState(null)
   const [flashNodeId, setFlashNodeId] = useState(null)
@@ -432,6 +469,8 @@ export function WorkspaceOrchestrationView(props) {
   const [searchQuery, setSearchQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const searchWrapRef = useRef(null)
+  const [approvalOpen, setApprovalOpen] = useState(false)
+  const approvalWrapRef = useRef(null)
   const linkDragRef = useRef(null)
   const edgeDragRef = useRef(null)
   const edgeGeometriesRef = useRef(new Map())
@@ -461,6 +500,7 @@ export function WorkspaceOrchestrationView(props) {
       alive = false
       unsub()
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current)
       resizerCleanupRef.current?.()
     }
   }, [])
@@ -483,11 +523,6 @@ export function WorkspaceOrchestrationView(props) {
     setSessionAlerts(typeof getSessionAlertsSnapshot === 'function' ? getSessionAlertsSnapshot() : {})
     return subscribeSessionAlerts((next) => setSessionAlerts(next || {}))
   }, [subscribeSessionAlerts, getSessionAlertsSnapshot])
-  useEffect(() => {
-    if (!selectedNodeId || typeof clearSessionAlert !== 'function') return
-    const sel = snapshot?.nodes?.find((n) => n.id === selectedNodeId)
-    if (sel?.sessionId) clearSessionAlert(sel.sessionId)
-  }, [selectedNodeId, snapshot, clearSessionAlert])
   const { workspaceId: autoWsId, currentSessionId: activeMainSessionId } = wsgDeriveCurrentWorkspace(wsItems, hostSessionsById, projects)
   const resolveNodeTitle = (node) => {
     if (node?.alias) return node.alias
@@ -559,6 +594,11 @@ export function WorkspaceOrchestrationView(props) {
   }, [store])
 
   const snapshot = storeState?.snapshot || null
+  useEffect(() => {
+    if (!selectedNodeId || typeof clearSessionAlert !== 'function') return
+    const sel = snapshot?.nodes?.find((n) => n.id === selectedNodeId)
+    if (sel?.sessionId) clearSessionAlert(sel.sessionId)
+  }, [selectedNodeId, snapshot, clearSessionAlert])
   // Only fall back to host memory grid when backend explicitly failed (`error`),
   // so cold-start loading never flashes a scrambled temporary layout before saved coordinates arrive.
   const allNodes = useMemo(() => {
@@ -595,14 +635,34 @@ export function WorkspaceOrchestrationView(props) {
     return map
   }, [allNodes])
 
+  // Collapse `planned-node` rework drafts onto their surviving target card for in-place approval.
+  const pendingReworkByTargetId = useMemo(() => {
+    const map = new Map()
+    for (const n of allNodes) {
+      if (!n || n.hiddenOnCanvas || n.kind !== 'planned-node' || !n.reuseNodeId) continue
+      const target = nodesById.get(n.reuseNodeId)
+      if (target && !target.hiddenOnCanvas && target.kind !== 'planned-node') {
+        map.set(n.reuseNodeId, n)
+      }
+    }
+    return map
+  }, [allNodes, nodesById])
+
+  const foldedReworkDraftIds = useMemo(() => {
+    const ids = new Set()
+    for (const draft of pendingReworkByTargetId.values()) ids.add(draft.id)
+    return ids
+  }, [pendingReworkByTargetId])
+
   const visibleNodes = useMemo(() => {
     return allNodes.filter((n) => {
       if (n.hiddenOnCanvas) return false
+      if (foldedReworkDraftIds.has(n.id)) return false
       if (filterMode === 'working') return n.status === 'running'
       if (filterMode === 'external') return n.kind === 'external-session'
       return true
     })
-  }, [allNodes, filterMode])
+  }, [allNodes, filterMode, foldedReworkDraftIds])
 
   const refSessionForCatalog = currentSessionId || allNodes.find((n) => n.sessionId)?.sessionId || ''
   const inlineAgentCatalog = useWsgAgentCatalog(modelDirectories, refSessionForCatalog)
@@ -691,6 +751,11 @@ export function WorkspaceOrchestrationView(props) {
   const flushScheduledDrag = () => {
     dragRafRef.current = 0
     const patch = pendingDragPatchRef.current
+    if (patch.pan) {
+      const pan = patch.pan
+      patch.pan = null
+      setViewport((prev) => ({ ...prev, tx: pan.tx, ty: pan.ty }))
+    }
     if (patch.coords) {
       const coords = patch.coords
       patch.coords = null
@@ -709,6 +774,7 @@ export function WorkspaceOrchestrationView(props) {
   }
   const scheduleDragPatch = (partial) => {
     const cur = pendingDragPatchRef.current
+    if (partial.pan) cur.pan = partial.pan
     if (partial.coords) cur.coords = { ...(cur.coords || {}), ...partial.coords }
     if (partial.edgeMid) cur.edgeMid = partial.edgeMid
     if (partial.link) cur.link = partial.link
@@ -726,7 +792,7 @@ export function WorkspaceOrchestrationView(props) {
       window.cancelAnimationFrame(dragRafRef.current)
       dragRafRef.current = 0
     }
-    pendingDragPatchRef.current = { coords: null, edgeMid: null, link: null }
+    pendingDragPatchRef.current = { coords: null, edgeMid: null, link: null, pan: null }
     if (panStartRef.current) {
       panStartRef.current = null
       setPanning(false)
@@ -746,6 +812,13 @@ export function WorkspaceOrchestrationView(props) {
         if (items.length > 0) {
           store.nodeAction({ action: 'move-batch', items })
             .catch((err) => showToast(String(err?.message ?? err)))
+        }
+      } else if (!gdrag.moved && !cancelled) {
+        setInlinePicker(null)
+        if (!inspectorPinned) {
+          setSelectedNodeId(null)
+          setSelectedEdgeId(null)
+          setPreviewText('')
         }
       }
     }
@@ -818,20 +891,22 @@ export function WorkspaceOrchestrationView(props) {
     }
   }
 
+  finalizeRef.current = finalizePointerInteraction
+
   // Always track & release active drag/pan/link globally even if cursor leaves the viewport onto toolbar/inspector.
   useEffect(() => {
     if (typeof window === 'undefined') return undefined
     const onGlobalMove = (e) => {
       if (!panStartRef.current && !nodeDragRef.current && !groupDragRef.current && !linkDragRef.current && !edgeDragRef.current) return
       if (e.buttons === 0) {
-        finalizePointerInteraction(null, null)
+        finalizeRef.current?.(null, null)
         return
       }
       const pan = panStartRef.current
       if (pan) {
         const nextTx = pan.tx + (e.clientX - pan.x)
         const nextTy = pan.ty + (e.clientY - pan.y)
-        setViewport((prev) => ({ ...prev, tx: nextTx, ty: nextTy }))
+        scheduleDragPatch({ pan: { tx: nextTx, ty: nextTy } })
         return
       }
       const edrag = edgeDragRef.current
@@ -896,10 +971,10 @@ export function WorkspaceOrchestrationView(props) {
     }
     const onGlobalUp = (e) => {
       if (panStartRef.current || nodeDragRef.current || groupDragRef.current || linkDragRef.current || edgeDragRef.current) {
-        finalizePointerInteraction(e?.clientX ?? null, e?.clientY ?? null, e?.type === 'pointercancel')
+        finalizeRef.current?.(e?.clientX ?? null, e?.clientY ?? null, e?.type === 'pointercancel')
       }
     }
-    const onBlur = () => finalizePointerInteraction(null, null, true)
+    const onBlur = () => finalizeRef.current?.(null, null, true)
     window.addEventListener('pointermove', onGlobalMove, true)
     window.addEventListener('pointerup', onGlobalUp, true)
     window.addEventListener('pointercancel', onGlobalUp, true)
@@ -1112,6 +1187,36 @@ export function WorkspaceOrchestrationView(props) {
     return () => window.removeEventListener('pointerdown', onDown, true)
   }, [searchOpen])
 
+  useEffect(() => {
+    if (!approvalOpen || typeof window === 'undefined') return undefined
+    const onDown = (e) => {
+      if (!approvalWrapRef.current?.contains?.(e.target)) setApprovalOpen(false)
+    }
+    window.addEventListener('pointerdown', onDown, true)
+    return () => window.removeEventListener('pointerdown', onDown, true)
+  }, [approvalOpen])
+
+  const pendingApprovalNodes = useMemo(() => (
+    allNodes.filter((n) => {
+      if (!n || n.hiddenOnCanvas || n.kind === 'planned-node' || !n.sessionId) return false
+      const fact = getLiveSessionFact(n.sessionId)
+      const row = hostSessionsById[n.sessionId]
+      return Boolean(fact?.pendingInteraction || row?.pendingInteraction)
+    })
+  ), [allNodes, rawSessionStatus, hostSessionsById])
+
+  useEffect(() => {
+    if (pendingApprovalNodes.length <= 1 && approvalOpen) setApprovalOpen(false)
+  }, [pendingApprovalNodes.length, approvalOpen])
+
+  const jumpToApprovalNode = (target) => {
+    if (!target) return
+    if (filterMode !== 'all') setFilterMode('all')
+    setInspectorTab('chat')
+    setApprovalOpen(false)
+    focusNode(target, { select: true })
+  }
+
   useEffect(() => () => {
     if (flashTimerRef.current) clearTimeout(flashTimerRef.current)
   }, [])
@@ -1174,6 +1279,42 @@ export function WorkspaceOrchestrationView(props) {
       }
       setInlinePicker(null)
       showToast(`已将「${resolveNodeTitle(node)}」切换为「${WSG_ROLE_LABELS[nextRole] || nextRole}」`)
+    } catch (err) {
+      showToast(String(err?.message ?? err))
+    } finally {
+      setInlineBusyId(null)
+    }
+  }
+
+  const WSG_PERM_PILL_LABELS = {
+    '': '默认',
+    'read-only': '只读',
+    'workspace-write': '可写',
+    'danger-full-access': '完全',
+  }
+  const WSG_PERM_FULL_OPTIONS = [
+    ['', '跟随 DSH 默认'],
+    ['read-only', '只读'],
+    ['workspace-write', '工作区可写'],
+    ['danger-full-access', '完全权限'],
+  ]
+  const handleInlinePermissionSelect = async (node, nextPerm) => {
+    if (!store || !node) return
+    const normalized = nextPerm || null
+    setInlineBusyId(node.id)
+    try {
+      store?.optimisticUpdate?.((snap) => ({
+        ...snap,
+        nodes: snap.nodes.map((n) => n.id === node.id ? { ...n, permissionPreset: normalized } : n),
+      }))
+      if (node.kind === 'planned-node') {
+        await store.runAction({ action: 'update-planned-node', nodeId: node.id, patch: { permissionPreset: normalized } })
+      } else {
+        await store.nodeAction({ action: 'update-meta', nodeId: node.id, patch: { permissionPreset: normalized } })
+      }
+      setInlinePicker(null)
+      const label = (WSG_PERM_FULL_OPTIONS.find(([v]) => v === (normalized || '')) || ['', '跟随 DSH 默认'])[1]
+      showToast(`已将「${resolveNodeTitle(node)}」权限切换为「${label}」`)
     } catch (err) {
       showToast(String(err?.message ?? err))
     } finally {
@@ -1484,8 +1625,19 @@ export function WorkspaceOrchestrationView(props) {
 
     const allRects = visibleNodes.map((n) => {
       const p = getNodePos(n); const s = getNodeSize(n)
-      return { id: n.id, x: p.x, y: p.y, w: s.w, h: s.h }
+      return { id: n.id, groupId: n.groupId || null, x: p.x, y: p.y, w: s.w, h: s.h }
     })
+    const boundsForGroup = (gid) => {
+      const members = gid ? allRects.filter((r) => r.groupId === gid) : allRects
+      const list = members.length > 0 ? members : allRects
+      if (list.length === 0) return null
+      return {
+        left: Math.min(...list.map((r) => r.x)),
+        right: Math.max(...list.map((r) => r.x + r.w)),
+        top: Math.min(...list.map((r) => r.y)),
+        bottom: Math.max(...list.map((r) => r.y + r.h)),
+      }
+    }
     for (const edge of visibleEdges) {
       const fn = nodesById.get(edge.from)
       const tn = nodesById.get(edge.to)
@@ -1496,7 +1648,8 @@ export function WorkspaceOrchestrationView(props) {
       const fbMeta = fbMetaById.get(edge.id) || {}
       const dragMid = localEdgeMids[edge.id] || null
       const obstacles = edge.kind === 'feedback' ? [] : allRects.filter((r) => r.id !== edge.from && r.id !== edge.to)
-      map.set(edge.id, wsgComputeEdgeGeometry(p1, s1, p2, s2, edge, { hasReverse, dragMid, obstacles, ...fbMeta }))
+      const groupBounds = edge.kind === 'feedback' ? boundsForGroup(fn.groupId || tn.groupId || null) : null
+      map.set(edge.id, wsgComputeEdgeGeometry(p1, s1, p2, s2, edge, { hasReverse, dragMid, obstacles, groupBounds, ...fbMeta }))
     }
     return map
   }, [visibleEdges, nodesById, localCoords, localEdgeMids, nodeSizes])
@@ -1705,8 +1858,72 @@ export function WorkspaceOrchestrationView(props) {
     toast ? h('div', { className: 'dshwg-toast' }, toast) : null,
 
     h('div', { className: 'dshwg-body', ref: bodyRef },
-      // Left Column: compact closed-loop status bar (canvas-scoped!) + Infinite Canvas Viewport
+      // Left Column: pending-approval alert strip + closed-loop status bar + Infinite Canvas Viewport
       h('div', { className: 'dshwg-canvas-col' },
+      pendingApprovalNodes.length > 0 ? h('div', {
+        className: 'dshwg-approval-bar',
+        ref: approvalWrapRef,
+        role: 'alert',
+        'data-approval-bar': 'true',
+      },
+      h('button', {
+        type: 'button',
+        className: 'dshwg-approval-bar-trigger',
+        'data-approval-trigger': 'true',
+        title: pendingApprovalNodes.length === 1
+          ? '点击定位并打开该节点对话，处理问题或权限审批'
+          : '点击展开待审批节点列表，选择条目定位并打开对话',
+        onClick: () => {
+          if (pendingApprovalNodes.length === 1) jumpToApprovalNode(pendingApprovalNodes[0])
+          else setApprovalOpen((v) => !v)
+        },
+      },
+      h('span', { className: 'dshwg-dot', 'data-status': 'approval', style: { flexShrink: 0 } }),
+      h('span', { className: 'dshwg-approval-bar-label' },
+        pendingApprovalNodes.length > 1 ? `待审批 (${pendingApprovalNodes.length})` : '待审批',
+      ),
+      h('span', { className: 'dshwg-approval-bar-title' },
+        pendingApprovalNodes.length === 1
+          ? `${resolveNodeTitle(pendingApprovalNodes[0])}（点击定位并打开对话处理）`
+          : `有 ${pendingApprovalNodes.length} 个节点正在等待你的回答或审批`,
+      ),
+      ),
+      pendingApprovalNodes.length === 1
+        ? h('button', {
+          type: 'button',
+          className: 'dshwg-btn',
+          'data-size': 'xs',
+          'data-variant': 'primary',
+          style: { flexShrink: 0 },
+          onClick: () => jumpToApprovalNode(pendingApprovalNodes[0]),
+        }, '定位并打开')
+        : h('button', {
+          type: 'button',
+          className: 'dshwg-btn',
+          'data-size': 'xs',
+          style: { flexShrink: 0 },
+          onClick: () => setApprovalOpen((v) => !v),
+        }, approvalOpen ? '收起列表 ▴' : '展开列表 ▾'),
+      approvalOpen && pendingApprovalNodes.length > 1
+        ? h('div', { className: 'dshwg-approval-menu', role: 'listbox', 'data-approval-menu': 'true' },
+          pendingApprovalNodes.map((item) => h('button', {
+            key: item.id,
+            type: 'button',
+            className: 'dshwg-approval-item',
+            'data-approval-item': item.id,
+            onClick: () => jumpToApprovalNode(item),
+          },
+          h('span', { className: 'dshwg-dot', 'data-status': 'approval', style: { flexShrink: 0 } }),
+          h('div', { style: { minWidth: 0, flex: 1 } },
+            h('div', { style: { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, resolveNodeTitle(item)),
+            h('div', { style: { fontSize: '10.5px', opacity: 0.72, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+              `${WSG_ROLE_LABELS[item.role] || '通用'}${item.model ? ` · ${item.model}` : ''}${item.kind === 'external-session' && item.sourceWorkspaceTitle ? ` · ${item.sourceWorkspaceTitle}` : ''}`),
+          ),
+          h('span', { style: { fontSize: '11px', color: 'var(--dsw-alias-state-warning-primary, #b45309)', flexShrink: 0 } }, '去处理 →'),
+          )),
+        )
+        : null,
+      ) : null,
       activeRun && (!['completed', 'stopped'].includes(activeRun.status) || dismissedRunId !== activeRun.id || pendingPlan || plannedNodes.length > 0) ? h('div', { className: 'dshwg-runbar' },
         activeRuns.length > 1 ? h('select', {
           className: 'dshwg-select',
@@ -1715,8 +1932,8 @@ export function WorkspaceOrchestrationView(props) {
           value: activeRun.id,
           onChange: (e) => setFocusedRunId(e.target.value),
         }, activeRuns.map((r) => h('option', { key: r.id, value: r.id }, `${r.depth ? `↳D${r.depth} ` : ''}${r.id} · ${r.round}/${r.maxRounds}轮`))) : null,
-        h('span', { className: 'dshwg-pill', 'data-tone': activeRun.status === 'completed' ? 'ok' : (activeRun.status === 'paused' || activeRun.status === 'stopped' ? 'warn' : 'run'), style: { flexShrink: 0 }, title: `闭环编排 · 第 ${activeRun.round}/${activeRun.maxRounds} 轮` },
-          `${activeRun.parentRunId ? `子闭环 D${activeRun.depth || 1} · ` : ''}${activeRun.round}/${activeRun.maxRounds}轮 · ${WSG_RUN_STATUS_LABELS[activeRun.status] || activeRun.status}`,
+        h('span', { className: 'dshwg-pill', 'data-tone': activeRun.status === 'completed' ? 'ok' : (activeRun.status === 'paused' || activeRun.status === 'stopped' ? 'warn' : 'run'), style: { flexShrink: 0 }, title: `闭环编排 · 第 ${activeRun.round}/${activeRun.maxRounds === 0 ? '∞' : activeRun.maxRounds} 轮` },
+          `${activeRun.parentRunId ? `子闭环 D${activeRun.depth || 1} · ` : ''}${activeRun.round}/${activeRun.maxRounds === 0 ? '∞' : activeRun.maxRounds}轮 · ${WSG_RUN_STATUS_LABELS[activeRun.status] || activeRun.status}`,
         ),
         activeRunStats && activeRunStats.expectedCount > 0 ? h('span', {
           className: 'dshwg-pill',
@@ -1724,6 +1941,29 @@ export function WorkspaceOrchestrationView(props) {
           title: '本轮已提交交接的执行节点进度',
           style: { flexShrink: 0 },
         }, `${activeRunStats.completedCount}/${activeRunStats.expectedCount}`) : null,
+        Array.isArray(activeRun.missingDeps) && activeRun.missingDeps.length > 0
+          ? activeRun.missingDeps.map((dep) => h('button', {
+            key: `recover-${dep.taskId}`,
+            type: 'button',
+            className: 'dshwg-btn',
+            'data-size': 'xs',
+            'data-recover-missing': dep.taskId,
+            style: { flexShrink: 0, borderColor: 'rgba(217,119,6,.5)', color: 'var(--dsw-alias-state-warning-primary, #b45309)' },
+            title: `下游节点（${(dep.waiters || []).join('、')}）正在等待已删除的任务「${dep.taskId}」；点击直接从原规划/手册补回草稿并自动重连（零额外 Token）`,
+            onClick: () => {
+              store?.runAction({ action: 'recover-missing', runId: activeRun.id, taskId: dep.taskId })
+                .then((res) => {
+                  const draftId = res?.result?.plannedNodeIds?.[0]
+                  showToast(`已补回缺失节点「${dep.taskId}」草稿并重连下游依赖`)
+                  if (draftId) {
+                    const snapNode = (res?.snapshot?.nodes || []).find((n) => n.id === draftId)
+                    if (snapNode) focusNode(snapNode)
+                  }
+                })
+                .catch((e) => showToast(String(e?.message ?? e)))
+            },
+          }, `⚠ 补回缺失 (${dep.taskId})`))
+          : null,
         h('span', { style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: 0.78 }, title: activeRun.goal }, activeRun.goal),
         pendingPlan || plannedNodes.length > 0 ? h('div', { style: { display: 'inline-flex', gap: '4px', alignItems: 'center', flexShrink: 0 } },
           plannedNodes.length > 0 ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, `${pendingPlan?.mode === 'append' ? '增补草稿' : '草稿'} ${plannedNodes.length}`) : null,
@@ -1950,7 +2190,7 @@ export function WorkspaceOrchestrationView(props) {
           },
         },
         h('span', null, isFeedback
-          ? `↺ 回流 ${edge.loopCount || 0}/${edge.maxLoops || 3}`
+          ? `↺ 回流 ${edge.loopCount || 0}/${edge.maxLoops > 0 ? edge.maxLoops : '∞'}`
           : `${edge.trigger === 'auto_wake' ? '⚡ ' : ''}${isFull ? '━ 全文' : '┄ 简介'}`),
         edge.sourceTurns?.length ? h('span', { style: { opacity: 0.85 } }, `[T${edge.sourceTurns.join(',')}]`) : null,
         edge.syncState === 'stale' ? h('button', {
@@ -1984,11 +2224,14 @@ export function WorkspaceOrchestrationView(props) {
         const alertInfo = !isPlanned && sid ? sessionAlerts[sid] : null
         const isPendingApproval = !isPlanned && Boolean(statusFact?.pendingInteraction || hostRow?.pendingInteraction)
         const hasError = !isPlanned && Boolean(alertInfo || statusFact?.completionFailed || node.status === 'error')
-        const isWorking = !isPlanned && Boolean(statusFact?.running || hostRow?.running || node.status === 'running' || node.status === 'working' || node.status === 'streaming')
-        const isUnreadDone = !isPlanned && !isWorking && !isPendingApproval && !hasError && Boolean(statusFact?.completionUnread)
+        const rawWorking = !isPlanned && Boolean(statusFact?.running || hostRow?.running || node.status === 'running' || node.status === 'working' || node.status === 'streaming')
+        const isSettling = rawWorking && node.orchestrationState === 'completed'
+        const isWorking = rawWorking && !isSettling
+        const isUnreadDone = !isPlanned && !rawWorking && !isPendingApproval && !hasError && Boolean(statusFact?.completionUnread)
+        const reworkDraft = !isPlanned ? (pendingReworkByTargetId.get(node.id) || null) : null
         const dotStatus = isPlanned
           ? 'pending'
-          : (isPendingApproval ? 'approval' : (hasError ? 'error' : (isWorking ? 'running' : (isUnreadDone ? 'unread' : (node.status || 'idle')))))
+          : (isPendingApproval ? 'approval' : (hasError ? 'error' : (isWorking ? 'running' : (isSettling ? 'idle' : (isUnreadDone ? 'unread' : (node.status || 'idle'))))))
         const isActiveLead = Boolean(activeRun && !['completed', 'stopped'].includes(activeRun.status) && activeRun.leadNodeId === node.id)
         const turnsOpen = Boolean(expandedTurns[node.id])
         const turns = node.sessionId ? (turnsCache[node.sessionId] || []) : []
@@ -2009,6 +2252,7 @@ export function WorkspaceOrchestrationView(props) {
           'data-current': isCurrent ? 'true' : 'false',
           'data-external': isExternal ? 'true' : 'false',
           'data-planned': isPlanned ? 'true' : 'false',
+          'data-rework-pending': reworkDraft ? 'true' : 'false',
           'data-working': isWorking ? 'true' : 'false',
           'data-approval': isPendingApproval ? 'true' : 'false',
           'data-error': hasError ? 'true' : 'false',
@@ -2065,7 +2309,9 @@ export function WorkspaceOrchestrationView(props) {
                       }
                     },
                   }, stoppingNodeId === node.id ? '…' : '■'))
-                : (isUnreadDone ? h('span', { className: 'dshwg-status-badge', 'data-tone': 'ok', title: '后台执行已完成，点击查看结果' }, '新完成') : null))),
+                : (isSettling
+                  ? h('span', { className: 'dshwg-status-badge', 'data-tone': 'muted', title: '本节点已提交交接并唤醒下游，当前仅在输出最后收尾文本' }, '收尾中')
+                  : (isUnreadDone ? h('span', { className: 'dshwg-status-badge', 'data-tone': 'ok', title: '后台执行已完成，点击查看结果' }, '新完成') : null)))),
           h('button', {
             type: 'button',
             className: 'dshwg-node-remove',
@@ -2099,7 +2345,8 @@ export function WorkspaceOrchestrationView(props) {
             h('span', null, WSG_ROLE_LABELS[node.role || 'general'] || '通用'),
             h('span', { className: 'dshwg-pill-caret' }, '▾'),
           ),
-          isActiveLead ? h('span', { className: 'dshwg-pill', 'data-tone': 'run', title: '当前闭环编排主控节点' }, `闭环主控 · 第 ${activeRun.round}/${activeRun.maxRounds} 轮`) : null,
+          isActiveLead ? h('span', { className: 'dshwg-pill', 'data-tone': 'run', title: '当前闭环编排主控节点' }, `闭环主控 · 第 ${activeRun.round}/${activeRun.maxRounds === 0 ? '∞' : activeRun.maxRounds} 轮`) : null,
+          reworkDraft ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn', title: '有新的返工指令等待你的审批（原地复用此会话）' }, `待审批返工 · 第 ${activeRun?.round || 1} 轮`) : null,
           node.orchestrationState === 'queued' ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn', title: '已达到最大并发节点数，前序节点完成后将自动启动' }, '排队中') : null,
           node.orchestrationState === 'waiting_upstream' ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, node.role === 'reviewer' ? '等待汇聚' : '待上游交付') : null,
           node.orchestrationState === 'pending_handoff' ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, '待交接') : null,
@@ -2117,6 +2364,21 @@ export function WorkspaceOrchestrationView(props) {
             h('span', null, resolveNodeModelLabel(node)),
             h('span', { className: 'dshwg-pill-caret' }, '▾'),
           ),
+          h('button', {
+            type: 'button',
+            className: 'dshwg-pill dshwg-pill-btn',
+            'data-permission-pill': node.id,
+            'data-tone': node.permissionPreset === 'read-only' ? 'warn' : (node.permissionPreset === 'workspace-write' ? 'run' : undefined),
+            title: `权限：${(WSG_PERM_FULL_OPTIONS.find(([v]) => v === (node.permissionPreset || '')) || ['', '跟随 DSH 默认'])[1]}（点击直接切换）`,
+            onPointerDown: (e) => e.stopPropagation(),
+            onClick: (e) => {
+              e.stopPropagation()
+              setInlinePicker((cur) => (cur?.nodeId === node.id && cur.kind === 'permission' ? null : { nodeId: node.id, kind: 'permission' }))
+            },
+          },
+            h('span', null, WSG_PERM_PILL_LABELS[node.permissionPreset || ''] || '默认'),
+            h('span', { className: 'dshwg-pill-caret' }, '▾'),
+          ),
           node.isolation === 'worktree' ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, 'WT') : null,
         ),
         inlinePicker?.nodeId === node.id ? h('div', {
@@ -2126,7 +2388,7 @@ export function WorkspaceOrchestrationView(props) {
           onWheel: (e) => e.stopPropagation(),
         },
           h('div', { className: 'dshwg-node-popover-head' },
-            h('span', null, inlinePicker.kind === 'role' ? '切换节点角色' : '切换智能体与模型'),
+            h('span', null, inlinePicker.kind === 'role' ? '切换节点角色' : (inlinePicker.kind === 'permission' ? '切换节点权限' : '切换智能体与模型')),
             h('button', {
               type: 'button',
               className: 'dshwg-btn',
@@ -2146,18 +2408,70 @@ export function WorkspaceOrchestrationView(props) {
                 disabled: inlineBusyId === node.id,
                 onClick: () => { void handleInlineRoleSelect(node, roleKey) },
               }, roleText)))
-            : h(WsgAgentModelSelect, {
-              catalog: inlineAgentCatalog,
-              provider: node.provider || node.route?.providerId || 'dsh',
-              model: node.model || node.route?.model || '',
-              reasoningEffort: node.route?.reasoningEffort || '',
-              layout: 'labeled',
-              disabled: inlineBusyId === node.id,
-              onChange: (next) => { void handleInlineModelSelect(node, next) },
-            }),
+            : (inlinePicker.kind === 'permission'
+              ? h('div', { className: 'dshwg-role-grid' },
+                WSG_PERM_FULL_OPTIONS.map(([permKey, permText]) => h('button', {
+                  key: permKey || 'default',
+                  type: 'button',
+                  className: 'dshwg-btn',
+                  'data-size': 'xs',
+                  'data-active': (node.permissionPreset || '') === permKey ? 'true' : 'false',
+                  disabled: inlineBusyId === node.id,
+                  onClick: () => { void handleInlinePermissionSelect(node, permKey) },
+                }, permText)))
+              : h(WsgAgentModelSelect, {
+                catalog: inlineAgentCatalog,
+                provider: node.provider || node.route?.providerId || 'dsh',
+                model: node.model || node.route?.model || '',
+                reasoningEffort: node.route?.reasoningEffort || '',
+                layout: 'labeled',
+                disabled: inlineBusyId === node.id,
+                onChange: (next) => { void handleInlineModelSelect(node, next) },
+              })),
         ) : null,
-        isPlanned && (node.prompt || node.reviewCriteria)
-          ? h('div', { className: 'dshwg-node-prompt-preview', title: node.reviewCriteria || node.prompt }, node.reviewCriteria || node.prompt)
+        reworkDraft && (reworkDraft.prompt || reworkDraft.reviewCriteria)
+          ? h('div', { className: 'dshwg-node-prompt-preview', title: reworkDraft.reviewCriteria || reworkDraft.prompt }, reworkDraft.reviewCriteria || reworkDraft.prompt)
+          : (isPlanned && (node.prompt || node.reviewCriteria)
+            ? h('div', { className: 'dshwg-node-prompt-preview', title: node.reviewCriteria || node.prompt }, node.reviewCriteria || node.prompt)
+            : null),
+        reworkDraft
+          ? h('div', { className: 'dshwg-node-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dshwg-btn',
+              'data-size': 'xs',
+              'data-variant': 'primary',
+              onClick: (e) => {
+                e.stopPropagation()
+                store?.runAction({ action: 'approve-node', nodeId: reworkDraft.id })
+                  .then(() => showToast(`已批准「${resolveNodeTitle(node)}」原地返工`))
+                  .catch((err) => showToast(String(err?.message ?? err)))
+              },
+            }, reworkDraft.role === 'reviewer' ? '批准挂接审查' : '批准返工'),
+            h('button', {
+              type: 'button',
+              className: 'dshwg-btn',
+              'data-size': 'xs',
+              onClick: (e) => {
+                e.stopPropagation()
+                setSelectedEdgeId(null)
+                setInspectorTab('config')
+                setSelectedNodeId(reworkDraft.id)
+              },
+            }, '编辑指令'),
+            h('button', {
+              type: 'button',
+              className: 'dshwg-btn',
+              'data-size': 'xs',
+              'data-variant': 'ghost',
+              onClick: (e) => {
+                e.stopPropagation()
+                store?.runAction({ action: 'reject-node', nodeId: reworkDraft.id })
+                  .then(() => showToast(`已跳过「${resolveNodeTitle(node)}」本轮返工`))
+                  .catch((err) => showToast(String(err?.message ?? err)))
+              },
+            }, '跳过'),
+          )
           : null,
         isPlanned
           ? h('div', { className: 'dshwg-node-actions' },
@@ -2419,13 +2733,24 @@ export function WorkspaceOrchestrationView(props) {
               showToast('消息已发送到目标会话')
             },
             onUpdateNodeMeta: (node, patch) => {
-              if (patch?.role) {
+              if (patch?.role !== undefined || patch?.permissionPreset !== undefined) {
                 store?.optimisticUpdate?.((snap) => ({
                   ...snap,
-                  nodes: snap.nodes.map((n) => n.id === node.id ? { ...n, role: patch.role } : n),
+                  nodes: snap.nodes.map((n) => n.id === node.id ? {
+                    ...n,
+                    ...(patch.role !== undefined ? { role: patch.role } : {}),
+                    ...(patch.permissionPreset !== undefined ? { permissionPreset: patch.permissionPreset || null } : {}),
+                  } : n),
                 }))
               }
-              return store?.nodeAction({ action: 'update-meta', nodeId: node.id, patch }).catch((e) => showToast(String(e?.message ?? e)))
+              return store?.nodeAction({ action: 'update-meta', nodeId: node.id, patch })
+                .then(() => {
+                  if (patch?.permissionPreset !== undefined) {
+                    const lbl = patch.permissionPreset === 'read-only' ? '只读' : (patch.permissionPreset === 'workspace-write' ? '工作区可写' : (patch.permissionPreset === 'danger-full-access' ? '完全权限' : '跟随 DSH 默认'))
+                    showToast(`权限已切换为：${lbl}`)
+                  }
+                })
+                .catch((e) => showToast(String(e?.message ?? e)))
             },
             onHideNode: (node) => {
               store?.nodeAction({ action: 'hide', nodeId: node.id }).catch((e) => showToast(String(e?.message ?? e)))
@@ -2485,7 +2810,7 @@ export function WorkspaceOrchestrationView(props) {
       projects,
       currentWorkspaceId: activeWorkspaceId,
       nodes: allNodes,
-      defaultUpstreamId: createPreset?.upstreamId ?? (selectedNodeId || (currentSessionId ? `sess:${currentSessionId}` : '')),
+      defaultUpstreamId: createPreset?.upstreamId ?? '',
       defaultRole: createPreset?.role || 'general',
       defaultPos: createPreset?.pos || null,
       routingPolicy: snapshot?.routingPolicy || null,

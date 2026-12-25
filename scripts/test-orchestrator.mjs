@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { WorkspaceGraphStore, sessionNodeId, wouldCreateEdgeCycle } from '../lib/workspace-graph/store.mjs'
 import { WorkspaceCatalog } from '../lib/workspace-graph/catalog.mjs'
 import { WorkspaceGraphBridge } from '../lib/workspace-graph/bridge.mjs'
-import { WorkspaceOrchestrator } from '../lib/workspace-graph/orchestrator.mjs'
+import { WorkspaceOrchestrator, buildHandoffInstruction, detectMissingDependencies } from '../lib/workspace-graph/orchestrator.mjs'
 
 const delivered = []
 let seq = 0
@@ -604,6 +604,382 @@ assert.equal(finished.status, 'completed')
   // Active edges from lead must ONLY point to A and B now!
   const activeLeadOut = Object.values(gE.edges).filter((e) => e.from === 'sess:lead-e' && e.kind !== 'feedback')
   assert.equal(activeLeadOut.length, 2)
+}
+
+// ── Single-node recovery safeguard (deleted upstream node + mistaken replace + ghost reuseNodeId) ──
+{
+  const wsId = 'ws-recover'
+  let rSeq = 0
+  const rCtx = {
+    workspaceRegistry: {
+      list: () => [{ id: wsId, path: '/tmp', title: 'Recover', sessionIds: ['lead-r'] }],
+      get: (id) => ({ id, path: '/tmp', title: 'Recover', sessionIds: ['lead-r'] }),
+      archivedSessionIds: [],
+      pinnedSessionIds: [],
+    },
+    sessionQuery: {
+      listSessions: async () => [{ header: { id: 'lead-r', cwd: '/tmp', title: '主决策', updatedAt: 10 }, live: true, persisted: true }],
+      readSurface: async (sid) => ({ session: { id: sid }, events: [] }),
+    },
+    sessionController: {
+      create: async () => ({ sessionId: `sr-${++rSeq}` }),
+      selectModel: async () => {},
+      resolveAgent: async () => ({
+        agent: {
+          status: 'idle',
+          inject: async () => {},
+          followup: async () => {},
+          steer: async () => {},
+        },
+      }),
+    },
+  }
+  const stR = new WorkspaceGraphStore({ dir: null })
+  stR.syncLocalSessions(wsId, { title: 'Recover', path: '/tmp' }, [
+    { sessionId: 'lead-r', title: '主决策', provider: 'dsh', updatedAt: 10 },
+  ])
+  const catR = new WorkspaceCatalog({ ctx: rCtx })
+  const brR = new WorkspaceGraphBridge({ ctx: rCtx, catalog: catR, store: stR })
+  const oR = new WorkspaceOrchestrator({
+    store: stR,
+    catalog: catR,
+    bridge: brR,
+    liveCfg: () => ({ defaultAutomationMode: 'semi_auto', autoGeneratePlaybook: false }),
+  })
+  oR.startRun(wsId, { leadNodeId: 'lead-r', goal: 'sci-calc', automationMode: 'semi_auto', maxRounds: 3 })
+  const p1 = await oR.proposePlan(wsId, {
+    proposedByNodeId: 'lead-r',
+    workers: [
+      { tempId: 'core', taskId: 'core', title: '核心引擎', role: 'implementer', prompt: 'build core' },
+      { tempId: 'cli', taskId: 'cli', title: 'CLI', role: 'implementer', dependsOn: ['core'], startMode: 'wait_deps', prompt: 'build cli' },
+      { tempId: 'web', taskId: 'web', title: 'Web', role: 'implementer', dependsOn: ['core'], startMode: 'wait_deps', prompt: 'build web' },
+    ],
+    reviewer: { title: '终审', criteria: 'check all' },
+  })
+  const app1 = await oR.approvePlan(wsId, { proposalId: p1.proposal.id })
+  const gR = stR.getOrCreate(wsId)
+  const groupIdsBefore = Object.keys(gR.groups)
+  assert.equal(groupIdsBefore.length, 1, 'initial round creates one group frame')
+  const coreNodeId = app1.workerNodeIds.find((id) => gR.nodes[id]?.currentTaskId === 'core')
+  const cliNodeId = app1.workerNodeIds.find((id) => gR.nodes[id]?.currentTaskId === 'cli')
+  const webNodeId = app1.workerNodeIds.find((id) => gR.nodes[id]?.currentTaskId === 'web')
+  assert.ok(coreNodeId && cliNodeId && webNodeId)
+  assert.equal(gR.nodes[cliNodeId].orchestrationState, 'waiting_upstream')
+  assert.equal(gR.nodes[webNodeId].orchestrationState, 'waiting_upstream')
+
+  // Simulate user deleting the corrupt `core` node.
+  stR.removeNode(wsId, coreNodeId)
+  assert.equal(gR.nodes[coreNodeId], undefined)
+
+  // Dynamic context should proactively warn the lead about the missing upstream `core`.
+  const { buildDynamicOrchestrationContext } = await import('../lib/workspace-graph/tools.mjs')
+  const dyn = buildDynamicOrchestrationContext({ store: stR, sid: 'lead-r', workspacePath: '', cfgNow: {} })
+  assert.match(dyn, /检测到缺失上游节点/)
+  assert.match(dyn, /"core"/)
+  assert.match(dyn, /mode: "append"/)
+
+  // Simulate lead mistakenly calling `mode: 'replace'` with surviving cli/web + ghost reviewer reuseNodeId.
+  const p2 = await oR.proposePlan(wsId, {
+    proposedByNodeId: 'lead-r',
+    mode: 'replace',
+    workers: [
+      { tempId: 'core', taskId: 'core', title: '【恢复】核心引擎', role: 'implementer', prompt: 'restore core' },
+      { tempId: 'cli', taskId: 'cli', title: 'CLI', role: 'implementer', reuseNodeId: cliNodeId, dependsOn: ['core'], startMode: 'wait_deps', prompt: 'build cli' },
+      { tempId: 'web', taskId: 'web', title: 'Web', role: 'implementer', reuseNodeId: webNodeId, dependsOn: ['core'], startMode: 'wait_deps', prompt: 'build web' },
+    ],
+    reviewer: { title: '终审', reuseNodeId: 'sess:plan:plan-1:REV', criteria: 'check all' },
+  })
+
+  // Must reuse the original group frame (NO duplicate grp-2!).
+  assert.deepEqual(Object.keys(gR.groups), groupIdsBefore, 'must reuse existing group frame')
+  // Must auto-downgrade to single-node append recovery: ONLY `core` draft is created!
+  assert.equal(p2.mode, 'append')
+  assert.equal(p2.autoRecoveredFromReplace, true)
+  assert.equal(p2.plannedNodeIds.length, 1)
+  const recoveryDraftId = p2.plannedNodeIds[0]
+  assert.equal(gR.nodes[recoveryDraftId].currentTaskId, 'core')
+  assert.equal(gR.nodes[recoveryDraftId].groupId, groupIdsBefore[0])
+  // Downstream dependency edges MUST be automatically rewired to the restored draft!
+  const rewiredEdges = Object.values(gR.edges).filter((e) => e.from === recoveryDraftId)
+  const rewiredTargets = new Set(rewiredEdges.map((e) => e.to))
+  assert.ok(rewiredTargets.has(cliNodeId), 'cli must be rewired to restored core draft')
+  assert.ok(rewiredTargets.has(webNodeId), 'web must be rewired to restored core draft')
+}
+
+// ── T1/T2: Rework single-approve honors wait_deps & approvePlan skips already-approved tempId ──
+{
+  const wsId = 'ws-t1t2'
+  let tSeq = 0
+  const tDelivered = []
+  const tCtx = {
+    workspaceRegistry: {
+      list: () => [{ id: wsId, path: '/tmp', title: 'T1T2', sessionIds: ['lead-t'] }],
+      get: (id) => ({ id, path: '/tmp', title: 'T1T2', sessionIds: ['lead-t'] }),
+      archivedSessionIds: [],
+      pinnedSessionIds: [],
+    },
+    sessionQuery: {
+      listSessions: async () => [{ header: { id: 'lead-t', cwd: '/tmp', title: '主决策', updatedAt: 10 }, live: true, persisted: true }],
+      readSurface: async (sid) => ({ session: { id: sid }, events: [] }),
+    },
+    sessionController: {
+      create: async () => ({ sessionId: `st-${++tSeq}` }),
+      selectModel: async () => {},
+      resolveAgent: async (sessionId) => ({
+        agent: {
+          status: 'idle',
+          inject: async (m) => { tDelivered.push({ sessionId, text: m.content[0].text }) },
+          followup: async (m) => { tDelivered.push({ sessionId, text: m.content[0].text }) },
+          steer: async () => {},
+        },
+      }),
+    },
+  }
+  const stT = new WorkspaceGraphStore({ dir: null })
+  stT.syncLocalSessions(wsId, { title: 'T1T2', path: '/tmp' }, [
+    { sessionId: 'lead-t', title: '主决策', provider: 'dsh', updatedAt: 10 },
+  ])
+  const catT = new WorkspaceCatalog({ ctx: tCtx })
+  const brT = new WorkspaceGraphBridge({ ctx: tCtx, catalog: catT, store: stT })
+  const oT = new WorkspaceOrchestrator({
+    store: stT,
+    catalog: catT,
+    bridge: brT,
+    liveCfg: () => ({ defaultAutomationMode: 'semi_auto', autoGeneratePlaybook: false }),
+  })
+  oT.startRun(wsId, { leadNodeId: 'lead-t', goal: 'rework deps', automationMode: 'semi_auto', maxRounds: 3 })
+
+  // Round 1: E -> C -> R
+  const p1 = await oT.proposePlan(wsId, {
+    proposedByNodeId: 'lead-t',
+    workers: [
+      { tempId: 'E', taskId: 'E', title: '内核 E', role: 'implementer', prompt: 'build E' },
+      { tempId: 'C', taskId: 'C', title: 'CLI C', role: 'implementer', dependsOn: ['E'], startMode: 'wait_deps', prompt: 'build C' },
+    ],
+    reviewer: { title: '审查 R', criteria: 'review' },
+  })
+  const gT = stT.getOrCreate(wsId)
+  const eDraft = p1.plannedNodeIds.find((id) => gT.nodes[id]?.tempId === 'E')
+  assert.ok(eDraft)
+
+  // T2: Approve E individually first, then click "全部批准启动" (approvePlan)
+  const singleE = await oT.approvePlannedNode(wsId, { nodeId: eDraft })
+  const eNodeId = singleE.nodeId
+  assert.ok(eNodeId && gT.nodes[eNodeId]?.sessionId)
+  const sessionsBeforeBatch = tSeq
+  const batchRes = await oT.approvePlan(wsId, { proposalId: p1.proposal.id })
+  const eNodes = Object.values(gT.nodes).filter((n) => n && n.kind !== 'planned-node' && n.currentTaskId === 'E')
+  assert.equal(eNodes.length, 1, 'T2: must NOT create a duplicate E node when already single-approved')
+  assert.equal(tSeq, sessionsBeforeBatch + 2, 'T2: only C and R sessions should be created on batch approve')
+  const cNodeId = batchRes.workerNodeIds.find((id) => gT.nodes[id]?.currentTaskId === 'C')
+  assert.ok(cNodeId)
+  assert.ok(gT.edges[`${eNodeId}->${cNodeId}`], 'T2: C must connect to the single-approved E')
+
+  // Complete round 1
+  await oT.submitHandoff(wsId, { nodeId: eNodeId, status: 'done', summary: 'E r1 done' })
+  await oT.submitHandoff(wsId, { nodeId: cNodeId, status: 'done', summary: 'C r1 done' })
+  const rNodeId = batchRes.reviewerNodeIds[0]
+  await oT.submitHandoff(wsId, { nodeId: rNodeId, status: 'done', verdict: 'request_changes', summary: 'need rework' })
+
+  // T1: Round 2 rework targeting E and C (C depends on E with wait_deps). Approve C BEFORE E completes!
+  const p2 = await oT.proposePlan(wsId, {
+    proposedByNodeId: 'lead-t',
+    mode: 'replace',
+    workers: [
+      { tempId: 'E', taskId: 'E', title: 'E 返工', role: 'implementer', reuseNodeId: eNodeId, prompt: 'fix E' },
+      { tempId: 'C', taskId: 'C', title: 'C 返工', role: 'implementer', reuseNodeId: cNodeId, dependsOn: ['E'], startMode: 'wait_deps', prompt: 'fix C' },
+    ],
+    reviewer: { title: '审查 R', reuseNodeId: rNodeId, criteria: 're-review' },
+  })
+  const eReworkDraft = p2.plannedNodeIds.find((id) => gT.nodes[id]?.tempId === 'E')
+  const cReworkDraft = p2.plannedNodeIds.find((id) => gT.nodes[id]?.tempId === 'C')
+  assert.ok(eReworkDraft && cReworkDraft)
+  await oT.approvePlannedNode(wsId, { nodeId: eReworkDraft })
+  tDelivered.length = 0
+  const cReworkRes = await oT.approvePlannedNode(wsId, { nodeId: cReworkDraft })
+  assert.equal(cReworkRes.status, 'waiting_upstream', 'T1: reworked C must wait for unfinished upstream E')
+  assert.equal(gT.nodes[cNodeId].orchestrationState, 'waiting_upstream')
+  assert.equal(tDelivered.filter((m) => m.sessionId === gT.nodes[cNodeId].sessionId).length, 0, 'T1: C must NOT be woken before E hands off')
+
+  // When E hands off, C wakes exactly ONCE.
+  await oT.submitHandoff(wsId, { nodeId: eNodeId, status: 'done', summary: 'E r2 done' })
+  assert.equal(tDelivered.filter((m) => m.sessionId === gT.nodes[cNodeId].sessionId).length, 1, 'T1: C must wake exactly once after E finishes')
+}
+
+// ── T3/T4: Stale run.groupId prefers leadNode.groupId, implicit taskId degrade & recoverMissingNode ──
+{
+  const wsId = 'ws-t3t4'
+  let kSeq = 0
+  const kCtx = {
+    workspaceRegistry: {
+      list: () => [{ id: wsId, path: '/tmp', title: 'T3T4', sessionIds: ['lead-k'] }],
+      get: (id) => ({ id, path: '/tmp', title: 'T3T4', sessionIds: ['lead-k'] }),
+      archivedSessionIds: [],
+      pinnedSessionIds: [],
+    },
+    sessionQuery: {
+      listSessions: async () => [{ header: { id: 'lead-k', cwd: '/tmp', title: '主决策', updatedAt: 10 }, live: true, persisted: true }],
+      readSurface: async (sid) => ({ session: { id: sid }, events: [] }),
+    },
+    sessionController: {
+      create: async () => ({ sessionId: `sk-${++kSeq}` }),
+      selectModel: async () => {},
+      resolveAgent: async () => ({ agent: { status: 'idle', inject: async () => {}, followup: async () => {}, steer: async () => {} } }),
+    },
+  }
+  const stK = new WorkspaceGraphStore({ dir: null })
+  stK.syncLocalSessions(wsId, { title: 'T3T4', path: '/tmp' }, [
+    { sessionId: 'lead-k', title: '主决策', provider: 'dsh', updatedAt: 10 },
+  ])
+  const catK = new WorkspaceCatalog({ ctx: kCtx })
+  const brK = new WorkspaceGraphBridge({ ctx: kCtx, catalog: catK, store: stK })
+  const oK = new WorkspaceOrchestrator({
+    store: stK,
+    catalog: catK,
+    bridge: brK,
+    liveCfg: () => ({ defaultAutomationMode: 'semi_auto', autoGeneratePlaybook: false }),
+  })
+  const runK = oK.startRun(wsId, { leadNodeId: 'lead-k', goal: 'group & recover', automationMode: 'semi_auto', maxRounds: 3 })
+  const p1 = await oK.proposePlan(wsId, {
+    proposedByNodeId: 'lead-k',
+    workers: [
+      { tempId: 'core', taskId: 'core', title: '核心模块', role: 'implementer', prompt: 'build core spec' },
+      { tempId: 'ui', taskId: 'ui', title: '界面模块', role: 'implementer', dependsOn: ['core'], startMode: 'wait_deps', prompt: 'build ui' },
+    ],
+  })
+  const app1 = await oK.approvePlan(wsId, { proposalId: p1.proposal.id })
+  const gK = stK.getOrCreate(wsId)
+  const leadGroupId = gK.nodes[sessionNodeId('lead-k')].groupId
+  const coreId = app1.workerNodeIds.find((id) => gK.nodes[id]?.currentTaskId === 'core')
+  const uiId = app1.workerNodeIds.find((id) => gK.nodes[id]?.currentTaskId === 'ui')
+  assert.ok(leadGroupId && coreId && uiId)
+
+  // Inject an empty stale group and point run.groupId at it.
+  const staleGrp = stK.upsertGroup(wsId, { title: 'stale', color: '#999' })
+  runK.groupId = staleGrp.id
+
+  // Delete core -> detectMissingDependencies reports it with saved spec.
+  stK.removeNode(wsId, coreId)
+  const missing = detectMissingDependencies(gK, runK)
+  assert.equal(missing.length, 1)
+  assert.equal(missing[0].taskId, 'core')
+  assert.equal(missing[0].spec?.prompt, 'build core spec')
+
+  // Replace WITHOUT explicit reuseNodeId for `ui` must still match live `ui` by currentTaskId,
+  // reuse leadNode's group (`leadGroupId`), and prune empty stale group.
+  const p2 = await oK.proposePlan(wsId, {
+    proposedByNodeId: 'lead-k',
+    mode: 'replace',
+    workers: [
+      { tempId: 'core', taskId: 'core', title: '核心恢复', role: 'implementer', prompt: 'restore core' },
+      { tempId: 'ui', taskId: 'ui', title: '界面模块', role: 'implementer', dependsOn: ['core'], startMode: 'wait_deps', prompt: 'build ui' },
+    ],
+  })
+  assert.equal(p2.autoRecoveredFromReplace, true, 'T3: implicit currentTaskId match must auto-downgrade replace')
+  assert.equal(gK.nodes[p2.plannedNodeIds[0]].groupId, leadGroupId, 'T3: must reuse leadNode.groupId instead of stale run.groupId')
+  assert.equal(runK.groupId, leadGroupId)
+  assert.equal(gK.groups[staleGrp.id], undefined, 'T3: empty stale group must be pruned')
+
+  // Reject the draft, then test zero-token one-click `recoverMissingNode`.
+  oK.rejectPlannedNode(wsId, { nodeId: p2.plannedNodeIds[0] })
+  const rec = await oK.recoverMissingNode(wsId, { runId: runK.id, taskId: 'core' })
+  assert.equal(rec.plannedNodeIds.length, 1, 'T4: recoverMissingNode must create one recovery draft')
+  const recDraftId = rec.plannedNodeIds[0]
+  assert.equal(gK.nodes[recDraftId].currentTaskId, 'core')
+  assert.equal(gK.nodes[recDraftId].groupId, leadGroupId)
+  assert.ok(gK.edges[`${recDraftId}->${uiId}`], 'T4: recoverMissingNode must rewire downstream ui edge')
+}
+
+// ── T7: Unlimited maxRounds === 0 skips round cap and trips on stagnant review issues ──
+{
+  const wsId = 'ws-t7'
+  let uSeq = 0
+  const uCtx = {
+    workspaceRegistry: {
+      list: () => [{ id: wsId, path: '/tmp', title: 'T7', sessionIds: ['lead-u'] }],
+      get: (id) => ({ id, path: '/tmp', title: 'T7', sessionIds: ['lead-u'] }),
+      archivedSessionIds: [],
+      pinnedSessionIds: [],
+    },
+    sessionQuery: {
+      listSessions: async () => [{ header: { id: 'lead-u', cwd: '/tmp', title: '主决策', updatedAt: 10 }, live: true, persisted: true }],
+      readSurface: async (sid) => ({ session: { id: sid }, events: [] }),
+    },
+    sessionController: {
+      create: async () => ({ sessionId: `su-${++uSeq}` }),
+      selectModel: async () => {},
+      resolveAgent: async () => ({ agent: { status: 'idle', inject: async () => {}, followup: async () => {}, steer: async () => {} } }),
+    },
+  }
+  const stU = new WorkspaceGraphStore({ dir: null })
+  stU.syncLocalSessions(wsId, { title: 'T7', path: '/tmp' }, [
+    { sessionId: 'lead-u', title: '主决策', provider: 'dsh', updatedAt: 10 },
+  ])
+  const catU = new WorkspaceCatalog({ ctx: uCtx })
+  const brU = new WorkspaceGraphBridge({ ctx: uCtx, catalog: catU, store: stU })
+  const oU = new WorkspaceOrchestrator({
+    store: stU,
+    catalog: catU,
+    bridge: brU,
+    liveCfg: () => ({ defaultAutomationMode: 'full_auto', autoGeneratePlaybook: false }),
+  })
+  const runU = oU.startRun(wsId, { leadNodeId: 'lead-u', goal: 'unlimited rounds', automationMode: 'full_auto', maxRounds: 0 })
+  assert.equal(runU.maxRounds, 0, 'T7: maxRounds === 0 must be preserved as unlimited')
+
+  const p1 = await oU.proposePlan(wsId, {
+    proposedByNodeId: 'lead-u',
+    workers: [{ tempId: 'w1', taskId: 'w1', title: 'W1', role: 'implementer', prompt: 'do work' }],
+    reviewer: { title: 'REV', criteria: 'strict' },
+  })
+  assert.equal(p1.autoApplied, true)
+  const gU = stU.getOrCreate(wsId)
+  const w1 = Object.values(gU.nodes).find((n) => n.currentTaskId === 'w1')?.id
+  const rev = Object.values(gU.nodes).find((n) => n.role === 'reviewer')?.id
+  assert.ok(w1 && rev)
+
+  const repeatIssues = [{ file: 'app.js', detail: 'missing boundary check for empty input' }]
+  // Round 1: initial issue -> feedback wakes lead (stagnantRounds=0)
+  await oU.submitHandoff(wsId, { nodeId: w1, status: 'done', summary: 'r1' })
+  const r1 = await oU.submitHandoff(wsId, { nodeId: rev, status: 'done', verdict: 'request_changes', summary: 'fix boundary', issues: repeatIssues })
+  assert.equal(r1.triggered[0].status, 'woke')
+  assert.equal(runU.status, 'deciding')
+
+  // Round 2: lead re-proposes rework -> same issue #1 repeat -> stagnantRounds=1, still wakes
+  await oU.proposePlan(wsId, {
+    proposedByNodeId: 'lead-u',
+    mode: 'replace',
+    workers: [{ tempId: 'w1', taskId: 'w1', title: 'W1', role: 'implementer', reuseNodeId: w1, prompt: 'retry 2' }],
+    reviewer: { title: 'REV', reuseNodeId: rev, criteria: 'strict' },
+  })
+  await oU.submitHandoff(wsId, { nodeId: w1, status: 'done', summary: 'r2' })
+  const r2 = await oU.submitHandoff(wsId, { nodeId: rev, status: 'done', verdict: 'request_changes', summary: 'still broken', issues: repeatIssues })
+  assert.equal(r2.triggered[0].status, 'woke')
+  assert.equal(runU.stagnantRounds, 1)
+
+  // Round 3: lead re-proposes rework -> same issue #2 repeat -> stagnantRounds=2 -> auto-pause circuit breaker!
+  await oU.proposePlan(wsId, {
+    proposedByNodeId: 'lead-u',
+    mode: 'replace',
+    workers: [{ tempId: 'w1', taskId: 'w1', title: 'W1', role: 'implementer', reuseNodeId: w1, prompt: 'retry 3' }],
+    reviewer: { title: 'REV', reuseNodeId: rev, criteria: 'strict' },
+  })
+  await oU.submitHandoff(wsId, { nodeId: w1, status: 'done', summary: 'r3' })
+  const r3 = await oU.submitHandoff(wsId, { nodeId: rev, status: 'done', verdict: 'request_changes', summary: 'no progress', issues: repeatIssues })
+  assert.equal(r3.triggered[0].status, 'circuit_breaker_paused', 'T7: unlimited mode must pause after consecutive stagnant review rounds')
+  assert.equal(runU.status, 'paused')
+}
+
+// ── T8: Provider-aware concise handoff instruction ──
+{
+  const dshMsg = buildHandoffInstruction({ taskId: 'core', playbookPath: '/p/core.md', handoffFilePath: '/p/core.json', provider: 'dsh' })
+  assert.match(dshMsg, /ws_submit_handoff/)
+  assert.doesNotMatch(dshMsg, /```ws-handoff/, 'T8: native DSH prompt must omit fenced fallback noise')
+  assert.doesNotMatch(dshMsg, /写入文件/, 'T8: native DSH prompt must omit external file fallback noise')
+
+  const codexMsg = buildHandoffInstruction({ taskId: 'core', playbookPath: '/p/core.md', handoffFilePath: '/p/core.json', provider: 'codex-native' })
+  assert.match(codexMsg, /ws_submit_handoff/)
+  assert.match(codexMsg, /写入文件/)
+  assert.match(codexMsg, /```ws-handoff/)
 }
 
 console.log('orchestrator: all checks passed')

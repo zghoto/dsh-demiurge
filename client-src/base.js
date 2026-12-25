@@ -123,6 +123,14 @@ window.__ModuleLoader__.load({
       'providers.update.bundled': 'Updates with the desktop app',
       'providers.update.unsupported': 'Check the vendor website',
       'providers.update.error': 'Version check failed. Try again.',
+      'providers.updateNow': 'Update now',
+      'providers.updateGuide': 'Update guide',
+      'providers.updatingOpen': 'Opening…',
+      'providers.updateNowHint': 'Opens a terminal and runs the official update command.',
+      'providers.updateOpened': 'A terminal was opened: {command}. When the update finishes, press Check and Check for updates.',
+      'providers.updateFailed': 'Could not open a terminal. Run {command} yourself, then press Check.',
+      'providers.updateUnavailable': 'No automatic update command is available for this agent; open Install guide to update manually.',
+      'providers.updateErrorMessage': 'Update failed: {error}',
       'providers.installNow': 'Install',
       'providers.installing': 'Opening…',
       'providers.installHint': 'Opens a terminal and runs the template install command.',
@@ -440,6 +448,14 @@ window.__ModuleLoader__.load({
       'providers.update.bundled': '随桌面应用更新',
       'providers.update.unsupported': '请前往官网检查更新',
       'providers.update.error': '版本检查失败，请重试',
+      'providers.updateNow': '立即更新',
+      'providers.updateGuide': '前往更新',
+      'providers.updatingOpen': '打开中…',
+      'providers.updateNowHint': '打开终端并执行该智能体的官方更新命令。',
+      'providers.updateOpened': '已打开终端：{command}。更新完成后请点「检测」和「检查更新」确认。',
+      'providers.updateFailed': '无法自动打开终端，请手动运行 {command}，完成后点「检测」。',
+      'providers.updateUnavailable': '该 Agent 暂无自动更新命令，请点击「安装说明」按官方方式更新。',
+      'providers.updateErrorMessage': '更新失败：{error}',
       'providers.installNow': '一键安装',
       'providers.installing': '打开中…',
       'providers.installHint': '打开终端并执行该模板的官方安装命令。',
@@ -647,139 +663,142 @@ window.__ModuleLoader__.load({
     // so it reads as a native page instead of a plugin's own look. Hover and
     // focus states cannot be expressed inline, hence one stylesheet.
     const STYLE_ID = 'dsh-demiurge-settings'
-    const STYLE = `.dshbb-section{max-width:940px;width:100%;display:flex;flex-direction:column;gap:14px;padding-bottom:24px;color:var(--dsw-alias-label-primary)}
-.dshbb-section--mcp{max-width:none}
-.dshbb-header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.dshbb-title{margin:0;font-size:16px;font-weight:500;line-height:24px;color:var(--dsw-alias-label-primary)}
-.dshbb-intro{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-tertiary)}
-.dshbb-notice{margin:0;font-size:12px;line-height:18px}
-.dshbb-notice[data-tone=success]{color:var(--dsw-alias-state-success-primary)}
-.dshbb-notice[data-tone=error]{color:var(--dsw-alias-state-error-primary)}
-.dshbb-tabs{display:inline-flex;gap:2px;padding:2px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover)}
-.dshbb-tab{box-sizing:border-box;height:26px;padding:0 12px;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
-@media (hover:hover){.dshbb-tab:hover{color:var(--dsw-alias-label-primary)}}
-.dshbb-tab[aria-selected=true]{background:var(--dsw-alias-settings-card-fill);color:var(--dsw-alias-label-primary);box-shadow:0 0 0 .5px var(--dsw-alias-border-l4)}
-.dshbb-strip{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
-.dshbb-item{display:grid;gap:2px;min-width:168px;padding:8px 12px;text-align:start;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;cursor:pointer}
-@media (hover:hover){.dshbb-item:hover{background:var(--dsw-alias-interactive-bg-hover)}}
-.dshbb-item[aria-current=true]{border-color:var(--dsw-alias-state-business-primary);box-shadow:inset 0 0 0 .5px var(--dsw-alias-state-business-primary)}
-.dshbb-itemWrap{position:relative;display:flex;min-width:168px}
-.dshbb-itemWrap .dshbb-item{flex:1;min-width:0;width:100%}
-.dshbb-itemWrap:has(.dshbb-itemRemove) .dshbb-item{padding-right:30px}
-.dshbb-itemRemove{position:absolute;top:5px;right:5px;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:15px;line-height:20px;cursor:pointer}
-.dshbb-itemRemove:disabled{cursor:default;opacity:.5}
-@media (hover:hover){.dshbb-itemRemove:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-state-error-primary)}}
-.dshbb-itemName{font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}
-.dshbb-itemMeta{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
-.dshbb-card{display:flex;flex-direction:column;gap:12px;padding:14px 16px;border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill)}
-.dshbb-cardHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;padding:0;border:none;background:0 0;color:inherit;font:inherit;text-align:start}
-button.dshbb-cardHead{cursor:pointer}
-.dshbb-cardBody{display:flex;flex-direction:column;gap:12px}
-.dshbb-caret{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);transition:transform .12s}
-.dshbb-caret[data-open=true]{transform:rotate(90deg)}
-.dshbb-statusRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.dshbb-chip{display:inline-flex;align-items:center;padding:2px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:999px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
-.dshbb-chip[data-tone=ok]{color:var(--dsw-alias-state-success-primary)}
-.dshbb-chip[data-tone=warn]{color:var(--dsw-alias-state-error-primary)}
-.dshbb-path{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);word-break:break-all}
-.dshbb-group{display:flex;flex-direction:column;gap:12px}
-.dshbb-groupTitle{margin:0;font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary)}
-.dshbb-field{display:flex;flex-direction:column;gap:6px;min-width:0}
-.dshbb-label{font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary)}
-.dshbb-hint{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
-.dshbb-input{box-sizing:border-box;width:100%;height:32px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px}
-.dshbb-input:focus{border-color:var(--dsw-alias-state-business-primary);outline:none}
-.dshbb-input::placeholder{color:var(--dsw-alias-label-dimmed)}
-.dshbb-input:disabled{opacity:.6;cursor:default}
-textarea.dshbb-input{height:auto;padding:6px 10px;resize:vertical}
-select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%2381858C' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-position:right 12px center;background-repeat:no-repeat;background-size:12px 12px}
-.dshbb-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.dshbb-templateSelect{width:auto;max-width:260px;align-self:center}
-.dshbb-agentStatus{display:flex;flex-direction:column;gap:10px}
-.dshbb-agentActions{display:flex;gap:6px;flex-wrap:wrap}
-.dshbb-agentTemplate{display:flex;flex-direction:column;gap:4px;padding:10px 14px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
-.dshbb-agentTemplateHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.dshbb-link{font-size:12px;line-height:18px;color:var(--dsw-alias-state-business-primary);text-decoration:underline}
-.dshbb-code{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
-.dshbb-agentDetails{display:flex;flex-direction:column;gap:4px}
-.dshbb-checkbox{width:16px;height:16px;accent-color:var(--dsw-alias-state-business-primary);cursor:pointer}
-.dshbb-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:36px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);font:inherit;font-size:14px;line-height:22px;cursor:pointer}
-.dshbb-button:disabled{opacity:.4;cursor:default}
-.dshbb-button[data-variant=primary]{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground)}
-@media (hover:hover){.dshbb-button[data-variant=primary]:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}}
-.dshbb-button[data-variant=secondary]{border:.5px solid var(--dsw-alias-border-l3);background:0 0;color:var(--dsw-alias-label-primary)}
-@media (hover:hover){.dshbb-button[data-variant=secondary]:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-solid)}}
-.dshbb-button[data-variant=danger]{background:0 0;color:var(--dsw-alias-state-error-primary)}
-@media (hover:hover){.dshbb-button[data-variant=danger]:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}}
-.dshbb-button[data-size=small]{height:28px;padding:0 10px;border-radius:var(--dsw-radius-sm);font-size:12px;line-height:18px}
-.dshbb-modelList{display:flex;flex-direction:column;gap:6px}
-.dshbb-modelRow{display:grid;gap:8px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
-.dshbb-modelHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.dshbb-modelToggle{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:11px;line-height:20px;cursor:pointer}
-@media (hover:hover){.dshbb-modelToggle:hover{background:var(--dsw-alias-interactive-bg-hover)}}
-.dshbb-modelToggle[aria-expanded=true]{transform:rotate(90deg)}
-.dshbb-modelRow[data-model-active=false] .dshbb-modelName{opacity:.55}
-.dshbb-modelMove{display:inline-flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:22px;cursor:pointer}
-@media (hover:hover){.dshbb-modelMove:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
-.dshbb-modelMove:disabled{opacity:.3;cursor:default}
-.dshbb-switch{position:relative;display:inline-flex;flex:none;width:32px;height:18px}
-.dshbb-switch input{position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.dshbb-switchTrack{width:32px;height:18px;border-radius:999px;background:var(--dsw-alias-border-l4);transition:background .12s}
-.dshbb-switchThumb{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.2);transition:transform .12s}
-.dshbb-switch input:checked~.dshbb-switchTrack{background:var(--dsw-alias-state-business-primary)}
-.dshbb-switch input:checked~.dshbb-switchThumb{transform:translateX(14px)}
-.dshbb-switch input:disabled~.dshbb-switchTrack{opacity:.5}
-.dshbb-modelName{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:13px;line-height:20px}
-.dshbb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
-.dshbb-mcpList{display:flex;flex-direction:column;gap:10px}
-.dshbb-mcpRow{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 14px;border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill)}
-.dshbb-mcpHead{display:flex;align-items:flex-start;gap:8px;min-width:0;max-width:100%}
-.dshbb-mcpHeadMain{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
-.dshbb-mcpTitleRow{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0}
-.dshbb-mcpMoves{margin-left:auto;display:inline-flex;align-items:center;gap:2px;flex:none}
-.dshbb-mcpMove{display:inline-flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:22px;cursor:pointer}
-@media (hover:hover){.dshbb-mcpMove:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
-.dshbb-mcpMove:disabled{opacity:.3;cursor:default}
-.dshbb-mcpName{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary)}
-.dshbb-mcpMeta{display:flex;gap:6px;flex-wrap:wrap;min-width:0;max-width:100%;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere;word-break:break-word}
-.dshbb-mcpMeta>span{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
-.dshbb-mcpAgents{display:flex;flex-wrap:wrap;gap:6px}
-.dshbb-mcpAgent{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:999px;background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:18px;cursor:pointer}
-@media (hover:hover){.dshbb-mcpAgent:hover:not([data-mcp-state=unavailable]){background:var(--dsw-alias-interactive-bg-hover)}}
-.dshbb-mcpAgent[data-mcp-state=conflict]{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
-.dshbb-mcpAgent[data-mcp-state=unavailable]{opacity:.5;cursor:default}
-.dshbb-mcpAgentTag{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}
-.dshbb-mcpGroup{display:flex;flex-direction:column;overflow:hidden;border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill)}
-.dshbb-mcpGroupHead{display:flex;align-items:flex-start;gap:8px;width:100%;box-sizing:border-box;padding:4px 10px 4px 0}
-.dshbb-mcpGroupMain{display:flex;flex-direction:column;flex:1;min-width:0}
-.dshbb-mcpGroupHead .dshbb-mcpMoves{margin-top:8px}
-.dshbb-mcpGroupToggle{display:flex;align-items:center;gap:8px;flex:1;min-width:0;flex-wrap:wrap;padding:8px 6px 8px 14px;border:none;border-radius:var(--dsw-radius-lg);background:0 0;color:inherit;font:inherit;text-align:start;cursor:pointer}
-@media (hover:hover){.dshbb-mcpGroupToggle:hover{background:var(--dsw-alias-interactive-bg-hover)}}
-.dshbb-mcpGroupHead .dshbb-mcpCount{margin-left:auto}
-.dshbb-mcpGroupBody{display:flex;flex-direction:column;gap:8px;padding:0 14px 14px}
-.dshbb-mcpVariant{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
-.dshbb-mcpCount{margin-left:auto;flex:none;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
-.dshbb-mcpTargetsLabel{display:inline-flex;align-items:center;font-size:11px;line-height:18px;color:var(--dsw-alias-label-tertiary);margin-right:2px}
-.dshbb-mcpToolsSection{display:flex;flex-direction:column;gap:5px;min-width:0;max-width:100%}
-.dshbb-mcpToolsLine{display:flex;align-items:center;min-width:0}
-.dshbb-mcpToolsToggle{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;max-width:100%;padding:1px 3px 1px 0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:18px;text-align:start;cursor:pointer}
-@media (hover:hover){.dshbb-mcpToolsToggle:hover{color:var(--dsw-alias-label-primary)}}
-.dshbb-mcpToolsLabel{min-width:0;overflow-wrap:anywhere}
-.dshbb-mcpToolsArrow{display:inline-flex;align-items:center;justify-content:center;flex:none;width:14px;height:16px;font-size:10px;line-height:16px;transition:transform .12s}
-.dshbb-mcpToolsArrow[data-open=true]{transform:rotate(180deg)}
-.dshbb-mcpToolsStatus{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
-.dshbb-mcpToolsPanel{display:flex;flex-wrap:wrap;gap:5px;max-height:240px;overflow:auto;box-sizing:border-box;width:100%;padding:6px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1)}
-.dshbb-mcpToolChip{display:inline-flex;align-items:center;max-width:100%;padding:2px 7px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-settings-card-fill);color:var(--dsw-alias-label-secondary);font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:11px;line-height:16px;overflow-wrap:anywhere;word-break:break-word}
-.dshbb-mcpToolNote{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
-.dshbb-mcpSource{display:inline-flex;align-items:center;padding:1px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:999px;background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
-.dshbb-labelRow{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
-.dshbb-helpBtn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:15px;height:15px;padding:0;border:.5px solid var(--dsw-alias-border-l3);border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-tertiary);font-size:10px;font-weight:700;line-height:1;cursor:pointer;transition:background .12s,color .12s,border-color .12s}
-@media (hover:hover){.dshbb-helpBtn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-state-business-primary)}}
-.dshbb-helpBtn[aria-expanded=true]{background:var(--dsw-alias-state-business-primary);color:#fff;border-color:var(--dsw-alias-state-business-primary)}
-.dshbb-helpPop{margin-top:4px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.55;display:flex;flex-direction:column;gap:4px}
-.dshbb-helpPopHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.dshbb-helpTip{color:var(--dsw-alias-label-tertiary);font-size:11.5px}
-.dshbb-helpClose{flex:none;padding:0 4px;border:none;background:none;color:var(--dsw-alias-label-tertiary);font-size:13px;line-height:1;cursor:pointer}`
+    const STYLE = `.dshdm-section{max-width:940px;width:100%;display:flex;flex-direction:column;gap:14px;padding-bottom:24px;color:var(--dsw-alias-label-primary)}
+.dshdm-section--mcp{max-width:none}
+.dshdm-header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dshdm-header--sticky{position:sticky;top:0;z-index:15;padding:10px 0 12px;margin-top:-10px;background:var(--dsw-alias-bg-base,var(--dsw-alias-bg-layer-1,#fff));border-bottom:.5px solid var(--dsw-alias-border-l4)}
+.dshdm-title{margin:0;font-size:16px;font-weight:500;line-height:24px;color:var(--dsw-alias-label-primary)}
+.dshdm-intro{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-tertiary)}
+.dshdm-notice{margin:0;font-size:12px;line-height:18px}
+.dshdm-notice[data-tone=success]{color:var(--dsw-alias-state-success-primary)}
+.dshdm-notice[data-tone=error]{color:var(--dsw-alias-state-error-primary)}
+.dshdm-tabs{display:inline-flex;gap:2px;padding:2px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover)}
+.dshdm-tab{box-sizing:border-box;height:26px;padding:0 12px;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
+@media (hover:hover){.dshdm-tab:hover{color:var(--dsw-alias-label-primary)}}
+.dshdm-tab[aria-selected=true]{background:var(--dsw-alias-settings-card-fill);color:var(--dsw-alias-label-primary);box-shadow:0 0 0 .5px var(--dsw-alias-border-l4)}
+.dshdm-strip{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
+.dshdm-item{display:grid;gap:2px;min-width:168px;padding:8px 12px;text-align:start;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;cursor:pointer}
+@media (hover:hover){.dshdm-item:hover{background:var(--dsw-alias-interactive-bg-hover)}}
+.dshdm-item[aria-current=true]{border-color:var(--dsw-alias-state-business-primary);box-shadow:inset 0 0 0 .5px var(--dsw-alias-state-business-primary)}
+.dshdm-itemWrap{position:relative;display:flex;min-width:168px}
+.dshdm-itemWrap .dshdm-item{flex:1;min-width:0;width:100%}
+.dshdm-itemWrap:has(.dshdm-itemRemove) .dshdm-item{padding-right:30px}
+.dshdm-itemRemove{position:absolute;top:5px;right:5px;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:15px;line-height:20px;cursor:pointer}
+.dshdm-itemRemove:disabled{cursor:default;opacity:.5}
+@media (hover:hover){.dshdm-itemRemove:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-state-error-primary)}}
+.dshdm-itemName{font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}
+.dshdm-itemMeta{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.dshdm-card{display:flex;flex-direction:column;gap:12px;padding:14px 16px;border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill)}
+.dshdm-cardHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;padding:0;border:none;background:0 0;color:inherit;font:inherit;text-align:start}
+button.dshdm-cardHead{cursor:pointer}
+.dshdm-cardBody{display:flex;flex-direction:column;gap:12px}
+.dshdm-caret{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);transition:transform .12s}
+.dshdm-caret[data-open=true]{transform:rotate(90deg)}
+.dshdm-statusRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dshdm-chip{display:inline-flex;align-items:center;padding:2px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:999px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.dshdm-chip[data-tone=ok]{color:var(--dsw-alias-state-success-primary)}
+.dshdm-chip[data-tone=warn]{color:var(--dsw-alias-state-error-primary)}
+.dshdm-path{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);word-break:break-all}
+.dshdm-group{display:flex;flex-direction:column;gap:12px}
+.dshdm-groupTitle{margin:0;font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.dshdm-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.dshdm-label{font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.dshdm-hint{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.dshdm-input{box-sizing:border-box;width:100%;height:32px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px}
+.dshdm-input:focus{border-color:var(--dsw-alias-state-business-primary);outline:none}
+.dshdm-input::placeholder{color:var(--dsw-alias-label-dimmed)}
+.dshdm-input:disabled{opacity:.6;cursor:default}
+textarea.dshdm-input{height:auto;padding:6px 10px;resize:vertical}
+select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%2381858C' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-position:right 12px center;background-repeat:no-repeat;background-size:12px 12px}
+.dshdm-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dshdm-templateSelect{width:auto;max-width:260px;align-self:center}
+.dshdm-agentStatus{display:flex;flex-direction:column;gap:10px}
+.dshdm-agentActions{display:flex;gap:6px;flex-wrap:wrap}
+.dshdm-agentUpdateRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dshdm-agentUpdateText[data-tone=accent]{color:var(--dsw-alias-state-business-primary);font-weight:500}
+.dshdm-agentTemplate{display:flex;flex-direction:column;gap:4px;padding:10px 14px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
+.dshdm-agentTemplateHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dshdm-link{font-size:12px;line-height:18px;color:var(--dsw-alias-state-business-primary);text-decoration:underline}
+.dshdm-code{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.dshdm-agentDetails{display:flex;flex-direction:column;gap:4px}
+.dshdm-checkbox{width:16px;height:16px;accent-color:var(--dsw-alias-state-business-primary);cursor:pointer}
+.dshdm-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:36px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);font:inherit;font-size:14px;line-height:22px;cursor:pointer}
+.dshdm-button:disabled{opacity:.4;cursor:default}
+.dshdm-button[data-variant=primary]{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground)}
+@media (hover:hover){.dshdm-button[data-variant=primary]:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}}
+.dshdm-button[data-variant=secondary]{border:.5px solid var(--dsw-alias-border-l3);background:0 0;color:var(--dsw-alias-label-primary)}
+@media (hover:hover){.dshdm-button[data-variant=secondary]:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-solid)}}
+.dshdm-button[data-variant=danger]{background:0 0;color:var(--dsw-alias-state-error-primary)}
+@media (hover:hover){.dshdm-button[data-variant=danger]:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}}
+.dshdm-button[data-size=small]{height:28px;padding:0 10px;border-radius:var(--dsw-radius-sm);font-size:12px;line-height:18px}
+.dshdm-modelList{display:flex;flex-direction:column;gap:6px}
+.dshdm-modelRow{display:grid;gap:8px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
+.dshdm-modelHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dshdm-modelToggle{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:11px;line-height:20px;cursor:pointer}
+@media (hover:hover){.dshdm-modelToggle:hover{background:var(--dsw-alias-interactive-bg-hover)}}
+.dshdm-modelToggle[aria-expanded=true]{transform:rotate(90deg)}
+.dshdm-modelRow[data-model-active=false] .dshdm-modelName{opacity:.55}
+.dshdm-modelMove{display:inline-flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:22px;cursor:pointer}
+@media (hover:hover){.dshdm-modelMove:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
+.dshdm-modelMove:disabled{opacity:.3;cursor:default}
+.dshdm-switch{position:relative;display:inline-flex;flex:none;width:32px;height:18px}
+.dshdm-switch input{position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.dshdm-switchTrack{width:32px;height:18px;border-radius:999px;background:var(--dsw-alias-border-l4);transition:background .12s}
+.dshdm-switchThumb{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.2);transition:transform .12s}
+.dshdm-switch input:checked~.dshdm-switchTrack{background:var(--dsw-alias-state-business-primary)}
+.dshdm-switch input:checked~.dshdm-switchThumb{transform:translateX(14px)}
+.dshdm-switch input:disabled~.dshdm-switchTrack{opacity:.5}
+.dshdm-modelName{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:13px;line-height:20px}
+.dshdm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.dshdm-mcpList{display:flex;flex-direction:column;gap:10px}
+.dshdm-mcpRow{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 14px;border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill)}
+.dshdm-mcpHead{display:flex;align-items:flex-start;gap:8px;min-width:0;max-width:100%}
+.dshdm-mcpHeadMain{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.dshdm-mcpTitleRow{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0}
+.dshdm-mcpMoves{margin-left:auto;display:inline-flex;align-items:center;gap:2px;flex:none}
+.dshdm-mcpMove{display:inline-flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:22px;cursor:pointer}
+@media (hover:hover){.dshdm-mcpMove:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
+.dshdm-mcpMove:disabled{opacity:.3;cursor:default}
+.dshdm-mcpName{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary)}
+.dshdm-mcpMeta{display:flex;gap:6px;flex-wrap:wrap;min-width:0;max-width:100%;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere;word-break:break-word}
+.dshdm-mcpMeta>span{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+.dshdm-mcpAgents{display:flex;flex-wrap:wrap;gap:6px}
+.dshdm-mcpAgent{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:999px;background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:18px;cursor:pointer}
+@media (hover:hover){.dshdm-mcpAgent:hover:not([data-mcp-state=unavailable]){background:var(--dsw-alias-interactive-bg-hover)}}
+.dshdm-mcpAgent[data-mcp-state=conflict]{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
+.dshdm-mcpAgent[data-mcp-state=unavailable]{opacity:.5;cursor:default}
+.dshdm-mcpAgentTag{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}
+.dshdm-mcpGroup{display:flex;flex-direction:column;overflow:hidden;border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill)}
+.dshdm-mcpGroupHead{display:flex;align-items:flex-start;gap:8px;width:100%;box-sizing:border-box;padding:4px 10px 4px 0}
+.dshdm-mcpGroupMain{display:flex;flex-direction:column;flex:1;min-width:0}
+.dshdm-mcpGroupHead .dshdm-mcpMoves{margin-top:8px}
+.dshdm-mcpGroupToggle{display:flex;align-items:center;gap:8px;flex:1;min-width:0;flex-wrap:wrap;padding:8px 6px 8px 14px;border:none;border-radius:var(--dsw-radius-lg);background:0 0;color:inherit;font:inherit;text-align:start;cursor:pointer}
+@media (hover:hover){.dshdm-mcpGroupToggle:hover{background:var(--dsw-alias-interactive-bg-hover)}}
+.dshdm-mcpGroupHead .dshdm-mcpCount{margin-left:auto}
+.dshdm-mcpGroupBody{display:flex;flex-direction:column;gap:8px;padding:0 14px 14px}
+.dshdm-mcpVariant{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
+.dshdm-mcpCount{margin-left:auto;flex:none;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.dshdm-mcpTargetsLabel{display:inline-flex;align-items:center;font-size:11px;line-height:18px;color:var(--dsw-alias-label-tertiary);margin-right:2px}
+.dshdm-mcpToolsSection{display:flex;flex-direction:column;gap:5px;min-width:0;max-width:100%}
+.dshdm-mcpToolsLine{display:flex;align-items:center;min-width:0}
+.dshdm-mcpToolsToggle{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;max-width:100%;padding:1px 3px 1px 0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:18px;text-align:start;cursor:pointer}
+@media (hover:hover){.dshdm-mcpToolsToggle:hover{color:var(--dsw-alias-label-primary)}}
+.dshdm-mcpToolsLabel{min-width:0;overflow-wrap:anywhere}
+.dshdm-mcpToolsArrow{display:inline-flex;align-items:center;justify-content:center;flex:none;width:14px;height:16px;font-size:10px;line-height:16px;transition:transform .12s}
+.dshdm-mcpToolsArrow[data-open=true]{transform:rotate(180deg)}
+.dshdm-mcpToolsStatus{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.dshdm-mcpToolsPanel{display:flex;flex-wrap:wrap;gap:5px;max-height:240px;overflow:auto;box-sizing:border-box;width:100%;padding:6px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1)}
+.dshdm-mcpToolChip{display:inline-flex;align-items:center;max-width:100%;padding:2px 7px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-settings-card-fill);color:var(--dsw-alias-label-secondary);font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:11px;line-height:16px;overflow-wrap:anywhere;word-break:break-word}
+.dshdm-mcpToolNote{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
+.dshdm-mcpSource{display:inline-flex;align-items:center;padding:1px 8px;border:.5px solid var(--dsw-alias-border-l4);border-radius:999px;background:var(--dsw-alias-bg-layer-1);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.dshdm-labelRow{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+.dshdm-helpBtn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:15px;height:15px;padding:0;border:.5px solid var(--dsw-alias-border-l3);border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-tertiary);font-size:10px;font-weight:700;line-height:1;cursor:pointer;transition:background .12s,color .12s,border-color .12s}
+@media (hover:hover){.dshdm-helpBtn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-state-business-primary)}}
+.dshdm-helpBtn[aria-expanded=true]{background:var(--dsw-alias-state-business-primary);color:#fff;border-color:var(--dsw-alias-state-business-primary)}
+.dshdm-helpPop{margin-top:4px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.55;display:flex;flex-direction:column;gap:4px}
+.dshdm-helpPopHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.dshdm-helpTip{color:var(--dsw-alias-label-tertiary);font-size:11.5px}
+.dshdm-helpClose{flex:none;padding:0 4px;border:none;background:none;color:var(--dsw-alias-label-tertiary);font-size:13px;line-height:1;cursor:pointer}`
     const ensureStyle = () => {
       const head = typeof document === 'undefined' ? null : document.head
       if (!head) return
@@ -816,7 +835,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       if (typeof window.fetch !== 'function') return Promise.resolve()
       const promise = (async () => {
         try {
-          const response = await window.fetch(`/api/backend-bridge/quota?provider=${encodeURIComponent(target)}`, {
+          const response = await window.fetch(`/api/demiurge/quota?provider=${encodeURIComponent(target)}`, {
             cache: 'no-store',
             credentials: 'same-origin',
           })
@@ -953,7 +972,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         role: 'img',
         'aria-label': `${t('quota.title')}: ${title.replaceAll('\n', '; ')}`,
         title,
-        'data-backend-bridge-quota': tone,
+        'data-demiurge-quota': tone,
         style: {
           // Sits on the same line as the host's context ring, at its RIGHT: the
           // dock sorts entries left-to-right by `order`, and the ring itself is
@@ -975,7 +994,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         },
       }, windows.map((window, index) => h('span', {
         key: `window-${index}`,
-        'data-backend-bridge-quota-window': remainingTone(window),
+        'data-demiurge-quota-window': remainingTone(window),
         style: { display: 'inline-flex', alignItems: 'center' },
       },
       index > 0 ? h('span', { 'aria-hidden': true, style: { opacity: .45, margin: '0 6px' } }, '·') : null,
@@ -1008,7 +1027,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         // length. A fresh window parks the tick at the right end, an expiring
         // one walks left. Same track, so it costs no extra width or height.
         resetPercent(window) === null ? null : h('span', {
-          'data-backend-bridge-quota-tick': resetPercent(window),
+          'data-demiurge-quota-tick': resetPercent(window),
           'aria-hidden': true,
           style: {
             position: 'absolute',
@@ -1068,7 +1087,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         background: 'var(--dsw-alias-border-l2, var(--dsw-alias-border-l4, rgba(127,127,127,.28)))',
       }
       return h('div', {
-        'data-backend-bridge-switch': `${match[1]} -> ${match[2]}`,
+        'data-demiurge-switch': `${match[1]} -> ${match[2]}`,
         role: 'separator',
         'aria-label': `${t('switch.title')}: ${from} → ${to}`,
         style: {
@@ -1158,7 +1177,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       return h('div', {
         role: 'group',
         'aria-label': t('subagents.title'),
-        'data-backend-bridge-subagent-card': card.status,
+        'data-demiurge-subagent-card': card.status,
         style: {
           border: '1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.28))',
           borderRadius: 10,
@@ -1218,7 +1237,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       return h('div', {
         role: 'group',
         'aria-label': props.t('tool.title'),
-        'data-backend-bridge-tool-card': card.failed ? 'failed' : 'ok',
+        'data-demiurge-tool-card': card.failed ? 'failed' : 'ok',
         style: {
           border: '1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.28))',
           borderRadius: 10,
@@ -1282,7 +1301,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       if (existing) return existing
       const promise = (async () => {
         try {
-          const response = await window.fetch(`/api/backend-bridge/subagents?sessionId=${encodeURIComponent(sessionId)}`, {
+          const response = await window.fetch(`/api/demiurge/subagents?sessionId=${encodeURIComponent(sessionId)}`, {
             cache: 'no-store',
             credentials: 'same-origin',
           })
@@ -1314,7 +1333,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       })
       let nextEntry
       try {
-        const response = await window.fetch(`/api/backend-bridge/subagents?sessionId=${encodeURIComponent(sessionId)}&id=${encodeURIComponent(id)}`, {
+        const response = await window.fetch(`/api/demiurge/subagents?sessionId=${encodeURIComponent(sessionId)}&id=${encodeURIComponent(id)}`, {
           cache: 'no-store',
           credentials: 'same-origin',
         })
@@ -1428,7 +1447,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           return h('p', { style: { margin: 0, color: 'var(--dsw-alias-label-tertiary, #999)' } }, reason)
         }
         return h('div', {
-          'data-backend-bridge-subagent-transcript': item.id,
+          'data-demiurge-subagent-transcript': item.id,
           style: { display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 260, overflow: 'auto' },
         }, detail.updates.map(transcriptEntry))
       }
@@ -1446,7 +1465,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       transcript(item))
       const row = (item) => h('li', {
         key: item.id,
-        'data-backend-bridge-subagent': item.id,
+        'data-demiurge-subagent': item.id,
         'data-status': item.status,
       },
       h('button', {
@@ -1478,7 +1497,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 
       return h('section', {
         'aria-label': t('subagents.title'),
-        'data-backend-bridge-subagents': String(list.length),
+        'data-demiurge-subagents': String(list.length),
         style: { display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 10px', fontSize: 12, color: 'var(--dsw-alias-label-primary, inherit)' },
       },
       h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
@@ -1516,7 +1535,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       notifyAgents()
       agentsInFlight = (async () => {
         try {
-          const response = await window.fetch('/api/backend-bridge/agents', {
+          const response = await window.fetch('/api/demiurge/agents', {
             cache: 'no-store',
             credentials: 'same-origin',
           })
@@ -1569,7 +1588,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       if (typeof window.fetch !== 'function') return Promise.resolve()
       visibilityInFlight = (async () => {
         try {
-          const response = await window.fetch('/api/backend-bridge/models/disabled', {
+          const response = await window.fetch('/api/demiurge/models/disabled', {
             cache: 'no-store',
             credentials: 'same-origin',
           })
@@ -1771,7 +1790,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           type: 'button',
           role: 'option',
           'aria-selected': selected,
-          'data-backend-bridge-model': key,
+          'data-demiurge-model': key,
           disabled: pending !== null,
           onClick: () => openModel(model),
           style: { ...rowStyle, background: selected ? 'var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.14))' : 'transparent' },
@@ -1815,7 +1834,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           'aria-expanded': open,
           'aria-busy': pending !== null,
           'aria-label': t('agents.title'),
-          'data-backend-bridge-unified': 'trigger',
+          'data-demiurge-unified': 'trigger',
           disabled: locked || pending !== null,
           onClick: () => {
             if (open) closeMenu()
@@ -1868,7 +1887,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           role: 'listbox',
           'aria-label': t('agents.title'),
           'aria-busy': pending !== null || catalogLoading,
-          'data-backend-bridge-unified': 'menu',
+          'data-demiurge-unified': 'menu',
           onKeyDown: (event) => {
             if (event.key !== 'Escape') return
             event.preventDefault()
@@ -1900,7 +1919,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 type: 'button',
                 role: 'option',
                 'aria-selected': agent.key === activeKey,
-                'data-backend-bridge-agent': agent.key,
+                'data-demiurge-agent': agent.key,
                 disabled: !agent.routable || pending !== null,
                 onClick: () => openAgent(agent),
                 style: { ...rowStyle, background: agent.key === activeKey ? 'var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.14))' : 'transparent', opacity: agent.routable ? 1 : .5 },
@@ -1947,7 +1966,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                   type: 'button',
                   role: 'option',
                   'aria-selected': !currentEffort,
-                  'data-backend-bridge-effort': '',
+                  'data-demiurge-effort': '',
                   disabled: pending !== null,
                   onClick: () => void choose(focusedModel.provider, focusedModel.id, undefined),
                   style: rowStyle,
@@ -1957,7 +1976,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                   type: 'button',
                   role: 'option',
                   'aria-selected': currentEffort === effort.id,
-                  'data-backend-bridge-effort': effort.id,
+                  'data-demiurge-effort': effort.id,
                   disabled: pending !== null,
                   onClick: () => void choose(focusedModel.provider, focusedModel.id, effort.id),
                   style: { ...rowStyle, background: currentEffort === effort.id ? 'var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.14))' : 'transparent' },
@@ -2040,7 +2059,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
     // Provider list plus detail pane, mirroring T3 Code's Providers panel: the
     // list is every route this plugin owns, the pane is the environment that
     // route runs in. Everything writes through the same revision-fenced form.
-    function BackendBridgeSettingsPage({ form, t }) {
+    function DemiurgeSettingsPage({ form, t }) {
       ensureStyle()
       const subscribeForm = useCallback((listener) => form.subscribe(listener), [form])
       const getFormSnap = useCallback(() => form.getSnapshot(), [form])
@@ -2151,7 +2170,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       }
       const detectObsidianNow = () => {
         setObsidianLoading(true)
-        window.fetch('/api/backend-bridge/obsidian-detect', { cache: 'no-store', credentials: 'same-origin' })
+        window.fetch('/api/demiurge/obsidian-detect', { cache: 'no-store', credentials: 'same-origin' })
           .then((res) => (res.ok ? res.json() : null))
           .then((info) => {
             if (info) setObsidianInfo(info)
@@ -2187,7 +2206,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const [hubAddDraft, setHubAddDraft] = useState({ id: '', type: 'stdio', command: '', args: '', url: '' })
       const loadHubStatus = useCallback(async () => {
         try {
-          const res = await window.fetch('/api/backend-bridge/mcp/hub', { cache: 'no-store', credentials: 'same-origin' })
+          const res = await window.fetch('/api/demiurge/mcp/hub', { cache: 'no-store', credentials: 'same-origin' })
           const payload = await res.json().catch(() => null)
           if (!res.ok) throw new Error(payload?.error || `HTTP ${res.status}`)
           setHubStatus(payload)
@@ -2253,7 +2272,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         let cancelled = false
         const load = async () => {
           try {
-            const response = await window.fetch('/api/backend-bridge/providers', { cache: 'no-store', credentials: 'same-origin' })
+            const response = await window.fetch('/api/demiurge/providers', { cache: 'no-store', credentials: 'same-origin' })
             if (!response.ok) return
             const payload = await response.json()
             if (!cancelled && payload) {
@@ -2276,7 +2295,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const loadMcp = async () => {
         setMcpStatus('loading')
         try {
-          const response = await window.fetch('/api/backend-bridge/mcp', { cache: 'no-store', credentials: 'same-origin' })
+          const response = await window.fetch('/api/demiurge/mcp', { cache: 'no-store', credentials: 'same-origin' })
           if (!response.ok) throw new Error(String(response.status))
           const payload = await response.json()
           setMcp({
@@ -2292,7 +2311,9 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           setMcpStatus('error')
         }
       }
-      useEffect(() => { void loadMcp() }, [])
+      useEffect(() => {
+        if (tab === 'mcp' && mcpMode === 'write') void loadMcp()
+      }, [tab, mcpMode])
       const refreshMcp = () => {
         setMcpToolEpoch((value) => value + 1)
         void loadMcp()
@@ -2318,7 +2339,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             if (!group) return
             let entry
             try {
-              const response = await window.fetch('/api/backend-bridge/mcp/tools', {
+              const response = await window.fetch('/api/demiurge/mcp/tools', {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'content-type': 'application/json' },
@@ -2351,7 +2372,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         await Promise.all(Array.from({ length: Math.min(3, pending.length) }, worker))
       }
       useEffect(() => {
-        if (tab !== 'mcp' || mcpStatus !== 'ready' || !Array.isArray(mcp?.servers) || mcp.servers.length === 0) return undefined
+        if (tab !== 'mcp' || mcpMode !== 'write' || mcpStatus !== 'ready' || !Array.isArray(mcp?.servers) || mcp.servers.length === 0) return undefined
         const probeGroups = mcpProbeGroupsOf(mcp.servers)
         const signature = JSON.stringify(probeGroups.map((group) => [group.id, group.keys]))
         const forced = mcpToolEpoch !== mcpToolMemo.epoch
@@ -2372,18 +2393,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       }, [tab, mcpStatus, mcp, mcpToolEpoch])
 
       const postMcp = async (server, target, enabled) => {
-        if (mcpMode === 'inject') {
-          const response = await window.fetch('/api/backend-bridge/mcp/inject', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ target, key: server.key, enabled }),
-          })
-          const payload = await response.json().catch(() => ({}))
-          if (!response.ok || payload?.error) throw new Error(payload?.error || t('mcp.injectError'))
-          return
-        }
-        const response = await window.fetch('/api/backend-bridge/mcp/sync', {
+        const response = await window.fetch('/api/demiurge/mcp/sync', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json' },
@@ -2427,7 +2437,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         }))
         const query = `?provider=${encodeURIComponent(provider)}${cached ? '&cached=1' : ''}`
         try {
-          const response = await window.fetch(`/api/backend-bridge/models${query}`, {
+          const response = await window.fetch(`/api/demiurge/models${query}`, {
             cache: 'no-store',
             credentials: 'same-origin',
           })
@@ -2459,7 +2469,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       }, [selected, modelRequested])
 
       if (snapshot.status !== 'ready') {
-        return h('p', { role: 'status', className: 'dshbb-hint' },
+        return h('p', { role: 'status', className: 'dshdm-hint' },
           t(snapshot.status === 'unavailable' ? 'settings.unavailable' : 'settings.loading'))
       }
 
@@ -2688,7 +2698,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         setAgentBusy((current) => ({ ...current, [signature]: action }))
         setAgentNotices((current) => ({ ...current, [signature]: '' }))
         try {
-          const response = await window.fetch('/api/backend-bridge/agent-detect', {
+          const response = await window.fetch('/api/demiurge/agent-detect', {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'content-type': 'application/json' },
@@ -2724,6 +2734,49 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           })
         }
       }
+      const canAutoUpdate = (template) => Boolean(template?.updateCommand || /^npm install -g @[\w-]+\/[\w-]+$/.test(String(template?.installCommand ?? '').trim()))
+      const runAgentUpdate = async (agent, template) => {
+        const signature = agentSignature(agent)
+        if (agentBusy[signature]) return
+        if (!canAutoUpdate(template)) {
+          if (template?.installUrl) {
+            window.open(template.installUrl, '_blank', 'noopener,noreferrer')
+          } else {
+            setAgentNotices((current) => ({ ...current, [signature]: t('providers.updateUnavailable') }))
+          }
+          return
+        }
+        setAgentBusy((current) => ({ ...current, [signature]: 'update-now' }))
+        setAgentNotices((current) => ({ ...current, [signature]: '' }))
+        try {
+          const response = await window.fetch('/api/demiurge/agent-update', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ agent: checkPayloadOf(agent) }),
+          })
+          const payload = await response.json().catch(() => ({}))
+          if (!response.ok || payload?.ok === false) {
+            if (payload?.command) throw new Error(t('providers.updateFailed', { command: payload.command }))
+            throw new Error(payload?.error ? String(payload.error) : `HTTP ${response.status}`)
+          }
+          setAgentNotices((current) => ({
+            ...current,
+            [signature]: t('providers.updateOpened', { command: payload.command ?? template.updateCommand ?? template.installCommand }),
+          }))
+        } catch (error) {
+          setAgentNotices((current) => ({
+            ...current,
+            [signature]: t('providers.updateErrorMessage', { error: String(error?.message ?? error) }),
+          }))
+        } finally {
+          setAgentBusy((current) => {
+            const next = { ...current }
+            delete next[signature]
+            return next
+          })
+        }
+      }
       const runAgentInstall = async (agent, template) => {
         const signature = agentSignature(agent)
         if (agentBusy[signature]) return
@@ -2738,7 +2791,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         setAgentBusy((current) => ({ ...current, [signature]: 'install' }))
         setAgentNotices((current) => ({ ...current, [signature]: '' }))
         try {
-          const response = await window.fetch('/api/backend-bridge/agent-install', {
+          const response = await window.fetch('/api/demiurge/agent-install', {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'content-type': 'application/json' },
@@ -2781,7 +2834,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         setAgentBusy((current) => ({ ...current, [signature]: 'login' }))
         setAgentNotices((current) => ({ ...current, [signature]: '' }))
         try {
-          const response = await window.fetch('/api/backend-bridge/agent-login', {
+          const response = await window.fetch('/api/demiurge/agent-login', {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'content-type': 'application/json' },
@@ -2841,7 +2894,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           : hint ? `${official} · ${hint}` : String(official),
         inputMode: 'numeric',
         disabled: saving,
-        className: 'dshbb-input',
+        className: 'dshdm-input',
         onChange: (event) => {
           const raw = event.target.value.trim()
           const parsed = raw === '' ? undefined : Number(raw)
@@ -2901,7 +2954,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           fields.push(field(t('models.image'), h('select', {
             value: override.image === true ? 'yes' : override.image === false ? 'no' : 'official',
             disabled: saving,
-            className: 'dshbb-input',
+            className: 'dshdm-input',
             onChange: (event) => setOverride(provider, row.id, 'image',
               event.target.value === 'official' ? undefined : event.target.value === 'yes'),
           },
@@ -2918,7 +2971,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             value: effortValue,
             placeholder: (row.official?.reasoningEfforts ?? []).join(',') || t('models.officialNone'),
             disabled: saving,
-            className: 'dshbb-input',
+            className: 'dshdm-input',
             onChange: (event) => {
               const raw = event.target.value
               setEffortsTextDraft((prev) => ({ ...prev, [effortKey]: raw }))
@@ -2941,12 +2994,12 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           key: `${provider}/${row.id}`,
           'data-model-row': `${provider}/${row.id}`,
           'data-model-active': active ? 'true' : 'false',
-          className: 'dshbb-modelRow',
+          className: 'dshdm-modelRow',
         },
-          h('div', { className: 'dshbb-modelHead' },
+          h('div', { className: 'dshdm-modelHead' },
             h('button', {
               type: 'button',
-              className: 'dshbb-modelToggle',
+              className: 'dshdm-modelToggle',
               'data-model-toggle': `${provider}/${row.id}`,
               'aria-expanded': open ? 'true' : 'false',
               'aria-label': t(open ? 'models.collapse' : 'models.expand'),
@@ -2956,12 +3009,12 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 [modelOpenKey(provider, row.id)]: !open,
               })),
             }, '\u25b8'),
-            h('code', { className: 'dshbb-modelName' }, row.name || row.id),
-            h('span', { className: 'dshbb-hint' }, row.id),
-            h('span', { className: 'dshbb-modelMoves', style: { marginLeft: 'auto', display: 'inline-flex', gap: '2px' } },
+            h('code', { className: 'dshdm-modelName' }, row.name || row.id),
+            h('span', { className: 'dshdm-hint' }, row.id),
+            h('span', { className: 'dshdm-modelMoves', style: { marginLeft: 'auto', display: 'inline-flex', gap: '2px' } },
               h('button', {
                 type: 'button',
-                className: 'dshbb-modelMove',
+                className: 'dshdm-modelMove',
                 'data-model-up': `${provider}/${row.id}`,
                 'aria-label': t('models.moveUp'),
                 title: t('models.moveUp'),
@@ -2970,17 +3023,17 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               }, '\u2191'),
               h('button', {
                 type: 'button',
-                className: 'dshbb-modelMove',
+                className: 'dshdm-modelMove',
                 'data-model-down': `${provider}/${row.id}`,
                 'aria-label': t('models.moveDown'),
                 title: t('models.moveDown'),
                 disabled: saving || index >= models.length - 1,
                 onClick: () => moveModel(provider, models, index, 1),
               }, '\u2193')),
-            h('span', { className: 'dshbb-hint' },
+            h('span', { className: 'dshdm-hint' },
               (row.applied ?? []).length > 0 ? t('models.overridden') : t('models.official')),
-            h('span', { className: 'dshbb-hint' }, active ? t('models.active') : t('models.inactive')),
-            h('label', { className: 'dshbb-switch', title: t('models.activeHint') },
+            h('span', { className: 'dshdm-hint' }, active ? t('models.active') : t('models.inactive')),
+            h('label', { className: 'dshdm-switch', title: t('models.activeHint') },
               h('input', {
                 type: 'checkbox',
                 role: 'switch',
@@ -2990,14 +3043,14 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 disabled: saving,
                 onChange: (event) => setModelActive(provider, row.id, event.target.checked),
               }),
-              h('span', { className: 'dshbb-switchTrack' }),
-              h('span', { className: 'dshbb-switchThumb' }))),
+              h('span', { className: 'dshdm-switchTrack' }),
+              h('span', { className: 'dshdm-switchThumb' }))),
           !open ? null
             : fields.length === 0
               // A route whose wire has no per-model field: the catalog is read-only.
-              ? h('p', { 'data-model-readonly': provider, className: 'dshbb-hint' },
+              ? h('p', { 'data-model-readonly': provider, className: 'dshdm-hint' },
                 `${t('models.readOnly')} ${row.official?.contextWindow ?? '—'} · ${t('models.image')}: ${row.official?.image ? t('models.yes') : t('models.no')} · ${t('models.efforts')}: ${(row.official?.reasoningEfforts ?? []).join(',') || '—'}`)
-              : h('div', { className: 'dshbb-grid', 'data-model-body': `${provider}/${row.id}` }, ...fields))
+              : h('div', { className: 'dshdm-grid', 'data-model-body': `${provider}/${row.id}` }, ...fields))
       }
       const formatTime = (value) => {
         const date = new Date(value)
@@ -3011,12 +3064,12 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         const statusText = entry.status === 'error' ? t('models.error')
           : route?.error ?? (route ? (entry.cached ? t('models.cached') : t('models.hint')) : t('models.never'))
         const fetchedAt = entry.at ? formatTime(entry.at) : ''
-        return h('section', { className: 'dshbb-card', 'data-section': 'models' },
-          h('div', { className: 'dshbb-cardHead' },
-            h('span', { className: 'dshbb-groupTitle' }, t('models.title')),
-            h('span', { className: 'dshbb-hint', style: { flex: 1 } }, statusText),
+        return h('section', { className: 'dshdm-card', 'data-section': 'models' },
+          h('div', { className: 'dshdm-cardHead' },
+            h('span', { className: 'dshdm-groupTitle' }, t('models.title')),
+            h('span', { className: 'dshdm-hint', style: { flex: 1 } }, statusText),
             fetchedAt
-              ? h('span', { className: 'dshbb-hint', 'data-model-fetched': provider },
+              ? h('span', { className: 'dshdm-hint', 'data-model-fetched': provider },
                 t('models.lastFetched', { time: fetchedAt }))
               : null,
             ordered.length > 0
@@ -3037,10 +3090,10 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           // A single advertised model is the agent's own fallback, not the whole
           // catalog; say why rather than leaving one row unexplained.
           route?.source === 'current' && route?.models?.length === 1
-            ? h('p', { 'data-model-single': provider, className: 'dshbb-hint' }, t('models.single'))
+            ? h('p', { 'data-model-single': provider, className: 'dshdm-hint' }, t('models.single'))
             : null,
           ordered.length
-            ? h('div', { className: 'dshbb-modelList' },
+            ? h('div', { className: 'dshdm-modelList' },
               ordered.map((row, index) => modelRow(provider, row, route.editable, index, ordered)))
             : null)
       }
@@ -3173,7 +3226,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             void loadModelVisibility()
             if (playbookLocationChanged && autoMigratePlaybooks) {
               setMigrateStatus('正在迁移已有项目手册…')
-              void window.fetch('/api/backend-bridge/playbook/migrate', {
+              void window.fetch('/api/demiurge/playbook/migrate', {
                 method: 'POST',
                 headers: { 'content-type': 'application/json' },
                 credentials: 'same-origin',
@@ -3201,7 +3254,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         const isOpen = openHelpKey === help.key
         return h('button', {
           type: 'button',
-          className: 'dshbb-helpBtn',
+          className: 'dshdm-helpBtn',
           'data-help-key': help.key,
           'aria-label': '查看说明与建议',
           'aria-expanded': isOpen ? 'true' : 'false',
@@ -3215,29 +3268,29 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       }
       const helpPanel = (help) => {
         if (!help?.key || openHelpKey !== help.key) return null
-        return h('div', { className: 'dshbb-helpPop', role: 'note', onClick: (e) => e.stopPropagation() },
-          h('div', { className: 'dshbb-helpPopHead' },
+        return h('div', { className: 'dshdm-helpPop', role: 'note', onClick: (e) => e.stopPropagation() },
+          h('div', { className: 'dshdm-helpPopHead' },
             h('span', null, help.desc),
             h('button', {
               type: 'button',
-              className: 'dshbb-helpClose',
+              className: 'dshdm-helpClose',
               'aria-label': '关闭说明',
               onClick: (e) => { e.preventDefault(); e.stopPropagation(); setOpenHelpKey(null) },
             }, '×')),
-          help.tip ? h('span', { className: 'dshbb-helpTip' }, `建议：${help.tip}`) : null)
+          help.tip ? h('span', { className: 'dshdm-helpTip' }, `建议：${help.tip}`) : null)
       }
-      const field = (label, control, hint, help = null) => h('div', { className: 'dshbb-field' },
-        h('span', { className: 'dshbb-label dshbb-labelRow' }, h('span', null, label), helpIcon(help)),
+      const field = (label, control, hint, help = null) => h('div', { className: 'dshdm-field' },
+        h('span', { className: 'dshdm-label dshdm-labelRow' }, h('span', null, label), helpIcon(help)),
         control,
         helpPanel(help),
-        hint ? h('span', { className: 'dshbb-hint' }, hint) : null)
+        hint ? h('span', { className: 'dshdm-hint' }, hint) : null)
       const textField = (label, value, onChange, hint, placeholder, help = null) => field(label,
-        h('input', { value, onChange: (event) => onChange(event.target.value), disabled: saving, placeholder, className: 'dshbb-input' }), hint, help)
+        h('input', { value, onChange: (event) => onChange(event.target.value), disabled: saving, placeholder, className: 'dshdm-input' }), hint, help)
       const areaField = (label, value, onChange, rows, hint, help = null) => field(label,
-        h('textarea', { value, onChange: (event) => onChange(event.target.value), rows, disabled: saving, className: 'dshbb-input' }), hint, help)
+        h('textarea', { value, onChange: (event) => onChange(event.target.value), rows, disabled: saving, className: 'dshdm-input' }), hint, help)
       const button = (label, variant, props) => h('button', {
         type: 'button',
-        className: 'dshbb-button',
+        className: 'dshdm-button',
         'data-variant': variant,
         ...props,
       }, label)
@@ -3277,27 +3330,27 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
 
       // One column: the routes are a strip above the detail, so the detail and
       // the model list get the whole width instead of a narrow right-hand pane.
-      const providerStrip = h('div', { className: 'dshbb-strip', role: 'tablist', 'aria-label': t('providers.title') },
+      const providerStrip = h('div', { className: 'dshdm-strip', role: 'tablist', 'aria-label': t('providers.title') },
         rows.map((row) => {
           const index = draft.findIndex((agent) => agent.id === row.id)
-          return h('div', { key: row.id || row.name, className: 'dshbb-itemWrap' },
+          return h('div', { key: row.id || row.name, className: 'dshdm-itemWrap' },
             h('button', {
               type: 'button',
               role: 'tab',
-              className: 'dshbb-item',
+              className: 'dshdm-item',
               'data-provider-row': row.id,
               'aria-current': row.id === activeId ? 'true' : undefined,
               onClick: () => setSelected(row.id),
             },
-            h('span', { className: 'dshbb-itemName' }, row.name),
-            h('span', { className: 'dshbb-itemMeta' }, subtitleOf(row.id))),
+            h('span', { className: 'dshdm-itemName' }, row.name),
+            h('span', { className: 'dshdm-itemMeta' }, subtitleOf(row.id))),
             // Every route this plugin owns is deletable from its own card. The
             // Codex route is an external CLI too, so it carries the same cross.
             row.kind === 'acp'
               ? (index >= 0
                 ? h('button', {
                   type: 'button',
-                  className: 'dshbb-itemRemove',
+                  className: 'dshdm-itemRemove',
                   'data-provider-remove': row.id,
                   title: t('settings.removeHint'),
                   'aria-label': `${t('settings.remove')} ${row.name}`,
@@ -3307,7 +3360,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 : null)
               : h('button', {
                 type: 'button',
-                className: 'dshbb-itemRemove',
+                className: 'dshdm-itemRemove',
                 'data-provider-remove': row.id,
                 title: t('settings.removeHint'),
                 'aria-label': `${t('settings.remove')} ${row.name}`,
@@ -3325,7 +3378,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           })
           : null,
         h('select', {
-          className: 'dshbb-input dshbb-templateSelect',
+          className: 'dshdm-input dshdm-templateSelect',
           'data-agent-template': 'true',
           'aria-label': t('providers.addFromTemplate'),
           value: '',
@@ -3356,22 +3409,22 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const card = (key, title, body, summary) => {
         const collapsible = summary !== undefined
         const open = openSections[key] === true
-        return h('section', { className: 'dshbb-card', 'data-section': key },
+        return h('section', { className: 'dshdm-card', 'data-section': key },
           collapsible
             ? h('button', {
               type: 'button',
-              className: 'dshbb-cardHead',
+              className: 'dshdm-cardHead',
               'data-section-toggle': key,
               'aria-expanded': open ? 'true' : 'false',
               disabled: saving,
               onClick: () => setOpenSections((current) => ({ ...current, [key]: !open })),
             },
-            h('span', { className: 'dshbb-caret', 'data-open': open ? 'true' : 'false' }, '\u25b8'),
-            h('span', { className: 'dshbb-groupTitle' }, title),
-            h('span', { className: 'dshbb-hint', style: { marginLeft: 'auto' } }, summary))
-            : h('div', { className: 'dshbb-cardHead' },
-              h('span', { className: 'dshbb-groupTitle' }, title)),
-          !collapsible || open ? h('div', { className: 'dshbb-cardBody' }, body) : null)
+            h('span', { className: 'dshdm-caret', 'data-open': open ? 'true' : 'false' }, '\u25b8'),
+            h('span', { className: 'dshdm-groupTitle' }, title),
+            h('span', { className: 'dshdm-hint', style: { marginLeft: 'auto' } }, summary))
+            : h('div', { className: 'dshdm-cardHead' },
+              h('span', { className: 'dshdm-groupTitle' }, title)),
+          !collapsible || open ? h('div', { className: 'dshdm-cardBody' }, body) : null)
       }
 
       const mcpTargets = mcp?.targets ?? []
@@ -3399,18 +3452,11 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         return [...mcpGroups].sort((a, b) => (rank.get(a.id) ?? mcpOrder.length) - (rank.get(b.id) ?? mcpOrder.length))
       })()
       const mcpBusy = mcpPending !== null
-      const mcpInject = mcp?.inject ?? { targets: {}, selected: {} }
-      const mcpInjectable = (target) => mcpInject.targets?.[target.id]?.applicable === true
       // Only targets that are actually installed on this machine and can take the change are listed.
       const mcpVisibleTargets = mcpTargets.filter((target) => (
-        target.installed !== false && (mcpMode === 'inject' ? mcpInjectable(target) : target.available !== false)
+        target.installed !== false && target.available !== false
       ))
-      const mcpInjected = (server, target) => (mcpInject.selected?.[target.id] ?? []).includes(server.key)
-      const mcpStateOf = (server, target) => {
-        if (mcpMode !== 'inject') return server.cells?.[target.id]?.state ?? 'absent'
-        if (!mcpInjectable(target)) return 'unavailable'
-        return mcpInjected(server, target) ? 'enabled' : 'absent'
-      }
+      const mcpStateOf = (server, target) => server.cells?.[target.id]?.state ?? 'absent'
       const mcpStateLabel = (state) => state === 'enabled' ? t('mcp.enabled')
         : state === 'disabled' ? t('mcp.disabledState')
         : state === 'conflict' ? t('mcp.conflict')
@@ -3418,20 +3464,9 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         : t('mcp.absent')
       const mcpCellTitle = (server, target) => {
         const state = mcpStateOf(server, target)
-        if (mcpMode === 'inject') {
-          const label = state === 'unavailable' ? t('mcp.notLaunched')
-            : state === 'enabled' ? t('mcp.injected') : t('mcp.notInjected')
-          return `${server.id} · ${target.label}: ${label}`
-        }
         return `${server.id} · ${target.label}: ${mcpStateLabel(state)}${target.error ? ` · ${target.error}` : ''}`
       }
       const changeMcpCell = (server, target, enabled) => {
-        if (mcpMode === 'inject') {
-          // Nothing is written to a file, so there is no same-name conflict to unlock.
-          if (!mcpInjectable(target) || mcpInjected(server, target) === enabled) return
-          void runMcpChanges([{ server, target: target.id, enabled }])
-          return
-        }
         const state = mcpStateOf(server, target)
         if (target.available === false || state === 'unavailable' || (state === 'conflict' && !mcpOverwrite)) return
         if (state === (enabled ? 'enabled' : 'disabled')) return
@@ -3448,12 +3483,12 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         const open = mcpToolsOpen[groupId] === true
         const style = indent ? { marginLeft: '24px' } : undefined
         if (!state || state.status === 'loading') {
-          return h('div', { className: 'dshbb-mcpToolsLine', style },
-            h('span', { className: 'dshbb-mcpToolsStatus', 'data-mcp-tools-loading': groupId }, t('mcp.toolsLoading')))
+          return h('div', { className: 'dshdm-mcpToolsLine', style },
+            h('span', { className: 'dshdm-mcpToolsStatus', 'data-mcp-tools-loading': groupId }, t('mcp.toolsLoading')))
         }
         if (state.status === 'disabled') {
-          return h('div', { className: 'dshbb-mcpToolsLine', style },
-            h('span', { className: 'dshbb-mcpToolsStatus', 'data-mcp-tools-disabled': groupId }, t('mcp.toolsDisabled')))
+          return h('div', { className: 'dshdm-mcpToolsLine', style },
+            h('span', { className: 'dshdm-mcpToolsStatus', 'data-mcp-tools-disabled': groupId }, t('mcp.toolsDisabled')))
         }
         const failed = state.status === 'error'
         const tools = Array.isArray(state.tools) ? state.tools : []
@@ -3465,10 +3500,10 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           ? (state.error || t('mcp.toolsUnknownError'))
           : (sourceLabel ? t('mcp.toolsFrom', { source: sourceLabel }) : t('mcp.toolsHint'))
         const toggle = () => setMcpToolsOpen((current) => ({ ...current, [groupId]: !open }))
-        return h('div', { className: 'dshbb-mcpToolsSection', style },
+        return h('div', { className: 'dshdm-mcpToolsSection', style },
           h('button', {
             type: 'button',
-            className: 'dshbb-mcpToolsToggle',
+            className: 'dshdm-mcpToolsToggle',
             'data-mcp-tools-toggle': groupId,
             'data-mcp-tools-state': failed ? 'error' : 'ready',
             'aria-expanded': open ? 'true' : 'false',
@@ -3476,27 +3511,27 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             onClick: toggle,
           },
             h('span', {
-              className: 'dshbb-mcpToolsLabel',
+              className: 'dshdm-mcpToolsLabel',
               ...(failed ? {} : { 'data-mcp-tools-count': String(count) }),
             }, failed ? t('mcp.toolsError') : mcpToolCountLabel(count)),
             h('span', {
-              className: 'dshbb-mcpToolsArrow',
+              className: 'dshdm-mcpToolsArrow',
               'data-open': open ? 'true' : 'false',
               'aria-hidden': 'true',
             }, '\u25be')),
           open
-            ? h('div', { className: 'dshbb-mcpToolsPanel', 'data-mcp-tools-panel': groupId },
+            ? h('div', { className: 'dshdm-mcpToolsPanel', 'data-mcp-tools-panel': groupId },
               failed
-                ? h('span', { className: 'dshbb-mcpToolNote', 'data-mcp-tools-error': groupId },
+                ? h('span', { className: 'dshdm-mcpToolNote', 'data-mcp-tools-error': groupId },
                   t('mcp.toolsErrorDetail', { error: detail }))
                 : tools.length > 0
                   ? tools.map((name) => h('code', {
                     key: name,
-                    className: 'dshbb-mcpToolChip',
+                    className: 'dshdm-mcpToolChip',
                     'data-mcp-tool': name,
                     title: name,
                   }, name))
-                  : h('span', { className: 'dshbb-mcpToolNote', 'data-mcp-tools-empty': groupId }, t('mcp.toolsEmpty')))
+                  : h('span', { className: 'dshdm-mcpToolNote', 'data-mcp-tools-empty': groupId }, t('mcp.toolsEmpty')))
             : null)
       }
       // One chip per target. In write mode a ticked chip means the server is
@@ -3506,20 +3541,18 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const mcpAgentChip = (server, target) => {
         const state = mcpStateOf(server, target)
         const locked = mcpBusy || state === 'unavailable'
-          || (mcpMode !== 'inject' && (target.available === false || (state === 'conflict' && !mcpOverwrite)))
-        const tag = state === 'unavailable' && mcpMode === 'inject' ? t('mcp.notLaunched')
-          : (state === 'conflict' || state === 'unavailable' || state === 'disabled') ? mcpStateLabel(state)
-          : null
+          || target.available === false || (state === 'conflict' && !mcpOverwrite)
+        const tag = (state === 'conflict' || state === 'unavailable' || state === 'disabled') ? mcpStateLabel(state) : null
         return h('label', {
           key: target.id,
-          className: 'dshbb-mcpAgent',
+          className: 'dshdm-mcpAgent',
           'data-mcp-cell': server.key + ':' + target.id,
           'data-mcp-state': state,
           title: mcpCellTitle(server, target),
         },
           h('input', {
             type: 'checkbox',
-            className: 'dshbb-checkbox',
+            className: 'dshdm-checkbox',
             'data-mcp-toggle': server.key + ':' + target.id,
             'data-mcp-target': target.id,
             'aria-label': server.id + ' · ' + target.label,
@@ -3528,7 +3561,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             onChange: (event) => changeMcpCell(server, target, event.target.checked),
           }),
           h('span', null, target.label),
-          tag ? h('span', { className: 'dshbb-mcpAgentTag' }, tag) : null)
+          tag ? h('span', { className: 'dshdm-mcpAgentTag' }, tag) : null)
       }
       // A variant's owning agents name the definition, so same-name variants
       // can be told apart without exposing their spec.
@@ -3539,7 +3572,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         return labels.join(t('mcp.separator'))
       }
       const mcpSourceBadge = (value, variants, attr) => h('span', {
-        className: 'dshbb-mcpSource',
+        className: 'dshdm-mcpSource',
         [attr]: value,
       }, t('mcp.source', { sources: mcpSourceText(variants) }))
       const moveMcpGroup = (index, delta) => {
@@ -3551,10 +3584,10 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         ids[target] = moved
         mark(() => setMcpOrder(ids))
       }
-      const mcpMoves = (id, index) => h('span', { className: 'dshbb-mcpMoves' },
+      const mcpMoves = (id, index) => h('span', { className: 'dshdm-mcpMoves' },
         h('button', {
           type: 'button',
-          className: 'dshbb-mcpMove',
+          className: 'dshdm-mcpMove',
           'data-mcp-up': id,
           'aria-label': t('models.moveUp'),
           title: t('models.moveUp'),
@@ -3563,7 +3596,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         }, '\u2191'),
         h('button', {
           type: 'button',
-          className: 'dshbb-mcpMove',
+          className: 'dshdm-mcpMove',
           'data-mcp-down': id,
           'aria-label': t('models.moveDown'),
           title: t('models.moveDown'),
@@ -3572,56 +3605,56 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         }, '\u2193'))
       const mcpRow = (server, nested = false) => h('div', {
         key: server.key,
-        className: nested ? 'dshbb-mcpVariant' : 'dshbb-mcpRow',
+        className: nested ? 'dshdm-mcpVariant' : 'dshdm-mcpRow',
         'data-mcp-row': server.key,
         'data-mcp-id': server.id,
         'data-mcp-type': server.type,
       },
-        h('div', { className: 'dshbb-mcpHead' },
-          h('div', { className: 'dshbb-mcpHeadMain' },
-            h('div', { className: 'dshbb-mcpTitleRow' },
-              h('span', { className: 'dshbb-mcpName', 'data-mcp-name': server.id }, server.id),
+        h('div', { className: 'dshdm-mcpHead' },
+          h('div', { className: 'dshdm-mcpHeadMain' },
+            h('div', { className: 'dshdm-mcpTitleRow' },
+              h('span', { className: 'dshdm-mcpName', 'data-mcp-name': server.id }, server.id),
               mcpSourceBadge(server.key, [server], 'data-mcp-source'),
-              h('span', { className: 'dshbb-mcpMeta' },
+              h('span', { className: 'dshdm-mcpMeta' },
                 h('span', { 'data-mcp-type-label': server.type }, server.type),
                 server.summary ? h('span', { 'data-mcp-summary': server.summary, 'data-mcp-description': 'true' }, server.summary) : null)),
             nested ? null : mcpToolsSection(server.id)),
           nested ? null : mcpMoves(server.id, orderedMcpGroups.findIndex((group) => group.id === server.id))),
-        h('div', { className: 'dshbb-mcpAgents', 'data-mcp-agents': server.key },
-          h('span', { className: 'dshbb-mcpTargetsLabel', 'data-mcp-targets-label': server.key },
-            mcpMode === 'inject' ? t('mcp.targetsInject') : t('mcp.targetsWrite')),
+        h('div', { className: 'dshdm-mcpAgents', 'data-mcp-agents': server.key },
+          h('span', { className: 'dshdm-mcpTargetsLabel', 'data-mcp-targets-label': server.key },
+            t('mcp.targetsWrite')),
           mcpVisibleTargets.map((target) => mcpAgentChip(server, target))))
       // Same-name variants share one collapsed card; a single variant is its own
       // card and stays open.
       const mcpGroup = (group, index) => {
         if (group.variants.length === 1) return mcpRow(group.variants[0])
         const open = mcpOpen[group.id] === true
-        return h('div', { key: group.id, className: 'dshbb-mcpGroup', 'data-mcp-group': group.id },
-          h('div', { className: 'dshbb-mcpGroupHead' },
-            h('div', { className: 'dshbb-mcpGroupMain' },
+        return h('div', { key: group.id, className: 'dshdm-mcpGroup', 'data-mcp-group': group.id },
+          h('div', { className: 'dshdm-mcpGroupHead' },
+            h('div', { className: 'dshdm-mcpGroupMain' },
               h('button', {
                 type: 'button',
-                className: 'dshbb-mcpGroupToggle',
+                className: 'dshdm-mcpGroupToggle',
                 'data-mcp-group-toggle': group.id,
                 'aria-expanded': open ? 'true' : 'false',
                 onClick: () => setMcpOpen((current) => ({ ...current, [group.id]: !open })),
               },
-                h('span', { className: 'dshbb-caret', 'data-open': open ? 'true' : 'false' }, '\u25b8'),
-                h('span', { className: 'dshbb-mcpName', 'data-mcp-group-name': group.id }, group.id),
+                h('span', { className: 'dshdm-caret', 'data-open': open ? 'true' : 'false' }, '\u25b8'),
+                h('span', { className: 'dshdm-mcpName', 'data-mcp-group-name': group.id }, group.id),
                 mcpSourceBadge(group.id, group.variants, 'data-mcp-group-sources'),
-                h('span', { className: 'dshbb-mcpCount', 'data-mcp-group-count': group.id },
+                h('span', { className: 'dshdm-mcpCount', 'data-mcp-group-count': group.id },
                   t('mcp.definitions', { count: group.variants.length }))),
               mcpToolsSection(group.id, true)),
             mcpMoves(group.id, index)),
           open
-            ? h('div', { className: 'dshbb-mcpGroupBody', 'data-mcp-group-body': group.id },
+            ? h('div', { className: 'dshdm-mcpGroupBody', 'data-mcp-group-body': group.id },
               group.variants.map((server) => mcpRow(server, true)))
             : null)
       }
       const mcpModeButton = (id, label) => h('button', {
         type: 'button',
         role: 'tab',
-        className: 'dshbb-tab',
+        className: 'dshdm-tab',
         'data-mcp-mode': id,
         'aria-selected': mcpMode === id ? 'true' : 'false',
         disabled: mcpBusy,
@@ -3635,11 +3668,11 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         const statusTone = (st) => (st === 'connected' ? 'ok' : (st === 'error' || st === 'auth_required' ? 'error' : (st === 'connecting' ? 'warn' : '')))
         const statusLabel = (st) => (st === 'connected' ? '已连接' : (st === 'connecting' ? '连接中' : (st === 'error' ? '错误' : (st === 'auth_required' ? '需认证' : '待机'))))
         return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
-          h('div', { className: 'dshbb-statusRow', style: { flexWrap: 'wrap', gap: '6px' } },
-            h('span', { className: 'dshbb-chip', 'data-tone': hubStatus?.hubUrl ? 'ok' : 'warn' },
+          h('div', { className: 'dshdm-statusRow', style: { flexWrap: 'wrap', gap: '6px' } },
+            h('span', { className: 'dshdm-chip', 'data-tone': hubStatus?.hubUrl ? 'ok' : 'warn' },
               hubStatus?.hubUrl ? `Hub 运行中 · ${hubStatus.hubUrl.replace(/^http:\/\//, '')}` : 'Hub 未就绪'),
-            h('span', { className: 'dshbb-chip' }, `活跃连接 ${hubStatus?.activeConnections ?? 0}`),
-            h('span', { className: 'dshbb-chip' }, `DSH 已热注册 ${hubStatus?.dshRegisteredTools ?? 0} 个工具`),
+            h('span', { className: 'dshdm-chip' }, `活跃连接 ${hubStatus?.activeConnections ?? 0}`),
+            h('span', { className: 'dshdm-chip' }, `DSH 已热注册 ${hubStatus?.dshRegisteredTools ?? 0} 个工具`),
             h('span', { style: { flex: 1 } }),
             button('连接全部 MCP', 'secondary', {
               'data-size': 'small',
@@ -3647,7 +3680,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               disabled: Boolean(hubBusyKey) || servers.length === 0,
               title: '连接列表中所有未隐藏的 MCP，已隐藏的不会连接',
               onClick: async () => {
-                const payload = await hubPost('/api/backend-bridge/mcp/hub/action', { action: 'connect-all' }, '__connect_all__')
+                const payload = await hubPost('/api/demiurge/mcp/hub/action', { action: 'connect-all' }, '__connect_all__')
                 const failed = payload?.result?.failed
                 if (Array.isArray(failed) && failed.length > 0) {
                   setHubError(`已连接 ${payload.result.connected}/${payload.result.attempted} 个，失败：${failed.map((f) => `${f.id} (${f.error})`).join('；')}`)
@@ -3657,7 +3690,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             button('全部断开回收', 'secondary', {
               'data-size': 'small',
               disabled: Boolean(hubBusyKey),
-              onClick: () => hubPost('/api/backend-bridge/mcp/hub/action', { action: 'disconnect-all' }),
+              onClick: () => hubPost('/api/demiurge/mcp/hub/action', { action: 'disconnect-all' }),
             }),
             hiddenServers.length > 0
               ? button(hubShowHidden ? `收起已隐藏 (${hiddenServers.length})` : `恢复显示已隐藏 (${hiddenServers.length})`, 'secondary', {
@@ -3672,18 +3705,18 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               disabled: Boolean(hubBusyKey),
               onClick: () => setHubShowAdd((v) => !v),
             })),
-          h('p', { className: 'dshbb-hint' },
+          h('p', { className: 'dshdm-hint' },
             '勾选后，插件通过内置统一 MCP Hub 网关在单份进程池内托管上游连接，同时零改配置文件共享给 DSH 本体（动态热注册，免重启）、Codex 与全部 ACP 智能体；凭证永不离开插件。'),
-          hubShowAdd ? h('div', { className: 'dshbb-card', style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+          hubShowAdd ? h('div', { className: 'dshdm-card', style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
             h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 120px', gap: '8px' } },
               h('input', {
-                className: 'dshbb-input',
+                className: 'dshdm-input',
                 placeholder: '服务名称 ID（如 my_tool）',
                 value: hubAddDraft.id,
                 onChange: (e) => setHubAddDraft((d) => ({ ...d, id: e.target.value })),
               }),
               h('select', {
-                className: 'dshbb-input',
+                className: 'dshdm-input',
                 value: hubAddDraft.type,
                 onChange: (e) => setHubAddDraft((d) => ({ ...d, type: e.target.value })),
               },
@@ -3692,19 +3725,19 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             hubAddDraft.type === 'stdio'
               ? h('div', { style: { display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '8px' } },
                 h('input', {
-                  className: 'dshbb-input',
+                  className: 'dshdm-input',
                   placeholder: '命令（如 npx 或 node）',
                   value: hubAddDraft.command,
                   onChange: (e) => setHubAddDraft((d) => ({ ...d, command: e.target.value })),
                 }),
                 h('input', {
-                  className: 'dshbb-input',
+                  className: 'dshdm-input',
                   placeholder: '参数（空格分隔）',
                   value: hubAddDraft.args,
                   onChange: (e) => setHubAddDraft((d) => ({ ...d, args: e.target.value })),
                 }))
               : h('input', {
-                className: 'dshbb-input',
+                className: 'dshdm-input',
                 placeholder: 'Streamable HTTP URL（如 https://...）',
                 value: hubAddDraft.url,
                 onChange: (e) => setHubAddDraft((d) => ({ ...d, url: e.target.value })),
@@ -3717,135 +3750,135 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                   const spec = hubAddDraft.type === 'stdio'
                     ? { type: 'stdio', command: hubAddDraft.command.trim(), args: hubAddDraft.args.trim() ? hubAddDraft.args.trim().split(/\s+/) : [] }
                     : { type: 'http', url: hubAddDraft.url.trim() }
-                  await hubPost('/api/backend-bridge/mcp/hub/custom', { id: hubAddDraft.id.trim(), spec, targets: ['dsh'] }, '__add__')
+                  await hubPost('/api/demiurge/mcp/hub/custom', { id: hubAddDraft.id.trim(), spec, targets: ['dsh'] }, '__add__')
                   setHubAddDraft({ id: '', type: 'stdio', command: '', args: '', url: '' })
                   setHubShowAdd(false)
                 },
               }))) : null,
-          hubError ? h('p', { role: 'alert', className: 'dshbb-notice', 'data-tone': 'error' }, hubError) : null,
+          hubError ? h('p', { role: 'alert', className: 'dshdm-notice', 'data-tone': 'error' }, hubError) : null,
           servers.length === 0
-            ? h('p', { className: 'dshbb-hint', 'data-mcp-list': 'true' },
+            ? h('p', { className: 'dshdm-hint', 'data-mcp-list': 'true' },
               hiddenServers.length > 0
                 ? `当前列表已全部隐藏（共 ${hiddenServers.length} 个），可点击上方「恢复显示已隐藏」查看。`
                 : '暂未扫描到已配置的 MCP 服务，可在上方点击「+ 新增自定义 MCP」。')
-            : h('div', { className: 'dshbb-mcpList', 'data-mcp-list': 'true' }, servers.map((srv) => {
+            : h('div', { className: 'dshdm-mcpList', 'data-mcp-list': 'true' }, servers.map((srv) => {
               const expanded = Boolean(hubExpanded[srv.key])
               const rt = srv.runtime ?? {}
               const cfg = srv.config ?? { enabled: true, targets: [], disabledTools: [], mode: 'hub', takeoverSource: false }
               const busy = hubBusyKey === srv.key
               const sourceLabels = (srv.sources ?? []).map((s) => (s.target === 'hub' ? 'Hub 自定义' : (s.target === 'dsh' ? 'DSH' : (targets.find((tg) => tg.id === s.target)?.label || s.target)))).join(' / ')
               const disabledSet = new Set(cfg.disabledTools ?? [])
-              return h('div', { key: srv.key, className: 'dshbb-card', style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+              return h('div', { key: srv.key, className: 'dshdm-card', style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
                 h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
                   h('strong', { style: { fontSize: '13.5px' } }, srv.id),
-                  h('span', { className: 'dshbb-chip' }, `来源: ${sourceLabels || '未知'}`),
-                  h('span', { className: 'dshbb-chip' }, srv.type),
-                  h('span', { className: 'dshbb-chip', 'data-tone': statusTone(rt.status) },
+                  h('span', { className: 'dshdm-chip' }, `来源: ${sourceLabels || '未知'}`),
+                  h('span', { className: 'dshdm-chip' }, srv.type),
+                  h('span', { className: 'dshdm-chip', 'data-tone': statusTone(rt.status) },
                     `${statusLabel(rt.status)}${rt.toolCount ? ` · ${rt.toolCount} 工具` : ''}${rt.latencyMs != null ? ` · ${rt.latencyMs}ms` : ''}`),
-                  cfg.mode === 'direct' ? h('span', { className: 'dshbb-chip', 'data-tone': 'warn' }, '直连兼容') : null,
+                  cfg.mode === 'direct' ? h('span', { className: 'dshdm-chip', 'data-tone': 'warn' }, '直连兼容') : null,
                   h('span', { style: { flex: 1 } }),
                   rt.status === 'connected'
-                    ? button('断开', 'secondary', { 'data-size': 'small', disabled: busy, onClick: () => hubPost('/api/backend-bridge/mcp/hub/action', { action: 'disconnect', key: srv.key }, srv.key) })
-                    : button(rt.status === 'error' || rt.status === 'auth_required' ? '重试连接' : '连接/测活', 'secondary', { 'data-size': 'small', disabled: busy, onClick: () => hubPost('/api/backend-bridge/mcp/hub/action', { action: rt.status === 'error' || rt.status === 'auth_required' ? 'retry' : 'connect', key: srv.key }, srv.key) }),
+                    ? button('断开', 'secondary', { 'data-size': 'small', disabled: busy, onClick: () => hubPost('/api/demiurge/mcp/hub/action', { action: 'disconnect', key: srv.key }, srv.key) })
+                    : button(rt.status === 'error' || rt.status === 'auth_required' ? '重试连接' : '连接/测活', 'secondary', { 'data-size': 'small', disabled: busy, onClick: () => hubPost('/api/demiurge/mcp/hub/action', { action: rt.status === 'error' || rt.status === 'auth_required' ? 'retry' : 'connect', key: srv.key }, srv.key) }),
                   button(expanded ? '收起' : '策略与工具', 'secondary', { 'data-size': 'small', onClick: () => setHubExpanded((m) => ({ ...m, [srv.key]: !m[srv.key] })) }),
                   button('隐藏', 'secondary', {
                     'data-size': 'small',
                     'data-hub-hide': srv.key,
                     disabled: busy,
                     title: '隐藏此 MCP，不出现在列表中且「连接全部」时跳过',
-                    onClick: () => hubPost('/api/backend-bridge/mcp/hub/config', { key: srv.key, patch: { hidden: true } }, srv.key),
+                    onClick: () => hubPost('/api/demiurge/mcp/hub/config', { key: srv.key, patch: { hidden: true } }, srv.key),
                   }),
-                  srv.isCustom ? button('删除', 'secondary', { 'data-size': 'small', disabled: busy, onClick: () => hubPost('/api/backend-bridge/mcp/hub/custom', { action: 'delete', id: srv.id }, srv.key) }) : null),
-                h('div', { className: 'dshbb-hint', style: { margin: 0, fontFamily: 'var(--font-mono, monospace)', fontSize: '11.5px', wordBreak: 'break-all' } },
+                  srv.isCustom ? button('删除', 'secondary', { 'data-size': 'small', disabled: busy, onClick: () => hubPost('/api/demiurge/mcp/hub/custom', { action: 'delete', id: srv.id }, srv.key) }) : null),
+                h('div', { className: 'dshdm-hint', style: { margin: 0, fontFamily: 'var(--font-mono, monospace)', fontSize: '11.5px', wordBreak: 'break-all' } },
                   `${srv.type} ${srv.summary || ''}`),
-                rt.error ? h('div', { className: 'dshbb-notice', 'data-tone': 'error', style: { margin: 0, fontSize: '11.5px' } }, rt.error) : null,
+                rt.error ? h('div', { className: 'dshdm-notice', 'data-tone': 'error', style: { margin: 0, fontSize: '11.5px' } }, rt.error) : null,
                 h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
-                  h('span', { className: 'dshbb-label', style: { margin: 0 } }, '共享到'),
+                  h('span', { className: 'dshdm-label', style: { margin: 0 } }, '共享到'),
                   targets.map((tg) => {
                     const isSourceSelf = !srv.isCustom && (srv.sources ?? []).some((s) => s.target === tg.id && s.enabled !== false)
                     const checked = (cfg.targets ?? []).includes(tg.id)
                     if (isSourceSelf && !cfg.takeoverSource) {
-                      return h('span', { key: tg.id, className: 'dshbb-chip', title: '该智能体自身已原生配置此 MCP，默认不重复挂载' }, `${tg.label}（原生已有）`)
+                      return h('span', { key: tg.id, className: 'dshdm-chip', title: '该智能体自身已原生配置此 MCP，默认不重复挂载' }, `${tg.label}（原生已有）`)
                     }
-                    return h('label', { key: tg.id, className: 'dshbb-toggle', style: { cursor: 'pointer' } },
+                    return h('label', { key: tg.id, className: 'dshdm-toggle', style: { cursor: 'pointer' } },
                       h('input', {
                         type: 'checkbox',
-                        className: 'dshbb-checkbox',
+                        className: 'dshdm-checkbox',
                         checked,
                         disabled: busy,
-                        onChange: (e) => hubPost('/api/backend-bridge/mcp/hub/target', { key: srv.key, target: tg.id, enabled: e.target.checked }, srv.key),
+                        onChange: (e) => hubPost('/api/demiurge/mcp/hub/target', { key: srv.key, target: tg.id, enabled: e.target.checked }, srv.key),
                       }),
-                      h('span', { className: 'dshbb-label' }, tg.label))
+                      h('span', { className: 'dshdm-label' }, tg.label))
                   })),
                 expanded ? h('div', { style: { borderTop: '1px solid var(--border-subtle, rgba(128,128,128,0.18))', paddingTop: '8px', display: 'flex', flexDirection: 'column', gap: '8px' } },
                   h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' } },
                     h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px' } },
                       h('span', null, '运行模式：'),
                       h('select', {
-                        className: 'dshbb-input',
+                        className: 'dshdm-input',
                         style: { width: 'auto', minWidth: '170px' },
                         disabled: busy,
                         value: cfg.mode || 'hub',
-                        onChange: (e) => hubPost('/api/backend-bridge/mcp/hub/config', { key: srv.key, patch: { mode: e.target.value } }, srv.key),
+                        onChange: (e) => hubPost('/api/demiurge/mcp/hub/config', { key: srv.key, patch: { mode: e.target.value } }, srv.key),
                       },
                       h('option', { value: 'hub' }, 'Hub 单例池（推荐）'),
                       h('option', { value: 'direct' }, '直连转发（兼容宿主绑定工具）'))),
-                    !srv.isCustom ? h('label', { className: 'dshbb-toggle', style: { cursor: 'pointer' } },
+                    !srv.isCustom ? h('label', { className: 'dshdm-toggle', style: { cursor: 'pointer' } },
                       h('input', {
                         type: 'checkbox',
-                        className: 'dshbb-checkbox',
+                        className: 'dshdm-checkbox',
                         checked: Boolean(cfg.takeoverSource),
                         disabled: busy,
-                        onChange: (e) => hubPost('/api/backend-bridge/mcp/hub/config', { key: srv.key, patch: { takeoverSource: e.target.checked } }, srv.key),
+                        onChange: (e) => hubPost('/api/demiurge/mcp/hub/config', { key: srv.key, patch: { takeoverSource: e.target.checked } }, srv.key),
                       }),
-                      h('span', { className: 'dshbb-label' }, '允许接管来源自身')) : null),
+                      h('span', { className: 'dshdm-label' }, '允许接管来源自身')) : null),
                   (rt.tools ?? []).length > 0
                     ? h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } },
                       rt.tools.map((tool) => {
                         const toolEnabled = !disabledSet.has(tool.name)
-                        return h('label', { key: tool.name, className: 'dshbb-toggle', title: tool.description || tool.name, style: { fontSize: '11.5px', cursor: 'pointer' } },
+                        return h('label', { key: tool.name, className: 'dshdm-toggle', title: tool.description || tool.name, style: { fontSize: '11.5px', cursor: 'pointer' } },
                           h('input', {
                             type: 'checkbox',
-                            className: 'dshbb-checkbox',
+                            className: 'dshdm-checkbox',
                             checked: toolEnabled,
                             disabled: busy,
                             onChange: (e) => {
                               const next = new Set(cfg.disabledTools ?? [])
                               if (e.target.checked) next.delete(tool.name)
                               else next.add(tool.name)
-                              hubPost('/api/backend-bridge/mcp/hub/config', { key: srv.key, patch: { disabledTools: [...next] } }, srv.key)
+                              hubPost('/api/demiurge/mcp/hub/config', { key: srv.key, patch: { disabledTools: [...next] } }, srv.key)
                             },
                           }),
                           h('span', null, tool.name))
                       }))
-                    : h('div', { className: 'dshbb-hint', style: { margin: 0 } }, '点击「连接/测活」后可查看并单独开关此 MCP 提供的每个工具。')) : null)
+                    : h('div', { className: 'dshdm-hint', style: { margin: 0 } }, '点击「连接/测活」后可查看并单独开关此 MCP 提供的每个工具。')) : null)
             })),
           hubShowHidden && hiddenServers.length > 0
-            ? h('div', { className: 'dshbb-card', 'data-hub-hidden-list': 'true', style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
-              h('div', { className: 'dshbb-hint', style: { margin: 0, fontWeight: 500 } }, `已隐藏的 MCP（${hiddenServers.length} 个，不会出现在主列表中，连接全部时自动跳过）：`),
+            ? h('div', { className: 'dshdm-card', 'data-hub-hidden-list': 'true', style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+              h('div', { className: 'dshdm-hint', style: { margin: 0, fontWeight: 500 } }, `已隐藏的 MCP（${hiddenServers.length} 个，不会出现在主列表中，连接全部时自动跳过）：`),
               hiddenServers.map((srv) => {
                 const busy = hubBusyKey === srv.key
                 const sourceLabels = (srv.sources ?? []).map((s) => (s.target === 'hub' ? 'Hub 自定义' : (s.target === 'dsh' ? 'DSH' : (targets.find((tg) => tg.id === s.target)?.label || s.target)))).join(' / ')
                 return h('div', { key: srv.key, style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
                   h('span', { style: { fontSize: '13px', fontWeight: 500 } }, srv.id),
-                  h('span', { className: 'dshbb-chip' }, `来源: ${sourceLabels || '未知'}`),
-                  h('span', { className: 'dshbb-chip' }, srv.type),
+                  h('span', { className: 'dshdm-chip' }, `来源: ${sourceLabels || '未知'}`),
+                  h('span', { className: 'dshdm-chip' }, srv.type),
                   h('span', { style: { flex: 1 } }),
                   button('恢复显示', 'secondary', {
                     'data-size': 'small',
                     'data-hub-unhide': srv.key,
                     disabled: busy,
-                    onClick: () => hubPost('/api/backend-bridge/mcp/hub/config', { key: srv.key, patch: { hidden: false } }, srv.key),
+                    onClick: () => hubPost('/api/demiurge/mcp/hub/config', { key: srv.key, patch: { hidden: false } }, srv.key),
                   }))
               }))
             : null)
       }
-      const mcpPane = h('div', { className: 'dshbb-group', 'data-mcp-tab': 'true' },
-        h('div', { className: 'dshbb-header' },
-          h('div', { className: 'dshbb-tabs', role: 'tablist' },
+      const mcpPane = h('div', { className: 'dshdm-group', 'data-mcp-tab': 'true' },
+        h('div', { className: 'dshdm-header' },
+          h('div', { className: 'dshdm-tabs', role: 'tablist' },
             mcpModeButton('hub', '统一网关 (Hub)'),
             mcpModeButton('write', '高级：写入配置')),
-          h('span', { className: 'dshbb-chip', 'data-mcp-count': 'true' },
+          h('span', { className: 'dshdm-chip', 'data-mcp-count': 'true' },
             mcpMode === 'hub'
               ? (() => {
                 const all = hubStatus?.servers ?? []
@@ -3855,16 +3888,16 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               })()
               : t('mcp.count', { count: mcpServers.length, targets: mcpVisibleTargets.length })),
           h('span', { style: { flex: 1 } }),
-          mcpMode !== 'write' ? null : h('label', { className: 'dshbb-toggle', title: t('mcp.overwriteHint') },
+          mcpMode !== 'write' ? null : h('label', { className: 'dshdm-toggle', title: t('mcp.overwriteHint') },
             h('input', {
               type: 'checkbox',
-              className: 'dshbb-checkbox',
+              className: 'dshdm-checkbox',
               'data-mcp-overwrite': 'true',
               checked: mcpOverwrite,
               disabled: mcpBusy,
               onChange: (event) => setMcpOverwrite(event.target.checked),
             }),
-            h('span', { className: 'dshbb-label' }, t('mcp.overwrite'))),
+            h('span', { className: 'dshdm-label' }, t('mcp.overwrite'))),
           button(t('mcp.refresh'), 'secondary', {
             'data-size': 'small',
             'data-mcp-refresh': 'true',
@@ -3874,16 +3907,16 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         mcpMode === 'hub'
           ? renderHubPane()
           : h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
-            h('p', { className: 'dshbb-hint', 'data-mcp-scope-hint': mcpMode }, t('mcp.scopeHintWrite')),
-            mcpStatusText ? h('p', { role: 'status', className: 'dshbb-hint', 'data-mcp-status': mcpStatus }, mcpStatusText) : null,
-            mcpError ? h('p', { role: 'alert', className: 'dshbb-notice', 'data-tone': 'error', 'data-mcp-error': 'true' }, mcpError) : null,
-            h('div', { className: 'dshbb-mcpList', 'data-mcp-list': 'true' }, orderedMcpGroups.map((group, index) => mcpGroup(group, index)))))
+            h('p', { className: 'dshdm-hint', 'data-mcp-scope-hint': mcpMode }, t('mcp.scopeHintWrite')),
+            mcpStatusText ? h('p', { role: 'status', className: 'dshdm-hint', 'data-mcp-status': mcpStatus }, mcpStatusText) : null,
+            mcpError ? h('p', { role: 'alert', className: 'dshdm-notice', 'data-tone': 'error', 'data-mcp-error': 'true' }, mcpError) : null,
+            h('div', { className: 'dshdm-mcpList', 'data-mcp-list': 'true' }, orderedMcpGroups.map((group, index) => mcpGroup(group, index)))))
 
-      const nativeSummary = h('div', { className: 'dshbb-statusRow' },
-        h('span', { className: 'dshbb-chip' }, codexVersion ?? t('providers.versionUnknown')),
-        h('span', { className: 'dshbb-chip', 'data-tone': codexAuthenticated ? 'ok' : 'warn' },
+      const nativeSummary = h('div', { className: 'dshdm-statusRow' },
+        h('span', { className: 'dshdm-chip' }, codexVersion ?? t('providers.versionUnknown')),
+        h('span', { className: 'dshdm-chip', 'data-tone': codexAuthenticated ? 'ok' : 'warn' },
           codexAuthenticated ? t('providers.authenticated') : t('providers.anonymous')),
-        h('span', { className: 'dshbb-path' }, codexStatus?.status?.home ?? ''))
+        h('span', { className: 'dshdm-path' }, codexStatus?.status?.home ?? ''))
       const addCodexAccount = button(t('providers.addCodexAccount'), 'secondary', {
         'data-size': 'small',
         'data-codex-add-account': 'true',
@@ -3921,20 +3954,20 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         }
         const blocked = saving || Boolean(batch || busy) || (native && nativeEdited)
         const update = updates[signature]
-        return card('status', t('providers.status'), h('div', { className: 'dshbb-agentStatus' },
-          native && !check ? nativeSummary : h('div', { className: 'dshbb-statusRow' },
+        return card('status', t('providers.status'), h('div', { className: 'dshdm-agentStatus' },
+          native && !check ? nativeSummary : h('div', { className: 'dshdm-statusRow' },
             h('span', {
-              className: 'dshbb-chip',
+              className: 'dshdm-chip',
               'data-agent-status': statusKey,
               'data-tone': agentStatusTone(statusKey),
             }, agentStatusLabel(statusKey)),
             check?.program?.found && check.program.version
-              ? h('span', { className: 'dshbb-chip', 'data-agent-version': 'true' }, `${t('providers.version')} ${check.program.version}`)
+              ? h('span', { className: 'dshdm-chip', 'data-agent-version': 'true' }, `${t('providers.version')} ${check.program.version}`)
               : null,
-            check ? h('span', { className: 'dshbb-chip', 'data-agent-login-state': check.login?.state ?? 'unknown' },
+            check ? h('span', { className: 'dshdm-chip', 'data-agent-login-state': check.login?.state ?? 'unknown' },
               `${t('providers.signIn')}: ${loginStateLabel}`) : null,
-            check?.at ? h('span', { className: 'dshbb-hint' }, t('providers.lastChecked', { time: formatTime(check.at) })) : null),
-          h('div', { className: 'dshbb-agentActions' },
+            check?.at ? h('span', { className: 'dshdm-hint' }, t('providers.lastChecked', { time: formatTime(check.at) })) : null),
+          h('div', { className: 'dshdm-agentActions' },
             button(busy === 'detect' ? t('providers.detecting') : t('providers.detect'), 'secondary', {
               'data-size': 'small',
               'data-agent-detect': agent.id,
@@ -3978,38 +4011,61 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               onClick: () => { void runAgentCheck(agent, 'update') },
             }),
             native ? addCodexAccount : null),
-          update ? h('p', { role: 'status', className: 'dshbb-hint', 'data-agent-update-result': update.status }, updateText(update)) : null,
-          notice ? h('p', { className: 'dshbb-hint', role: 'status', 'data-agent-notice': 'true' }, notice) : null,
+          update ? h('div', { className: 'dshdm-agentUpdateRow' },
+            h('p', {
+              role: 'status',
+              className: 'dshdm-hint dshdm-agentUpdateText',
+              'data-agent-update-result': update.status,
+              ...(update.status === 'available' ? { 'data-tone': 'accent' } : {}),
+            }, updateText(update)),
+            update.status === 'available' && (canAutoUpdate(template) || template?.installUrl)
+              ? button(
+                busy === 'update-now'
+                  ? t('providers.updatingOpen')
+                  : t(canAutoUpdate(template) ? 'providers.updateNow' : 'providers.updateGuide'),
+                'primary',
+                {
+                  'data-size': 'small',
+                  'data-agent-update-now': agent.id,
+                  disabled: blocked,
+                  title: canAutoUpdate(template)
+                    ? `${t('providers.updateNowHint')} (${template.updateCommand || `${template.installCommand}@latest`})`
+                    : template.installUrl,
+                  onClick: () => { void runAgentUpdate(agent, template) },
+                },
+              )
+              : null) : null,
+          notice ? h('p', { className: 'dshdm-hint', role: 'status', 'data-agent-notice': 'true' }, notice) : null,
           statusDetails.length > 0
-            ? h('div', { className: 'dshbb-agentDetails' },
+            ? h('div', { className: 'dshdm-agentDetails' },
               statusDetails.map((line, index) => h('p', {
-                key: String(index), className: 'dshbb-hint', 'data-agent-detail': 'true',
+                key: String(index), className: 'dshdm-hint', 'data-agent-detail': 'true',
               }, line)))
             : null))
       }
-      const codexPane = h('div', { className: 'dshbb-group', 'data-provider-pane': nativeId },
+      const codexPane = h('div', { className: 'dshdm-group', 'data-provider-pane': nativeId },
         statusCard(codexAgent, templateOf(codexAgent), `${codexCommand} login`),
-        h('p', { className: 'dshbb-hint', 'data-codex-multi-hint': 'true' }, t('providers.codexMultiHint')),
-        card('basics', t('providers.basics'), h('div', { className: 'dshbb-grid' },
+        h('p', { className: 'dshdm-hint', 'data-codex-multi-hint': 'true' }, t('providers.codexMultiHint')),
+        card('basics', t('providers.basics'), h('div', { className: 'dshdm-grid' },
           textField(t('providers.displayName'), codex.displayName, (value) => updateCodex({ displayName: value }), null, null, {
             key: 'codex.displayName',
             desc: '在模型选择器和画布节点上展示给你的 Codex 名称。',
             tip: '默认 Codex 即可；多账号隔离时可改成 Codex (Work) 等便于区分。',
           }),
           h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-            h('label', { className: 'dshbb-toggle' },
-              h('span', { className: 'dshbb-field' },
-                h('span', { className: 'dshbb-label dshbb-labelRow' },
+            h('label', { className: 'dshdm-toggle' },
+              h('span', { className: 'dshdm-field' },
+                h('span', { className: 'dshdm-label dshdm-labelRow' },
                   h('span', null, t('providers.usageAccess')),
                   helpIcon({
                     key: 'codex.accountAccess',
                     desc: '定期通过 Codex CLI 查询当前账号剩余配额，在聊天框底部展示进度条。',
                     tip: '建议开启，方便随时留意 5 小时 / 7 天额度使用情况。',
                   })),
-                h('span', { className: 'dshbb-hint' }, t('providers.usageAccessHint'))),
+                h('span', { className: 'dshdm-hint' }, t('providers.usageAccessHint'))),
               h('input', {
                 type: 'checkbox',
-                className: 'dshbb-checkbox',
+                className: 'dshdm-checkbox',
                 checked: codex.accountAccess,
                 disabled: saving,
                 onChange: (event) => updateCodex({ accountAccess: event.target.checked }),
@@ -4019,8 +4075,8 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               desc: '定期通过 Codex CLI 查询当前账号剩余配额，在聊天框底部展示进度条。',
               tip: '建议开启，方便随时留意 5 小时 / 7 天额度使用情况。',
             })))),
-        card(`env:${nativeId}`, t('providers.environment'), h('div', { className: 'dshbb-group' },
-          h('div', { className: 'dshbb-grid' },
+        card(`env:${nativeId}`, t('providers.environment'), h('div', { className: 'dshdm-group' },
+          h('div', { className: 'dshdm-grid' },
             textField(t('settings.command'), codex.bin, (value) => updateCodex({ bin: value }), t('providers.codexBinHint'), codexCommand, {
               key: 'codex.bin',
               desc: 'Codex CLI 可执行文件的绝对路径；留空时自动从 PATH 或 ChatGPT 桌面端内置目录查找。',
@@ -4031,7 +4087,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               desc: '自定义 CODEX_HOME 目录，存放登录凭据、模型配置和认证信息。',
               tip: '默认留空继承 ~/.codex；需要隔离第二个 Codex 账号时再填独立路径。',
             })),
-          field(t('providers.isolated'), h('input', { value: '', disabled: true, placeholder: '—', className: 'dshbb-input' }), t('providers.isolatedHint'), {
+          field(t('providers.isolated'), h('input', { value: '', disabled: true, placeholder: '—', className: 'dshdm-input' }), t('providers.isolatedHint'), {
             key: 'codex.isolated',
             desc: '只读指示：通过自定义 CODEX_HOME 可为不同账号隔离本地凭据。',
             tip: '直接点击上方「添加 Codex 账号」可自动创建隔离配置。',
@@ -4049,7 +4105,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
         [codexCommand, codex.home.trim() || '~/.codex'].join(' · ')))
 
       const agentPane = agentIndex < 0
-        ? h('p', { className: 'dshbb-hint' }, t('providers.select'))
+        ? h('p', { className: 'dshdm-hint' }, t('providers.select'))
         : (() => {
           const agent = draft[agentIndex]
           const template = templateOf(agent)
@@ -4088,13 +4144,13 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             : effectiveLogin
               ? t(isolatedLogin ? 'providers.loginRunIsolated' : 'providers.loginRun', { command: effectiveLogin })
               : template?.loginHint || t('providers.loginUnavailable')
-          return h('div', { className: 'dshbb-group', 'data-provider-pane': agent.id },
-            template ? h('div', { className: 'dshbb-agentTemplate', 'data-agent-template-info': template.id },
-              h('div', { className: 'dshbb-agentTemplateHead' },
-                h('span', { className: 'dshbb-chip' }, `${t('providers.template')}: ${template.name}`),
+          return h('div', { className: 'dshdm-group', 'data-provider-pane': agent.id },
+            template ? h('div', { className: 'dshdm-agentTemplate', 'data-agent-template-info': template.id },
+              h('div', { className: 'dshdm-agentTemplateHead' },
+                h('span', { className: 'dshdm-chip' }, `${t('providers.template')}: ${template.name}`),
                 template.installUrl
                   ? h('a', {
-                    className: 'dshbb-link',
+                    className: 'dshdm-link',
                     href: template.installUrl,
                     target: '_blank',
                     rel: 'noopener noreferrer',
@@ -4109,22 +4165,22 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                     onClick: () => addAgentFromTemplate(template.id),
                   })
                   : null),
-              templateDescription ? h('p', { className: 'dshbb-hint' }, templateDescription) : null,
+              templateDescription ? h('p', { className: 'dshdm-hint' }, templateDescription) : null,
               h('p', {
-                className: 'dshbb-hint',
+                className: 'dshdm-hint',
                 'data-agent-account': template.account?.kind ?? 'shared',
                 'data-agent-account-value': accountSelection?.value ?? 'default',
               }, `${t('providers.account')}: ${accountLabel}`),
-              h('p', { className: 'dshbb-hint', 'data-agent-account-hint': 'true' }, accountHint),
-              template.installCommand ? h('code', { className: 'dshbb-code' }, t('providers.installCommand', { command: template.installCommand })) : null,
-              template.loginCommand ? h('p', { className: 'dshbb-hint' },
+              h('p', { className: 'dshdm-hint', 'data-agent-account-hint': 'true' }, accountHint),
+              template.installCommand ? h('code', { className: 'dshdm-code' }, t('providers.installCommand', { command: template.installCommand })) : null,
+              template.loginCommand ? h('p', { className: 'dshdm-hint' },
                 isolatedLogin
                   ? t('providers.loginRunIsolated', { command: effectiveLogin })
                   : t('providers.loginRun', { command: effectiveLogin })) : null,
-              template?.id === 'claude-code' ? h('p', { className: 'dshbb-hint' }, templateLoginHint) : null)
+              template?.id === 'claude-code' ? h('p', { className: 'dshdm-hint' }, templateLoginHint) : null)
             : null,
             statusCard(agent, template, templateLoginHint),
-            card('basics', t('providers.basics'), h('div', { className: 'dshbb-grid' },
+            card('basics', t('providers.basics'), h('div', { className: 'dshdm-grid' },
               textField(t('settings.name'), agent.name, (value) => updateAgent(agentIndex, { name: value }), null, null, {
                 key: `agent.name:${agent.id}`,
                 desc: '该 ACP 智能体在模型下拉框和画布节点上的显示名称。',
@@ -4139,19 +4195,19 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 tip: '保持简短英文与连字符即可，修改会影响已有会话路由绑定。',
               }),
               h('div', { style: { gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '4px' } },
-                h('label', { className: 'dshbb-toggle' },
-                  h('span', { className: 'dshbb-field' },
-                    h('span', { className: 'dshbb-label dshbb-labelRow' },
+                h('label', { className: 'dshdm-toggle' },
+                  h('span', { className: 'dshdm-field' },
+                    h('span', { className: 'dshdm-label dshdm-labelRow' },
                       h('span', null, t('providers.enabled')),
                       helpIcon({
                         key: `agent.enabled:${agent.id}`,
                         desc: '开启后该智能体才会注册到 DSH 模型选择器与画布可选列表中。',
                         tip: '未安装或暂时不用的智能体建议关闭，界面更清爽且避免无效探测。',
                       })),
-                    h('span', { className: 'dshbb-hint' }, t('providers.enabledHint'))),
+                    h('span', { className: 'dshdm-hint' }, t('providers.enabledHint'))),
                   h('input', {
                     type: 'checkbox',
-                    className: 'dshbb-checkbox',
+                    className: 'dshdm-checkbox',
                     'data-agent-enabled': agent.id,
                     checked: agent.enabled !== false,
                     disabled: saving,
@@ -4162,7 +4218,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                   desc: '开启后该智能体才会注册到 DSH 模型选择器与画布可选列表中。',
                   tip: '未安装或暂时不用的智能体建议关闭，界面更清爽且避免无效探测。',
                 })))),
-            card(`env:${agent.id}`, t('providers.environment'), h('div', { className: 'dshbb-group' },
+            card(`env:${agent.id}`, t('providers.environment'), h('div', { className: 'dshdm-group' },
               textField(t('settings.command'), agent.command, (value) => updateAgent(agentIndex, { command: value }), t('providers.binHint'), null, {
                 key: `agent.cmd:${agent.id}`,
                 desc: '启动该 ACP 智能体的命令行可执行程序名称或绝对路径。',
@@ -4219,7 +4275,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const tabButton = (id, label) => h('button', {
         type: 'button',
         role: 'tab',
-        className: 'dshbb-tab',
+        className: 'dshdm-tab',
         'data-settings-tab': id,
         'aria-selected': tab === id ? 'true' : 'false',
         onClick: () => setTab(id),
@@ -4310,9 +4366,9 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           ...(roleKey === 'implementer' ? { worker: { ...entry, ...patch } } : {}),
         })
         return h('div', { style: { display: 'grid', gridTemplateColumns: '92px minmax(120px, 1fr) minmax(130px, 1.2fr) minmax(96px, 0.85fr)', gap: '8px', alignItems: 'center' } },
-          h('span', { className: 'dshbb-label', style: { margin: 0, whiteSpace: 'nowrap' } }, label),
+          h('span', { className: 'dshdm-label', style: { margin: 0, whiteSpace: 'nowrap' } }, label),
           h('select', {
-            className: 'dshbb-input',
+            className: 'dshdm-input',
             disabled: saving,
             'aria-label': `${label} 智能体提供方`,
             value: selectedAgentKey,
@@ -4330,7 +4386,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           routeCatalog.providersList.map((p) => h('option', { key: p.key, value: p.key }, p.label)),
           !matched ? h('option', { value: selectedAgentKey }, `${selectedAgentKey}（自定义）`) : null),
           h('select', {
-            className: 'dshbb-input',
+            className: 'dshdm-input',
             disabled: saving,
             'aria-label': `${label} 模型`,
             value: selectedModelVal,
@@ -4365,7 +4421,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               ],
           !hasCurrentModel ? h('option', { value: selectedModelVal }, isDsh ? `${rawProv} · ${rawModel}` : rawModel) : null),
           h('select', {
-            className: 'dshbb-input',
+            className: 'dshdm-input',
             disabled: saving || effortOptions.length === 0,
             'aria-label': `${label} 思考强度`,
             title: effortOptions.length > 0 ? '选择默认思考强度' : '当前模型不支持切换思考强度',
@@ -4376,16 +4432,16 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           effortOptions.map((ef) => h('option', { key: ef.id, value: ef.id }, ef.name || ef.id))))
       }
 
-      const orchestrationPane = h('div', { className: 'dshbb-group' },
+      const orchestrationPane = h('div', { className: 'dshdm-group' },
         card('orch-playbook', t('orch.playbookTitle'), h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
           prefCheckbox(t('orch.autoGeneratePlaybook'), prefs.autoGeneratePlaybook, (v) => updatePref('autoGeneratePlaybook', v), {
             key: 'autoGeneratePlaybook',
             desc: '主决策节点拆分任务时，自动把每个子任务的目标、允许修改的文件范围、步骤与验收标准写成 .md 手册文件，并维护总览索引 INDEX.md。',
             tip: '建议开启，方便你在画布右侧或外部编辑器直接审查、修改后再批准执行。',
           }),
-          h('div', { className: 'dshbb-grid' },
+          h('div', { className: 'dshdm-grid' },
             field(t('orch.storageMode'), h('select', {
-              className: 'dshbb-input',
+              className: 'dshdm-input',
               'data-playbook-storage-mode': 'true',
               disabled: saving,
               value: prefs.playbookStorageMode,
@@ -4427,16 +4483,16 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               onClick: detectObsidianNow,
             }),
             obsidianInfo
-              ? h('span', { className: 'dshbb-hint', style: { margin: 0 } },
+              ? h('span', { className: 'dshdm-hint', style: { margin: 0 } },
                 obsidianInfo.installed
                   ? t('orch.obsidianFound', { count: obsidianInfo.vaults?.length ?? 0 })
                   : t('orch.obsidianNotFound'))
               : null),
           prefs.playbookStorageMode === 'obsidian'
-            ? h('div', { className: 'dshbb-grid' },
+            ? h('div', { className: 'dshdm-grid' },
               obsidianInfo?.vaults?.length > 0
                 ? field(t('orch.obsidianVault'), h('select', {
-                  className: 'dshbb-input',
+                  className: 'dshdm-input',
                   disabled: saving,
                   value: prefs.obsidianVaultPath || '',
                   onChange: (e) => updatePref('obsidianVaultPath', e.target.value),
@@ -4469,12 +4525,12 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             desc: '更换默认保存位置并点击保存时，自动将所有跟随全局设置的旧目录 .md/.json 手册复制到新位置并更新画布引用路径。',
             tip: '建议保持勾选；迁移默认保留原文件作为备份，同名不同内容不会覆盖。',
           }),
-          migrateStatus ? h('p', { className: 'dshbb-hint', role: 'status', style: { margin: 0 } }, migrateStatus) : null)),
+          migrateStatus ? h('p', { className: 'dshdm-hint', role: 'status', style: { margin: 0 } }, migrateStatus) : null)),
 
         card('orch-defaults', t('orch.defaultsTitle'), h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
-          h('div', { className: 'dshbb-grid' },
+          h('div', { className: 'dshdm-grid' },
             field(t('orch.defaultMode'), h('select', {
-              className: 'dshbb-input',
+              className: 'dshdm-input',
               disabled: saving,
               value: prefs.defaultAutomationMode,
               onChange: (e) => updatePref('defaultAutomationMode', e.target.value),
@@ -4488,7 +4544,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               tip: '推荐「审批建点」，既能省去手建节点的麻烦，又能在消耗 Token 前核对分工和模型。',
             }),
             field(t('orch.defaultReviewPolicy'), h('select', {
-              className: 'dshbb-input',
+              className: 'dshdm-input',
               disabled: saving,
               value: prefs.defaultReviewPolicy,
               onChange: (e) => updatePref('defaultReviewPolicy', e.target.value),
@@ -4503,7 +4559,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             }),
             prefs.defaultReviewPolicy === 'auto_by_scale'
               ? field(t('orch.reviewThreshold'), h('select', {
-                className: 'dshbb-input',
+                className: 'dshdm-input',
                 disabled: saving,
                 value: String(prefs.autoReviewScaleThreshold),
                 onChange: (e) => updatePref('autoReviewScaleThreshold', Number(e.target.value) || 3),
@@ -4514,7 +4570,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               })
               : null,
             field(t('graph.maxParallel'), h('select', {
-              className: 'dshbb-input',
+              className: 'dshdm-input',
               'data-graph-max-parallel': 'true',
               disabled: saving,
               value: String(graphMaxParallel),
@@ -4529,17 +4585,22 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               tip: '默认 3 兼顾速度与内存占用；机器内存充裕且多用远程 API 时可调至 4–6。',
             }),
             field(t('orch.defaultMaxRounds'), h('select', {
-              className: 'dshbb-input',
+              className: 'dshdm-input',
               disabled: saving,
-              value: String(prefs.defaultMaxRounds),
-              onChange: (e) => updatePref('defaultMaxRounds', Number(e.target.value) || 3),
-            }, [1, 2, 3, 4, 5, 6, 8, 10].map((n) => h('option', { key: n, value: String(n) }, `${n} 轮`))), null, {
+              value: String(prefs.defaultMaxRounds ?? 3),
+              onChange: (e) => {
+                const v = Number(e.target.value)
+                updatePref('defaultMaxRounds', Number.isFinite(v) && v === 0 ? 0 : (v || 3))
+              },
+            },
+            [1, 2, 3, 4, 5, 6, 8, 10].map((n) => h('option', { key: n, value: String(n) }, `${n} 轮`)),
+            h('option', { key: '0', value: '0' }, '不限轮次（无进展自动暂停）')), null, {
               key: 'defaultMaxRounds',
-              desc: '闭环编排「执行 → 验收 → 返工」最多自动回流的轮次上限，达到后自动熔断暂停等待你拍板。',
-              tip: '推荐 3 轮，避免模型在棘手问题上无限死循环烧费用。',
+              desc: '闭环编排「执行 → 验收 → 返工」最多自动回流的轮次上限；选「不限轮次」会在连续 2 轮审查问题无收敛（或达 20 轮安全底线）时自动暂停。',
+              tip: '推荐 3 轮，既能完成多轮收敛又避免棘手问题死循环烧费用。',
             }),
             field(t('orch.defaultMaxAutoNodes'), h('select', {
-              className: 'dshbb-input',
+              className: 'dshdm-input',
               disabled: saving,
               value: String(prefs.defaultMaxAutoNodes),
               onChange: (e) => updatePref('defaultMaxAutoNodes', Number(e.target.value) || 5),
@@ -4549,7 +4610,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               tip: '推荐 5 个，防止主决策一次性拆出过多节点失控。',
             }),
             field(t('orch.defaultIsolation'), h('select', {
-              className: 'dshbb-input',
+              className: 'dshdm-input',
               disabled: saving,
               value: prefs.defaultIsolation,
               onChange: (e) => updatePref('defaultIsolation', e.target.value),
@@ -4562,7 +4623,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               tip: '日常协作且文件分工明确选 shared 最轻量；多个节点要同时大改同一代码库且用 Git 管理时选 worktree 防冲突。',
             }),
             field(t('orch.autoNudgeLimit'), h('select', {
-              className: 'dshbb-input',
+              className: 'dshdm-input',
               disabled: saving,
               value: String(prefs.autoNudgeLimit),
               onChange: (e) => updatePref('autoNudgeLimit', Number(e.target.value)),
@@ -4576,7 +4637,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               tip: '推荐 1 次，能解决绝大多数小模型忘交接卡流程的问题，同时不会反复骚扰。',
             })),
           h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '6px', borderTop: '1px solid var(--border-subtle, rgba(128,128,128,0.18))' } },
-            h('span', { className: 'dshbb-label dshbb-labelRow' },
+            h('span', { className: 'dshdm-label dshdm-labelRow' },
               h('span', null, t('orch.defaultRouting')),
               helpIcon({
                 key: 'defaultRoutingPolicy',
@@ -4607,9 +4668,9 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             desc: '在项目根目录维护精简热记忆 PROJECT_MEMORY.md（所有智能体都能直接读到），同时在手册目录下维护各会话隔离流水 sessions/ 与总览 CHANGELOG.md。',
             tip: '建议开启，可大幅减少跨会话/跨天恢复上下文的重复沟通；不会未经允许覆盖已存在的根目录文件。',
           }),
-          h('div', { className: 'dshbb-grid' },
+          h('div', { className: 'dshdm-grid' },
             field(t('orch.memoryAutoCapture'), h('select', {
-              className: 'dshbb-input',
+              className: 'dshdm-input',
               'data-memory-auto-capture': 'true',
               disabled: saving || !prefs.projectMemoryEnabled,
               value: prefs.memoryAutoCapture,
@@ -4635,9 +4696,9 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           }))),
 
         card('orch-handoff', t('orch.handoffTitle'), h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
-          h('div', { className: 'dshbb-grid' },
+          h('div', { className: 'dshdm-grid' },
             field(t('orch.handoffTokenCap'), h('select', {
-              className: 'dshbb-input',
+              className: 'dshdm-input',
               disabled: saving,
               value: String(prefs.handoffTokenCap),
               onChange: (e) => {
@@ -4656,7 +4717,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             }),
             field(t('orch.handoffByteCap'), h('input', {
               type: 'number',
-              className: 'dshbb-input',
+              className: 'dshdm-input',
               disabled: saving || prefs.handoffByteCapAuto,
               value: String(prefs.handoffByteCapAuto ? Math.max(64000, prefs.handoffTokenCap * 6) : prefs.handoffByteCap),
               onChange: (e) => updatePref('handoffByteCap', Math.max(4000, Number(e.target.value) || 192000)),
@@ -4698,9 +4759,9 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             tip: '建议开启，方便随时掌握外部额度消耗；如不想后台拉取配额可关闭。',
           }))),
 
-        card('orch-perf', t('orch.perfTitle'), h('div', { className: 'dshbb-grid' },
+        card('orch-perf', t('orch.perfTitle'), h('div', { className: 'dshdm-grid' },
           field(t('orch.acpIdleShutdown'), h('select', {
-            className: 'dshbb-input',
+            className: 'dshdm-input',
             disabled: saving,
             value: String(prefs.acpIdleShutdownMs),
             onChange: (e) => updatePref('acpIdleShutdownMs', Number(e.target.value)),
@@ -4715,7 +4776,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             tip: '默认 10 分钟；内存紧张可调 3 分钟，频繁来回切换希望零冷启动延迟可调 30 分钟。',
           }),
           field(t('orch.turnTimeout'), h('select', {
-            className: 'dshbb-input',
+            className: 'dshdm-input',
             disabled: saving,
             value: String(prefs.turnTimeoutMs),
             onChange: (e) => updatePref('turnTimeoutMs', Number(e.target.value)),
@@ -4730,7 +4791,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             tip: '常规代码开发 10 分钟足够；如果经常跑大型全量测试或科研仿真，建议调至 20–30 分钟。',
           }),
           field(t('orch.idleTimeout'), h('select', {
-            className: 'dshbb-input',
+            className: 'dshdm-input',
             disabled: saving,
             value: String(prefs.idleTimeoutMs),
             onChange: (e) => updatePref('idleTimeoutMs', Number(e.target.value)),
@@ -4746,7 +4807,7 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           }),
           field(t('orch.hostHeapGuard'), h('input', {
             type: 'number',
-            className: 'dshbb-input',
+            className: 'dshdm-input',
             disabled: saving,
             value: String(prefs.hostHeapGuardMb),
             onChange: (e) => updatePref('hostHeapGuardMb', Math.max(0, Math.round(Number(e.target.value) || 0))),
@@ -4757,19 +4818,19 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           }))))
 
       return h('section', {
-        'data-backend-bridge-settings': tab,
+        'data-demiurge-settings': tab,
         'data-mcp-active': tab === 'mcp' ? 'true' : 'false',
-        className: `dshbb-section${tab === 'mcp' ? ' dshbb-section--mcp' : ''}`,
+        className: `dshdm-section${tab === 'mcp' ? ' dshdm-section--mcp' : ''}`,
       },
-        h('div', { className: 'dshbb-header' },
-          h('h3', { className: 'dshbb-title' }, t(tab === 'mcp' ? 'mcp.title' : tab === 'orchestration' ? 'orch.title' : 'providers.title')),
-          h('div', { className: 'dshbb-tabs', role: 'tablist' },
+        h('div', { className: 'dshdm-header dshdm-header--sticky' },
+          h('h3', { className: 'dshdm-title' }, t(tab === 'mcp' ? 'mcp.title' : tab === 'orchestration' ? 'orch.title' : 'providers.title')),
+          h('div', { className: 'dshdm-tabs', role: 'tablist' },
             tabButton('providers', t('providers.title')),
             tabButton('mcp', t('tabs.mcp')),
             tabButton('orchestration', t('tabs.orchestration'))),
           h('span', { style: { flex: 1 } }),
-          (tab === 'providers' || tab === 'orchestration') && status === 'saved' ? h('span', { role: 'status', className: 'dshbb-notice', 'data-tone': 'success' }, t('settings.saved')) : null,
-          (tab === 'providers' || tab === 'orchestration') && status === 'error' ? h('span', { role: 'alert', className: 'dshbb-notice', 'data-tone': 'error' }, t('settings.error')) : null,
+          (tab === 'providers' || tab === 'orchestration') && status === 'saved' ? h('span', { role: 'status', className: 'dshdm-notice', 'data-tone': 'success' }, t('settings.saved')) : null,
+          (tab === 'providers' || tab === 'orchestration') && status === 'error' ? h('span', { role: 'alert', className: 'dshdm-notice', 'data-tone': 'error' }, t('settings.error')) : null,
           (tab === 'providers' || tab === 'orchestration' || dirty) ? button(saving ? t('settings.saving') : t('settings.save'), 'primary', {
             // Always clickable while the namespace is writable: pressing it
             // without edits still writes the current values, which is how a
@@ -4777,8 +4838,8 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             disabled: saving || !snapshot.writable,
             onClick: save,
           }) : null),
-        h('p', { className: 'dshbb-intro' }, t(tab === 'mcp'
-          ? (mcpMode === 'inject' ? 'mcp.injectHint' : 'mcp.hint')
+        h('p', { className: 'dshdm-intro' }, t(tab === 'mcp'
+          ? 'mcp.hint'
           : tab === 'orchestration'
             ? 'orch.hint'
             : 'providers.hint')),
@@ -4786,15 +4847,15 @@ select.dshbb-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           ? mcpPane
           : tab === 'orchestration'
             ? orchestrationPane
-            : h('div', { className: 'dshbb-group' },
+            : h('div', { className: 'dshdm-group' },
               providerStrip,
-              codex.enabled && nativeEdited ? h('p', { className: 'dshbb-hint', role: 'status' }, t('providers.saveFirst')) : null,
+              codex.enabled && nativeEdited ? h('p', { className: 'dshdm-hint', role: 'status' }, t('providers.saveFirst')) : null,
               activeId === nativeId ? codexPane : agentPane,
               activeId ? modelsPane(activeId) : null))
     }
 
     // Settings-panel row icon: one route forking into two providers.
-    function BackendBridgeSettingsIcon(props) {
+    function DemiurgeSettingsIcon(props) {
       const size = props?.size ?? 16
       return h('svg', {
         width: size,

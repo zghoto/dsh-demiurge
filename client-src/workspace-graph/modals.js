@@ -1,5 +1,12 @@
 // Modals and inspector panel for Workspace Graph v2.
 
+const WSG_PERMISSION_OPTIONS = [
+  ['', '跟随 DSH 默认'],
+  ['read-only', '只读'],
+  ['workspace-write', '工作区可写'],
+  ['danger-full-access', '完全权限'],
+]
+
 const WSG_ROLES = [
   ['general', '通用'],
   ['decision', '主决策'],
@@ -271,6 +278,16 @@ export function WsgCrossProjectModal({ projects, currentWorkspaceId, onClose, on
   )
 }
 
+const WSG_OVERRIDE_ROLES = [
+  ['decision', '主决策（强）'],
+  ['architect', '架构（强）'],
+  ['implementer', '实现（快）'],
+  ['researcher', '调研（快）'],
+  ['tester', '测试（快）'],
+  ['reviewer', '审查（强）'],
+  ['general', '通用（兜底）'],
+]
+
 export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, defaultUpstreamId, defaultRole = 'general', defaultPos = null, routingPolicy, modelDirectories, refSessionId, onClose, onCreate }) {
   const agentCatalog = useWsgAgentCatalog(modelDirectories, refSessionId)
   const initialSlot = wsgPickRoleRoute(routingPolicy, defaultRole)
@@ -281,6 +298,7 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
   const [startClosedLoop, setStartClosedLoop] = useState(true)
   const [maxRounds, setMaxRounds] = useState(3)
   const [isolation, setIsolation] = useState('shared')
+  const [permissionPreset, setPermissionPreset] = useState('')
   const [fanOut, setFanOut] = useState(false)
   const [provider, setProvider] = useState(initialSlot?.provider || 'dsh')
   const [model, setModel] = useState(initialSlot?.model || '')
@@ -293,8 +311,55 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
   const fanOutSeqRef = useRef(3)
   const [upstreamId, setUpstreamId] = useState(defaultUpstreamId || '')
   const [upstreamMode, setUpstreamMode] = useState('brief')
+  // Per-creation temporary advanced overrides (all default to '' = follow global/project settings).
+  const [showAdvanced, setShowAdvanced] = useState(false)
+  const [advAutomationMode, setAdvAutomationMode] = useState('')
+  const [advReviewPolicy, setAdvReviewPolicy] = useState('')
+  const [advMaxParallel, setAdvMaxParallel] = useState('')
+  const [advMaxRounds, setAdvMaxRounds] = useState('')
+  const [advMaxAutoNodes, setAdvMaxAutoNodes] = useState('')
+  const [advDefaultIsolation, setAdvDefaultIsolation] = useState('')
+  const [advAutoNudgeLimit, setAdvAutoNudgeLimit] = useState('')
+  const [advRoleRoutes, setAdvRoleRoutes] = useState({})
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+
+  const advCustomCount = [
+    advAutomationMode,
+    advReviewPolicy,
+    advMaxParallel,
+    advMaxRounds,
+    advMaxAutoNodes,
+    advDefaultIsolation,
+    advAutoNudgeLimit,
+  ].filter(Boolean).length + Object.keys(advRoleRoutes).length
+
+  const resetAllAdvanced = () => {
+    setAdvAutomationMode('')
+    setAdvReviewPolicy('')
+    setAdvMaxParallel('')
+    setAdvMaxRounds('')
+    setAdvMaxAutoNodes('')
+    setAdvDefaultIsolation('')
+    setAdvAutoNudgeLimit('')
+    setAdvRoleRoutes({})
+  }
+
+  const setRoleRouteOverride = (roleKey, nextVal) => {
+    setAdvRoleRoutes((prev) => {
+      const next = { ...prev }
+      if (!nextVal) {
+        delete next[roleKey]
+      } else {
+        next[roleKey] = {
+          provider: nextVal.provider || 'dsh',
+          model: nextVal.model || '',
+          reasoningEffort: nextVal.reasoningEffort || '',
+        }
+      }
+      return next
+    })
+  }
 
   useEffect(() => {
     const onKeyDown = (e) => { if (e.key === 'Escape' && !busy) onClose() }
@@ -334,6 +399,34 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
           return { provider: prov, model: mdl, reasoningEffort: eff, isolation, label: labelForRoute(prov, mdl) }
         })
         : null
+      const runOverrides = (() => {
+        const out = {}
+        if (advAutomationMode) out.automationMode = advAutomationMode
+        if (advReviewPolicy) out.reviewPolicy = advReviewPolicy
+        if (advMaxParallel) out.maxParallel = Number(advMaxParallel)
+        if (advMaxRounds !== '') out.maxRounds = Number(advMaxRounds) === 0 ? 0 : Number(advMaxRounds)
+        if (advMaxAutoNodes) out.maxAutoNodes = Number(advMaxAutoNodes)
+        if (advDefaultIsolation) out.defaultIsolation = advDefaultIsolation
+        if (advAutoNudgeLimit !== '') out.autoNudgeLimit = Number(advAutoNudgeLimit)
+        const roleKeys = Object.keys(advRoleRoutes)
+        if (roleKeys.length > 0) {
+          const rp = {}
+          for (const rk of roleKeys) {
+            const slot = advRoleRoutes[rk]
+            if (!slot?.provider) continue
+            rp[rk] = {
+              provider: slot.provider,
+              model: slot.model || null,
+              reasoningEffort: slot.reasoningEffort || null,
+            }
+          }
+          if (Object.keys(rp).length > 0) out.routingPolicy = rp
+        }
+        return Object.keys(out).length > 0 ? out : null
+      })()
+      const effectiveRounds = advMaxRounds !== ''
+        ? (Number(advMaxRounds) === 0 ? 0 : Math.max(1, Math.min(10, Number(advMaxRounds) || 3)))
+        : (Number(maxRounds) === 0 ? 0 : Math.max(1, Math.min(6, Number(maxRounds) || 3)))
       await onCreate({
         targetWorkspaceId: targetWorkspaceId || currentWorkspaceId,
         title: title.trim(),
@@ -343,10 +436,12 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
         reasoningEffort: String(reasoningEffort || '').trim() || null,
         role,
         startClosedLoop: role === 'decision' && !fanOut && startClosedLoop,
-        maxRounds: Math.max(1, Math.min(6, Number(maxRounds) || 3)),
+        maxRounds: effectiveRounds,
         isolation,
+        permissionPreset: permissionPreset || null,
         fanOutRoutes,
         upstreamEdges: upstreamId ? [{ from: upstreamId, mode: upstreamMode }] : [],
+        ...(runOverrides ? { runOverrides } : {}),
         ...(defaultPos && Number.isFinite(defaultPos.x) && Number.isFinite(defaultPos.y)
           ? { x: Math.round(defaultPos.x), y: Math.round(defaultPos.y) }
           : {}),
@@ -360,12 +455,17 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
   }
 
   return h('div', { className: 'dshwg-modal-backdrop', role: 'dialog', 'aria-modal': 'true', onClick: () => { if (!busy) onClose() } },
-    h('div', { className: 'dshwg-modal', onClick: (e) => e.stopPropagation() },
+    h('div', {
+      className: 'dshwg-modal',
+      style: showAdvanced ? { width: 'min(700px, 94vw)', maxHeight: '88vh', overflow: 'hidden' } : { maxHeight: '88vh', overflow: 'hidden' },
+      onClick: (e) => e.stopPropagation(),
+    },
       h('div', { className: 'dshwg-modal-head' },
         h('h3', null, fanOut ? '多模型并行扇出（Fan-out）' : '新建并委派真实会话'),
         h('button', { type: 'button', className: 'dshwg-btn', disabled: busy, onClick: onClose }, '取消'),
       ),
-      h('div', { className: 'dshwg-field' },
+      h('div', { className: 'dshwg-modal-body' },
+        h('div', { className: 'dshwg-field' },
         h('label', null, '目标项目（可跨项目委派）'),
         h('select', { className: 'dshwg-input', value: targetWorkspaceId, onChange: (e) => setTargetWorkspaceId(e.target.value) },
           (projects || []).filter((p) => p.workspaceId !== '__unassigned__').map((p) =>
@@ -410,6 +510,12 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
             h('option', { value: 'worktree' }, 'worktree（独立 Git 工作树）'),
           ),
         ),
+        h('div', { className: 'dshwg-field', style: { flex: 1, minWidth: '120px' } },
+          h('label', { title: '默认跟随 DSH 全局默认权限设置；也可为本次会话单独指定' }, '权限预设'),
+          h('select', { className: 'dshwg-input', value: permissionPreset, onChange: (e) => setPermissionPreset(e.target.value) },
+            WSG_PERMISSION_OPTIONS.map(([val, label]) => h('option', { key: val || 'auto', value: val }, label)),
+          ),
+        ),
       ),
       role === 'decision' && !fanOut ? h('div', {
         style: {
@@ -437,9 +543,13 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
           className: 'dshwg-select',
           style: { height: '24px', minWidth: '64px' },
           value: String(maxRounds),
-          onChange: (e) => setMaxRounds(Number(e.target.value) || 3),
+          onChange: (e) => {
+            const v = Number(e.target.value)
+            setMaxRounds(Number.isFinite(v) && v === 0 ? 0 : (v || 3))
+          },
         },
         [1, 2, 3, 4, 5, 6].map((n) => h('option', { key: n, value: String(n) }, `${n} 轮`)),
+        h('option', { key: '0', value: '0' }, '不限轮次（无进展自动暂停）'),
         ),
       ) : null,
       ) : null,
@@ -506,8 +616,187 @@ export function WsgCreateSessionModal({ projects, currentWorkspaceId, nodes, def
             setReasoningEffort(next.reasoningEffort || '')
           },
         }),
+      h('div', {
+        style: {
+          border: '1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.22))',
+          borderRadius: '8px',
+          background: 'var(--dsw-alias-bg-layer-2, rgba(127,127,127,.04))',
+          flexShrink: 0,
+        },
+      },
+      h('div', {
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          padding: '8px 10px',
+          cursor: 'pointer',
+          userSelect: 'none',
+        },
+        role: 'button',
+        tabIndex: 0,
+        'aria-expanded': showAdvanced ? 'true' : 'false',
+        onClick: () => setShowAdvanced((v) => !v),
+        onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowAdvanced((v) => !v) } },
+      },
+      h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 500 } },
+        h('span', { style: { fontSize: '10px', opacity: 0.72 } }, showAdvanced ? '▾' : '▸'),
+        '高级设置（仅本次新建生效，默认跟随全局）',
+      ),
+      h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
+        advCustomCount > 0 ? h('span', { className: 'dshwg-pill', 'data-tone': 'ok' }, `已自定义 ${advCustomCount} 项`) : null,
+        advCustomCount > 0 ? h('button', {
+          type: 'button',
+          className: 'dshwg-btn',
+          'data-size': 'xs',
+          'data-variant': 'ghost',
+          disabled: busy,
+          onClick: (e) => { e.stopPropagation(); resetAllAdvanced() },
+        }, '恢复跟随全局') : null,
+      ),
+      ),
+      showAdvanced ? h('div', {
+        style: {
+          borderTop: '1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.18))',
+          padding: '10px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+        },
+      },
+      h('div', { style: { fontSize: '11.5px', opacity: 0.74 } },
+        '以下临时设置仅作用于本次新建的会话及其闭环任务，不会修改全局设置或当前项目默认策略。',
+      ),
+      h('div', { style: { fontSize: '12px', fontWeight: 600 } }, '本次编排策略（默认跟随全局）'),
+      h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' } },
+        h('div', { className: 'dshwg-field' },
+          h('label', null, '编排模式'),
+          h('select', { className: 'dshwg-input', disabled: busy, value: advAutomationMode, onChange: (e) => setAdvAutomationMode(e.target.value) },
+            h('option', { value: '' }, '跟随全局'),
+            h('option', { value: 'manual' }, '手动'),
+            h('option', { value: 'semi_auto' }, '审批建点'),
+            h('option', { value: 'full_auto' }, '全自动'),
+          ),
+        ),
+        h('div', { className: 'dshwg-field' },
+          h('label', null, '审查策略'),
+          h('select', { className: 'dshwg-input', disabled: busy, value: advReviewPolicy, onChange: (e) => setAdvReviewPolicy(e.target.value) },
+            h('option', { value: '' }, '跟随全局'),
+            h('option', { value: 'lead_direct' }, '主决策直接统一验收（省钱推荐）'),
+            h('option', { value: 'auto_by_scale' }, '大规模任务自动增加审查节点'),
+            h('option', { value: 'always_reviewer' }, '始终增加独立审查节点'),
+          ),
+        ),
+        h('div', { className: 'dshwg-field' },
+          h('label', null, '最大并发编排节点数'),
+          h('select', { className: 'dshwg-input', disabled: busy, value: advMaxParallel, onChange: (e) => setAdvMaxParallel(e.target.value) },
+            h('option', { value: '' }, '跟随全局'),
+            [1, 2, 3, 4, 5, 6, 8].map((n) => h('option', { key: n, value: String(n) }, `${n}`)),
+          ),
+        ),
+        h('div', { className: 'dshwg-field' },
+          h('label', null, '闭环最大回流轮次'),
+          h('select', { className: 'dshwg-input', disabled: busy, value: advMaxRounds, onChange: (e) => setAdvMaxRounds(e.target.value) },
+            h('option', { value: '' }, '跟随全局'),
+            [1, 2, 3, 4, 5, 6, 8, 10].map((n) => h('option', { key: n, value: String(n) }, `${n} 轮`)),
+            h('option', { value: '0' }, '不限轮次（无进展自动暂停）'),
+          ),
+        ),
+        h('div', { className: 'dshwg-field' },
+          h('label', null, '全自动单次建点安全上限'),
+          h('select', { className: 'dshwg-input', disabled: busy, value: advMaxAutoNodes, onChange: (e) => setAdvMaxAutoNodes(e.target.value) },
+            h('option', { value: '' }, '跟随全局'),
+            [2, 3, 5, 8, 12].map((n) => h('option', { key: n, value: String(n) }, `${n} 个节点`)),
+          ),
+        ),
+        h('div', { className: 'dshwg-field' },
+          h('label', null, '新建执行节点默认目录隔离'),
+          h('select', { className: 'dshwg-input', disabled: busy, value: advDefaultIsolation, onChange: (e) => setAdvDefaultIsolation(e.target.value) },
+            h('option', { value: '' }, '跟随全局'),
+            h('option', { value: 'shared' }, 'shared（共享目录）'),
+            h('option', { value: 'worktree' }, 'worktree（独立 Git 工作树）'),
+          ),
+        ),
+        h('div', { className: 'dshwg-field' },
+          h('label', null, '忘调交接工具自动轻提醒次数'),
+          h('select', { className: 'dshwg-input', disabled: busy, value: advAutoNudgeLimit, onChange: (e) => setAdvAutoNudgeLimit(e.target.value) },
+            h('option', { value: '' }, '跟随全局'),
+            h('option', { value: '0' }, '0 次（关闭）'),
+            h('option', { value: '1' }, '1 次（推荐）'),
+            h('option', { value: '2' }, '2 次'),
+          ),
+        ),
+      ),
+      h('div', { style: { fontSize: '12px', fontWeight: 600, paddingTop: '4px', borderTop: '1px solid var(--dsw-alias-border-l4, rgba(127,127,127,.14))' } },
+        '本次角色默认路由分层（默认跟随全局）',
+      ),
+      h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+        WSG_OVERRIDE_ROLES.map(([rk, rLabel]) => {
+          const customSlot = advRoleRoutes[rk] || null
+          const globalSlot = wsgPickRoleRoute(routingPolicy, rk)
+          return h('div', {
+            key: rk,
+            style: {
+              display: 'grid',
+              gridTemplateColumns: '94px minmax(0, 1fr)',
+              alignItems: 'center',
+              gap: '8px',
+            },
+          },
+          h('span', { style: { fontSize: '11.5px', fontWeight: 500, whiteSpace: 'nowrap' } }, rLabel),
+          customSlot
+            ? h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 } },
+              h('div', { style: { flex: 1, minWidth: 0 } },
+                h(WsgAgentModelSelect, {
+                  catalog: agentCatalog,
+                  provider: customSlot.provider,
+                  model: customSlot.model,
+                  reasoningEffort: customSlot.reasoningEffort || '',
+                  layout: 'compact',
+                  disabled: busy,
+                  onChange: (next) => setRoleRouteOverride(rk, next),
+                }),
+              ),
+              h('button', {
+                type: 'button',
+                className: 'dshwg-btn',
+                'data-size': 'xs',
+                'data-variant': 'ghost',
+                disabled: busy,
+                title: '恢复此角色跟随全局路由',
+                onClick: () => setRoleRouteOverride(rk, null),
+              }, '跟随全局'),
+            )
+            : h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+              h('select', {
+                className: 'dshwg-input',
+                disabled: busy,
+                value: '__inherit__',
+                onChange: (e) => {
+                  if (e.target.value === '__custom__') {
+                    setRoleRouteOverride(rk, {
+                      provider: globalSlot?.provider || 'dsh',
+                      model: globalSlot?.model || '',
+                      reasoningEffort: globalSlot?.reasoningEffort || '',
+                    })
+                  }
+                },
+              },
+              h('option', { value: '__inherit__' },
+                `跟随全局${globalSlot?.provider && globalSlot.provider !== 'dsh' ? `（当前：${globalSlot.provider}${globalSlot.model ? ` · ${globalSlot.model}` : ''}）` : ''}`,
+              ),
+              h('option', { value: '__custom__' }, '临时自定义本次智能体/模型…'),
+              ),
+            ),
+          )
+        }),
+      ),
+      ) : null,
+      ),
+      ),
       err ? h('div', { style: { color: '#dc2626', fontSize: '12px' } }, err) : null,
-      h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px' } },
+      h('div', { className: 'dshwg-modal-foot' },
         h('button', { type: 'button', className: 'dshwg-btn', onClick: onClose }, '取消'),
         h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', disabled: busy, onClick: submit },
           busy ? '创建中…' : (fanOut ? '并发创建并运行' : '创建真实会话'),
@@ -912,6 +1201,7 @@ function WsgPlannedNodeEditor({ node, store, initialTab = 'config', modelDirecto
   const [model, setModel] = useState(node.route?.model || node.model || '')
   const [reasoningEffort, setReasoningEffort] = useState(node.route?.reasoningEffort || '')
   const [isolation, setIsolation] = useState(node.isolation || 'shared')
+  const [permissionPreset, setPermissionPreset] = useState(node.permissionPreset || '')
   const [prompt, setPrompt] = useState(isReviewer ? (node.reviewCriteria || node.prompt || '') : (node.prompt || ''))
   const [contextMode, setContextMode] = useState(node.contextMode || (isReviewer ? 'full' : 'brief'))
   const [startMode, setStartMode] = useState(node.startMode === 'wait_deps' ? 'wait_deps' : 'immediate')
@@ -925,6 +1215,7 @@ function WsgPlannedNodeEditor({ node, store, initialTab = 'config', modelDirecto
     setModel(node.route?.model || node.model || '')
     setReasoningEffort(node.route?.reasoningEffort || '')
     setIsolation(node.isolation || 'shared')
+    setPermissionPreset(node.permissionPreset || '')
     setPrompt(isReviewer ? (node.reviewCriteria || node.prompt || '') : (node.prompt || ''))
     setContextMode(node.contextMode || (isReviewer ? 'full' : 'brief'))
     setStartMode(node.startMode === 'wait_deps' ? 'wait_deps' : 'immediate')
@@ -938,6 +1229,7 @@ function WsgPlannedNodeEditor({ node, store, initialTab = 'config', modelDirecto
     model: model || null,
     reasoningEffort: reasoningEffort || null,
     isolation: isReviewer ? 'shared' : isolation,
+    permissionPreset: permissionPreset || null,
     ...(isReviewer ? { reviewCriteria: prompt.trim(), prompt: prompt.trim() } : { prompt: prompt.trim() }),
     contextMode,
     ...(!isReviewer ? { startMode } : {}),
@@ -1026,6 +1318,12 @@ function WsgPlannedNodeEditor({ node, store, initialTab = 'config', modelDirecto
         ),
       ),
     ) : null,
+    h('div', { className: 'dshwg-field' },
+      h('label', null, '权限预设'),
+      h('select', { className: 'dshwg-input', value: permissionPreset, disabled: busy, onChange: (e) => setPermissionPreset(e.target.value) },
+        WSG_PERMISSION_OPTIONS.map(([val, label]) => h('option', { key: val || 'auto', value: val }, label)),
+      ),
+    ),
     h('div', { style: { display: 'flex', gap: '8px' } },
       h('div', { className: 'dshwg-field', style: { flex: 1 } },
         h('label', null, '上下文传递方式'),

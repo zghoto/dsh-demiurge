@@ -1,3 +1,5 @@
+> **历史归档文档**：本文档记录了项目早期名为 `dsh-backend-bridge` 时的初始方案设计。项目现已演进并更名为 **`dsh-demiurge`**（数据目录 `$DSH_HOME/demiurge/`、路由 `/api/demiurge/*`），并已完整实现统一 MCP Hub 与项目级闭环编排画布。
+
 # 方案：DSH 里的「一个对话跨 provider」（2026-12-07，v3）
 
 状态：Stage 1/2 核心能力已完成并通过真机验收；Stage 3 审批接入已实现，真实 Codex 命令审批 payload 已验证，GUI 卡片待用户试用。`codex-native` 已在真实 DSH 宿主里跑通：原生历史注入、Codex 自己的 MCP、连接器、跨轮续接、用量上报、审批请求全部打通。

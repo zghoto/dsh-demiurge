@@ -1,4 +1,4 @@
-// Browser store for Workspace Graph v2 (`/api/backend-bridge/ws-graph*`).
+// Browser store for Workspace Graph v2 (`/api/demiurge/ws-graph*`).
 // Subscribes via SSE keyed by `workspaceId` with exponential backoff reconnect.
 
 const WSG_EMPTY = {
@@ -69,7 +69,7 @@ export async function fetchWorkspaceProjects(force = false) {
     return wsgProjectsCache.items
   }
   if (!force && wsgProjectsInFlight) return wsgProjectsInFlight
-  const url = force ? '/api/backend-bridge/ws-graph/projects?force=1' : '/api/backend-bridge/ws-graph/projects'
+  const url = force ? '/api/demiurge/ws-graph/projects?force=1' : '/api/demiurge/ws-graph/projects'
   const promise = wsgFetchJson(url, { method: 'GET' }).then((data) => {
     const items = Array.isArray(data?.projects) ? data.projects : []
     wsgProjectsCache = { at: Date.now(), items }
@@ -82,7 +82,7 @@ export async function fetchWorkspaceProjects(force = false) {
 }
 
 export async function fetchSessionTurns(sessionId) {
-  const data = await wsgFetchJson(`/api/backend-bridge/ws-graph/turns?sessionId=${encodeURIComponent(sessionId)}`, { method: 'GET' })
+  const data = await wsgFetchJson(`/api/demiurge/ws-graph/turns?sessionId=${encodeURIComponent(sessionId)}`, { method: 'GET' })
   return Array.isArray(data?.turns) ? data.turns : []
 }
 
@@ -119,7 +119,7 @@ export function getWorkspaceGraphStore(workspaceId) {
       emit()
     }
     try {
-      const snap = await wsgFetchJson(`/api/backend-bridge/ws-graph?workspaceId=${encodeURIComponent(key)}`, { method: 'GET' })
+      const snap = await wsgFetchJson(`/api/demiurge/ws-graph?workspaceId=${encodeURIComponent(key)}`, { method: 'GET' })
       applySnapshot(snap, { force: true })
     } catch (error) {
       if (!state.snapshot) {
@@ -137,7 +137,7 @@ export function getWorkspaceGraphStore(workspaceId) {
   const openStream = () => {
     if (!key || es || typeof EventSource === 'undefined') return
     const sinceRev = Number(state.snapshot?.rev ?? 0) || 0
-    const url = `/api/backend-bridge/ws-graph/stream?workspaceId=${encodeURIComponent(key)}&sinceRev=${sinceRev}`
+    const url = `/api/demiurge/ws-graph/stream?workspaceId=${encodeURIComponent(key)}&sinceRev=${sinceRev}`
     try {
       es = new EventSource(url, { withCredentials: true })
     } catch {
@@ -224,7 +224,7 @@ export function getWorkspaceGraphStore(workspaceId) {
           edges: snap.edges.filter((e) => e.from !== payload.nodeId && e.to !== payload.nodeId),
         }))
       }
-      return post('/api/backend-bridge/ws-graph/node', payload, prev)
+      return post('/api/demiurge/ws-graph/node', payload, prev)
     },
     edgeAction: (payload) => {
       let prev = null
@@ -252,28 +252,28 @@ export function getWorkspaceGraphStore(workspaceId) {
             : e),
         }))
       }
-      return post('/api/backend-bridge/ws-graph/edge', payload, prev)
+      return post('/api/demiurge/ws-graph/edge', payload, prev)
     },
-    createSession: (payload) => post('/api/backend-bridge/ws-graph/session/create', payload),
-    sendToSession: (payload) => post('/api/backend-bridge/ws-graph/session/send', payload),
-    forkTurn: (payload) => post('/api/backend-bridge/ws-graph/turns/fork', payload),
-    composeTurns: (payload) => post('/api/backend-bridge/ws-graph/turns/compose', payload),
-    runAction: (payload) => post('/api/backend-bridge/ws-graph/run', payload),
+    createSession: (payload) => post('/api/demiurge/ws-graph/session/create', payload),
+    sendToSession: (payload) => post('/api/demiurge/ws-graph/session/send', payload),
+    forkTurn: (payload) => post('/api/demiurge/ws-graph/turns/fork', payload),
+    composeTurns: (payload) => post('/api/demiurge/ws-graph/turns/compose', payload),
+    runAction: (payload) => post('/api/demiurge/ws-graph/run', payload),
     detectObsidian: async () => {
-      const res = await fetch('/api/backend-bridge/obsidian-detect', { cache: 'no-store', credentials: 'same-origin' })
+      const res = await fetch('/api/demiurge/obsidian-detect', { cache: 'no-store', credentials: 'same-origin' })
       if (!res.ok) return { installed: false, vaults: [] }
       return res.json()
     },
     readPlaybook: async (path = null) => {
       const qs = new URLSearchParams({ workspaceId: key })
       if (path) qs.set('path', path)
-      const res = await fetch(`/api/backend-bridge/ws-graph/playbook?${qs.toString()}`, { cache: 'no-store', credentials: 'same-origin' })
+      const res = await fetch(`/api/demiurge/ws-graph/playbook?${qs.toString()}`, { cache: 'no-store', credentials: 'same-origin' })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`)
       return data
     },
     savePlaybook: async (path, content) => {
-      const res = await fetch('/api/backend-bridge/ws-graph/playbook', {
+      const res = await fetch('/api/demiurge/ws-graph/playbook', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         credentials: 'same-origin',
@@ -283,9 +283,9 @@ export function getWorkspaceGraphStore(workspaceId) {
       if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`)
       return data
     },
-    updatePlaybookConfig: (config, opts = {}) => post('/api/backend-bridge/ws-graph/playbook', { action: 'config', config, migrate: opts.migrate !== false, removeSource: opts.removeSource === true }),
+    updatePlaybookConfig: (config, opts = {}) => post('/api/demiurge/ws-graph/playbook', { action: 'config', config, migrate: opts.migrate !== false, removeSource: opts.removeSource === true }),
     openPlaybookDir: async () => {
-      const res = await fetch('/api/backend-bridge/ws-graph/playbook', {
+      const res = await fetch('/api/demiurge/ws-graph/playbook', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         credentials: 'same-origin',
@@ -295,7 +295,7 @@ export function getWorkspaceGraphStore(workspaceId) {
       if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`)
       return data
     },
-    memoryAction: (payload) => post('/api/backend-bridge/ws-graph/memory', payload),
+    memoryAction: (payload) => post('/api/demiurge/ws-graph/memory', payload),
   }
 
   wsgStores.set(key, store)

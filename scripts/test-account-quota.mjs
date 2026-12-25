@@ -132,7 +132,7 @@ const { Ledger } = await import('../lib/codex/ledger.mjs')
 // End to end: the badge's data comes from the agent itself, and the probe closes
 // the process it started.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-usage-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-usage-'))
   const ledger = new Ledger(join(dir, 'ledger.jsonl'))
   const handles = []
   const makeHandle = (env = {}) => {

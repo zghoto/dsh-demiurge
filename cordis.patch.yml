@@ -27,8 +27,29 @@
         contextWindow: 258400
         # Handoff budget: injected history is capped and trimmed, never truncated
         # silently. A history that does not fit fails the turn.
-        handoffTokenCap: 16000
-        handoffByteCap: 64000
+        handoffTokenCap: 32000
+        handoffByteCap: 192000
+        handoffByteCapAuto: true
+        handoffStateSnapshot: true
+        forwardDynamicSystemPrompt: true
+        handoffIncludeProjectMemory: true
+        # Project-level memory (`PROJECT_MEMORY.md`) & `AGENTS.md` governance.
+        projectMemoryEnabled: true
+        memoryAutoCapture: changes_only
+        useAgentsMdRules: true
+        # Orchestration playbooks & closed-loop defaults.
+        autoGeneratePlaybook: true
+        playbookStorageMode: workspace
+        playbookRelativeDir: .demiurge/orchestration
+        defaultAutomationMode: semi_auto
+        defaultReviewPolicy: lead_direct
+        autoReviewScaleThreshold: 3
+        defaultMaxRounds: 3
+        defaultMaxAutoNodes: 5
+        defaultIsolation: shared
+        autoNudgeLimit: 1
+        liveSteer: true
+        autoRunVerifyCommand: false
         # Mirror Codex-side tool activity as reasoning blocks. Codex already
         # executed the tools, so the host must not execute them again.
         mirrorTools: true
@@ -78,18 +99,22 @@
         hostHealthIntervalMs: 30000
         hostStallMs: 500
         hostHeapStepMb: 256
-        # Append-only JSONL ledger. null uses $DSH_HOME/backend-bridge/ledger.jsonl.
+        # Append-only JSONL ledger. null uses $DSH_HOME/demiurge/ledger.jsonl.
         ledgerPath: null
         # Session -> Codex thread mapping, so a host restart rejoins the same
         # Codex thread instead of starting a fresh one. null uses
-        # $DSH_HOME/backend-bridge/threads.json.
+        # $DSH_HOME/demiurge/threads.json.
         threadStorePath: null
         # Session-scoped approval grants for the native CLI route. null uses
-        # $DSH_HOME/backend-bridge/approvals.json.
+        # $DSH_HOME/demiurge/approvals.json.
         approvalStorePath: null
-        # Visual delegation blueprint: max concurrent nodes (1..8, default 3)
-        # and per-session storage directory. null uses $DSH_HOME/backend-bridge/graphs.
+        # Unified MCP Hub state. null uses $DSH_HOME/demiurge/mcp-hub.json.
+        mcpHubPath: null
+        # Local read-only omitted handoff cache. null uses $DSH_HOME/demiurge/handoff-cache.
+        handoffCacheDir: null
+        # Workspace orchestration canvas: max concurrent nodes (1..8, default 3)
+        # and storage directory. null uses $DSH_HOME/demiurge/workspace-graphs.
         graphMaxParallel: 3
-        graphsDir: null
+        workspaceGraphsDir: null
         # Extra named routes for /backend, merged over the built-ins.
         backends: {}

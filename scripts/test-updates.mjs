@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { AGENT_TEMPLATES } from '../lib/acp/agent-check.mjs'
+import { AGENT_TEMPLATES, updateCommandFor } from '../lib/acp/agent-check.mjs'
 import { checkUpdate } from '../lib/acp/updates.mjs'
 
 const root = mkdtempSync(join(tmpdir(), 'updates test '))
@@ -49,6 +49,20 @@ try {
   assert.equal((await codex('bad')).status, 'error')
   assert.equal(requests.length, AGENT_TEMPLATES.length + 2) // one transient failure and one persistent one
   assert.equal(requests.filter(url => url.includes('@openai%2Fcodex/')).length, 1)
+  // updateCommandFor only emits template-defined update commands and refuses bundled Codex.
+  assert.equal(updateCommandFor({ command: 'unknown' }), null)
+  assert.equal(updateCommandFor({ command: bundled, template: 'codex' }), null)
+  assert.equal(updateCommandFor({ command: 'codex', template: 'codex' }), 'npm install -g @openai/codex@latest')
+  assert.equal(updateCommandFor({ command: 'mcode', template: 'minimax-code' }), 'npm install -g @minimax-ai/code@latest')
+  const emptyDir = join(root, 'empty-path')
+  mkdirSync(emptyDir, { recursive: true })
+  assert.equal(updateCommandFor({ command: 'agy', template: 'antigravity', env: { PATH: emptyDir } }), 'agy update')
+  const agyPath = cli('agy', '1.6.2')
+  const agyCmd = updateCommandFor({ command: agyPath, template: 'antigravity' })
+  assert.ok(agyCmd && agyCmd.includes('agy') && agyCmd.endsWith(' update'), agyCmd)
+  assert.equal(updateCommandFor({ command: 'kimi', template: 'kimi-code', env: { PATH: emptyDir } }), 'kimi upgrade')
+  assert.equal(updateCommandFor({ command: 'grok', template: 'grok-build', env: { PATH: emptyDir } }), 'grok update')
+  assert.equal(updateCommandFor({ command: 'not-agy', template: 'antigravity', env: { PATH: emptyDir } }), 'agy update')
   console.log('updates: ok')
 } finally {
   globalThis.fetch = original

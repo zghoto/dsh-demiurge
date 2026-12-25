@@ -89,7 +89,7 @@ const run = (adapter, sessionId = 'session-quota') => collect(adapter.stream({
 
 // A window at 100% is reported to the host and diagnosed as exhausted.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-quota-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-quota-'))
   const adapter = makeAdapter(dir, {
     mode: 'quota',
     rateLimits: {
@@ -116,7 +116,7 @@ const run = (adapter, sessionId = 'session-quota') => collect(adapter.stream({
 // A turn that fails on the account's usage limit must surface as QUOTA, not as
 // a generic transport or request failure.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-quota-fail-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-quota-fail-'))
   const adapter = makeAdapter(dir, {
     mode: 'quota-fail',
     codexErrorInfo: 'usageLimitExceeded',
@@ -133,7 +133,7 @@ const run = (adapter, sessionId = 'session-quota') => collect(adapter.stream({
 
 // A malformed window must not poison the snapshot the badge reads.
 {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-quota-bad-'))
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-quota-bad-'))
   const adapter = makeAdapter(dir, {
     mode: 'quota',
     rateLimits: { limitId: 'codex', primary: { usedPercent: 'nope' }, secondary: null },

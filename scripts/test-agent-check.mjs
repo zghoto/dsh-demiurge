@@ -406,22 +406,22 @@ check('text status commands fall back to exit codes',
     && templateForAgent({ command: 'qoderclicn', args: ['--config-dir', 'C:/acc', '--acp'] })?.id === 'qoder-cn'
     && templateForAgent({ command: 'qoderclicn', args: ['--config-dir=C:/acc', '--acp'] })?.id === 'qoder-cn')
   const profileAgent = { id: 'minimax-code-2', template: 'minimax-code', command: 'mcode', args: ['acp', '--profile', 'minimax-code-2'], env: {} }
-  const qoderAgent = { id: 'qoder-cn-2', template: 'qoder-cn', command: 'qoderclicn', args: ['--config-dir', 'C:/Users/A B/.dsh/backend-bridge/accounts/qoder-cn-2', '--acp'], env: {} }
+  const qoderAgent = { id: 'qoder-cn-2', template: 'qoder-cn', command: 'qoderclicn', args: ['--config-dir', 'C:/Users/A B/.dsh/demiurge/accounts/qoder-cn-2', '--acp'], env: {} }
   check('MiniMax account option is parsed from arguments',
     JSON.stringify(accountSelectionOf(profileAgent)) === JSON.stringify({ kind: 'profile', option: '--profile', value: 'minimax-code-2' })
     && accountSelectionOf({ ...profileAgent, args: ['acp', '--profile=work'] })?.value === 'work'
     && accountSelectionOf({ ...profileAgent, args: ['acp'] }) === null)
   check('Qoder account option is parsed from arguments',
-    accountSelectionOf(qoderAgent)?.value === 'C:/Users/A B/.dsh/backend-bridge/accounts/qoder-cn-2'
+    accountSelectionOf(qoderAgent)?.value === 'C:/Users/A B/.dsh/demiurge/accounts/qoder-cn-2'
     && accountSelectionOf({ ...qoderAgent, args: ['--config-dir=C:/acc', '--acp'] })?.value === 'C:/acc')
   check('the default account has no selection option', accountSelectionOf({ command: 'mcode', args: ['acp'] }) === null)
   check('login for an isolated MiniMax account uses its own profile',
     loginCommandFor(profileAgent) === 'mcode login --profile minimax-code-2')
   check('login for an isolated Qoder account uses its own config directory',
-    loginCommandFor(qoderAgent, { platform: 'win32' }) === 'qoderclicn --config-dir "C:/Users/A B/.dsh/backend-bridge/accounts/qoder-cn-2"'
+    loginCommandFor(qoderAgent, { platform: 'win32' }) === 'qoderclicn --config-dir "C:/Users/A B/.dsh/demiurge/accounts/qoder-cn-2"'
     && loginCommandFor({ ...qoderAgent, args: ['--config-dir', 'C:/acc/qoder-cn-2', '--acp'] }, { platform: 'win32' }) === 'qoderclicn --config-dir C:/acc/qoder-cn-2')
   check('POSIX login quoting protects paths with spaces',
-    loginCommandFor(qoderAgent, { platform: 'linux' }) === "qoderclicn --config-dir 'C:/Users/A B/.dsh/backend-bridge/accounts/qoder-cn-2'")
+    loginCommandFor(qoderAgent, { platform: 'linux' }) === "qoderclicn --config-dir 'C:/Users/A B/.dsh/demiurge/accounts/qoder-cn-2'")
   check('default accounts keep the template login command unchanged',
     loginCommandFor({ template: 'minimax-code', command: 'mcode', args: ['acp'], env: {} }) === 'mcode login'
     && loginCommandFor({ template: 'qoder-cn', command: 'qoderclicn', args: ['--acp'], env: {} }) === 'qoderclicn')
