@@ -967,6 +967,27 @@ assert.equal(finished.status, 'completed')
   const r3 = await oU.submitHandoff(wsId, { nodeId: rev, status: 'done', verdict: 'request_changes', summary: 'no progress', issues: repeatIssues })
   assert.equal(r3.triggered[0].status, 'circuit_breaker_paused', 'T7: unlimited mode must pause after consecutive stagnant review rounds')
   assert.equal(runU.status, 'paused')
+
+  // Resuming a circuit-breaker paused run must replay the halted reviewer feedback to lead automatically.
+  oU.controlRun(wsId, 'resume', { runId: runU.id })
+  const resumed = await oU.resumePendingFlow(wsId, { runId: runU.id })
+  assert.equal(resumed.triggered[0]?.status, 'woke', 'resumePendingFlow must wake lead with halted reviewer feedback')
+  assert.equal(runU.status, 'deciding')
+
+  // Topology change monitor: user structural edits are injected into Lead's dynamic context,
+  // then cleared once Lead acts (proposePlan / rebalanceWorkers / finishRun).
+  stU.updateNodeMeta(wsId, w1, { role: 'tester' })
+  stU.connectEdge(wsId, { from: sessionNodeId('lead-u'), to: rev, mode: 'brief', kind: 'context', actor: 'user' })
+  const { buildDynamicOrchestrationContext } = await import('../lib/workspace-graph/tools.mjs')
+  const topoDyn = buildDynamicOrchestrationContext({ store: stU, sid: 'lead-u', workspacePath: '', cfgNow: {} })
+  assert.match(topoDyn, /\[画布拓扑变更监测\]/)
+  assert.match(topoDyn, /role_changed/)
+  assert.match(topoDyn, /edge_connected/)
+
+  oU.finishRun(wsId, { leadNodeId: 'lead-u', summary: '全部验收通过，项目完成' })
+  assert.equal(runU.status, 'completed')
+  assert.equal(runU.finalSummary, '全部验收通过，项目完成')
+  assert.equal(stU.getPendingTopologyEvents(wsId, runU.lastSeenTopologySeq).length, 0, 'finishRun must acknowledge topology cursor')
 }
 
 // ── T8: Provider-aware concise handoff instruction ──

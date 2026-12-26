@@ -33,6 +33,8 @@ const React = {
   },
   useEffect(effect) { effect() },
   useRef(initial) { return { current: initial } },
+  useMemo(factory) { return factory() },
+  useCallback(fn) { return fn },
 }
 const render = (component, props) => {
   stateCursor = 0
@@ -1965,6 +1967,32 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
     assert.match(textOf(findBy(current, (node) => node.props?.['data-mcp-tools-toggle'] === 'paper-search-mcp')), /3 tools/)
   } finally {
     globalThis.window = previousWindow
+  }
+}
+
+// Smoke-render the full-screen Orchestration Canvas (`main` slot) to catch TDZ / ReferenceError regressions.
+{
+  const mainSlot = registrations.find((item) => item.options?.name === 'main' && item.options?.key === 'demiurge-ws-canvas')
+  assert.ok(mainSlot, 'main orchestration canvas slot must be registered')
+  const prevDoc = globalThis.document
+  globalThis.document = {
+    head: { appendChild() {} },
+    getElementById: () => null,
+    createElement: () => ({ id: '', textContent: '', setAttribute() {} }),
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  try {
+    stateSlots.length = 0
+    const wrapped = render(mainSlot.component, {})
+    // Unwrap WsgErrorBoundary -> invoke WorkspaceOrchestrationView directly so any ReferenceError/TDZ throws immediately.
+    const inner = wrapped?.props?.children
+    assert.ok(inner && typeof inner.type === 'function', 'WsgErrorBoundary must wrap WorkspaceOrchestrationView')
+    stateSlots.length = 0
+    const tree = render(inner.type, inner.props)
+    assert.ok(tree && typeof tree === 'object', 'WorkspaceOrchestrationView must render without TDZ or ReferenceError')
+  } finally {
+    globalThis.document = prevDoc
   }
 }
 

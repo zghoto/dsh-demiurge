@@ -285,6 +285,50 @@ const WSG_CSS = `
   overflow: visible;
   pointer-events: none;
 }
+.dshwg-edge-group {
+  transition: opacity 0.16s ease;
+}
+.dshwg-complete-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: linear-gradient(90deg, rgba(22,163,74,.14), rgba(34,197,94,.08));
+  border-bottom: 1px solid rgba(22,163,74,.32);
+  color: var(--dsw-alias-label-primary, #14532d);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.dshwg-complete-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #16a34a;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.dshwg-complete-body {
+  flex: 1;
+  min-width: 0;
+}
+.dshwg-complete-title {
+  font-weight: 700;
+  color: #15803d;
+  line-height: 1.3;
+}
+.dshwg-complete-summary {
+  margin-top: 2px;
+  font-size: 11.5px;
+  opacity: 0.9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .dshwg-node[data-flash="true"] {
   border-color: var(--dsw-alias-brand-primary, #4d6bfe);
   animation: dshwg-node-flash 1.4s ease-out 1;

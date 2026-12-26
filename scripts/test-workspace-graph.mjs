@@ -486,14 +486,18 @@ assert.equal(computeEdgeSyncState({ lastSyncedAt: 1000, lastSyncedSourceUpdatedA
   st.clearPlannedNodes('ws-prune', 'pl-2')
   assert.equal(g.groups[grpC.id], undefined, 'clearPlannedNodes must prune empty group')
 
-  // removeNode prunes group and clears stale run.groupId pointer
+  // removeNode prunes group and clears stale run.groupId pointer, and stops orphan run when lead + all members are gone
   const grpD = st.upsertGroup('ws-prune', { title: 'GroupD', color: '#ef4444' })
-  g.runs['run-prune'] = { id: 'run-prune', leadNodeId: n1, status: 'executing', groupId: grpD.id }
+  g.runs['run-prune'] = { id: 'run-prune', leadNodeId: n1, status: 'paused', groupId: grpD.id, roundTracker: { expectedWorkerIds: [], reviewerNodeIds: [] } }
+  g.activeRunIds = ['run-prune']
   g.activeRunId = 'run-prune'
   g.nodes[n1].groupId = grpD.id
   st.removeNode('ws-prune', n1)
   assert.equal(g.groups[grpD.id], undefined, 'removeNode must prune empty group')
   assert.equal(g.runs['run-prune'].groupId, null, 'removeNode must clear stale run.groupId when pruned')
+  assert.equal(g.runs['run-prune'].status, 'stopped', 'removeNode must stop orphan run when lead and all members are gone')
+  assert.deepEqual(g.activeRunIds, [], 'orphan run must be unregistered from activeRunIds')
+  assert.equal(g.activeRunId, null)
 }
 
 console.log('workspace-graph: all checks passed')

@@ -261,8 +261,46 @@ function wsgComputeEdgeGeometry(p1, s1, p2, s2, edge, meta = {}) {
     return obstacles.some((o) => o.y < botY - 4 && o.y + o.h > topY + 4 && o.x + o.w > minX && o.x < maxX)
   }
 
+  const findHorizontalObstacles = () => {
+    if (obstacles.length === 0) return []
+    const leftX = Math.min(p1.x + s1.w, p2.x + s2.w)
+    const rightX = Math.max(p1.x, p2.x)
+    if (rightX <= leftX + 12) return []
+    const bandTop = Math.min(p1.y, p2.y) - 6
+    const bandBot = Math.max(p1.y + s1.h, p2.y + s2.h) + 6
+    return obstacles.filter((o) => o.x + o.w > leftX + 8 && o.x < rightX - 8 && o.y + o.h > bandTop && o.y < bandBot)
+  }
+
   const isLeftToRightColumn = dx > (s1.w + s2.w) * 0.45 && gapX > 36
   const isSameColumn = Math.abs(dx) < Math.min(s1.w, s2.w) * 0.65 && gapY > 0
+  const horizBlocking = isLeftToRightColumn ? findHorizontalObstacles() : []
+  if (isLeftToRightColumn && horizBlocking.length > 0) {
+    // Horizontal cross-column edge blocked by intermediate card(s) (e.g. Lead -> C over E, or E -> R over C/T):
+    // route cleanly around the outside (bottom or top) with staggered lane offset instead of cutting through cards.
+    const blockTop = Math.min(...horizBlocking.map((o) => o.y), p1.y, p2.y)
+    const blockBot = Math.max(...horizBlocking.map((o) => o.y + o.h), p1.y + s1.h, p2.y + s2.h)
+    const gBounds = meta.groupBounds || null
+    // Prefer bottom corridor so top remains clean for orange feedback loops, unless explicitly dragged above.
+    let routeTop = meta.crossSide === 'top'
+    if (dragMid) routeTop = dragMid.y < midCenterY
+    else if (customOffset?.side === 'top') routeTop = true
+    else if (customOffset?.side === 'bottom') routeTop = false
+    const side = routeTop ? 'top' : 'bottom'
+    const a1h = wsgPortAnchor(p1, s1, side)
+    const a2h = wsgPortAnchor(p2, s2, side)
+    const pEndH = { x: a2h.x + a2h.nx * 7, y: a2h.y + a2h.ny * 7 }
+    const slot = meta.crossSlot ?? 0
+    const laneOffset = 34 + slot * 26
+    const outerY = routeTop
+      ? Math.min(blockTop, gBounds ? gBounds.top : blockTop) - laneOffset
+      : Math.max(blockBot, gBounds ? gBounds.bottom : blockBot) + laneOffset
+    const cp1h = { x: a1h.x + (pEndH.x - a1h.x) * 0.14, y: outerY }
+    const cp2h = { x: pEndH.x - (pEndH.x - a1h.x) * 0.14, y: outerY }
+    const naturalH = wsgEvalCubic(a1h, cp1h, cp2h, pEndH, 0.5)
+    const desiredH = dragMid || (customOffset ? { x: naturalH.x + customOffset.x, y: naturalH.y + customOffset.y } : null)
+    const resH = wsgApplyCurveTarget(a1h, cp1h, cp2h, pEndH, 0.5, desiredH)
+    return { ...resH, outSide: side, inSide: side }
+  }
   if (isLeftToRightColumn) {
     // Lead/left column delegating to right column: always enter target's LEFT port so bottom cards connect cleanly.
     outSide = dy > s1.h * 0.85 ? 'bottom' : 'right'
@@ -462,6 +500,13 @@ export function WorkspaceOrchestrationView(props) {
   const dragRafRef = useRef(0)
   const pendingDragPatchRef = useRef({ coords: null, edgeMid: null, link: null, pan: null })
   const finalizeRef = useRef(null)
+  const [hoveredNodeId, setHoveredNodeId] = useState(null)
+  const [hoveredEdgeId, setHoveredEdgeId] = useState(null)
+  const [showAllEdgeLabels, setShowAllEdgeLabels] = useState(false)
+  const pendingFitAfterLayoutRef = useRef(false)
+  const seenCompletedRunIdsRef = useRef(new Set())
+  const seenApprovedReviewKeysRef = useRef(new Set())
+  const [dismissedCompleteRunId, setDismissedCompleteRunId] = useState(null)
   const [stoppingNodeId, setStoppingNodeId] = useState(null)
   const [draggingGroupId, setDraggingGroupId] = useState(null)
   const [flashNodeId, setFlashNodeId] = useState(null)
@@ -1243,6 +1288,13 @@ export function WorkspaceOrchestrationView(props) {
       .slice(0, 12)
   }, [allNodes, searchQuery])
 
+  useEffect(() => {
+    if (!pendingFitAfterLayoutRef.current) return
+    pendingFitAfterLayoutRef.current = false
+    const raf = requestAnimationFrame(() => fitCanvasToNodes())
+    return () => cancelAnimationFrame(raf)
+  }, [snapshot])
+
   const fitCanvasToNodes = () => {
     const el = viewportElRef.current
     if (!el || visibleNodes.length === 0) {
@@ -1525,6 +1577,34 @@ export function WorkspaceOrchestrationView(props) {
   }, [focusedRunId, activeRuns, snapshot?.activeRun])
   const pendingPlan = activeRun?.activePlan?.status === 'pending' ? activeRun.activePlan : null
 
+  // Notify clearly once when a review approves or a closed-loop run completes.
+  useEffect(() => {
+    const run = activeRun
+    if (run && run.status === 'completed' && !seenCompletedRunIdsRef.current.has(run.id)) {
+      seenCompletedRunIdsRef.current.add(run.id)
+      const summary = String(run.finalSummary || '').trim()
+      const msg = summary
+        ? `✓ 闭环任务已完成（共 ${run.round || 1} 轮）：${summary.slice(0, 72)}${summary.length > 72 ? '…' : ''}`
+        : `✓ 闭环任务已完成（共 ${run.round || 1} 轮），请查看主决策最终交付`
+      showToast(msg)
+      try {
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          new Notification('闭环编排任务已完成', { body: summary || `已完成（共 ${run.round || 1} 轮）` })
+        }
+      } catch { /* ignore */ }
+    }
+    if (run && !['completed', 'stopped'].includes(run.status)) {
+      for (const n of allNodes) {
+        if (n?.role !== 'reviewer' || n?.lastHandoff?.verdict !== 'approve') continue
+        const key = `${run.id}:${run.round}:${n.id}:${n.lastHandoff.submittedAt || ''}`
+        if (seenApprovedReviewKeysRef.current.has(key)) continue
+        seenApprovedReviewKeysRef.current.add(key)
+        showToast(`✓ 审查节点「${resolveNodeTitle(n)}」已通过验收（approve），正在汇总给主决策结案`)
+        break
+      }
+    }
+  }, [activeRun?.id, activeRun?.status, activeRun?.round, activeRun?.finalSummary, allNodes])
+
   // Compute recursive bounding boxes for CanvasGroup frames (outer frames wrap nested child frames).
   const groupBoxes = useMemo(() => {
     const byId = new Map(allGroups.map((g) => [g.id, g]))
@@ -1638,6 +1718,7 @@ export function WorkspaceOrchestrationView(props) {
         bottom: Math.max(...list.map((r) => r.y + r.h)),
       }
     }
+    let crossSlotCounter = 0
     for (const edge of visibleEdges) {
       const fn = nodesById.get(edge.from)
       const tn = nodesById.get(edge.to)
@@ -1648,8 +1729,10 @@ export function WorkspaceOrchestrationView(props) {
       const fbMeta = fbMetaById.get(edge.id) || {}
       const dragMid = localEdgeMids[edge.id] || null
       const obstacles = edge.kind === 'feedback' ? [] : allRects.filter((r) => r.id !== edge.from && r.id !== edge.to)
-      const groupBounds = edge.kind === 'feedback' ? boundsForGroup(fn.groupId || tn.groupId || null) : null
-      map.set(edge.id, wsgComputeEdgeGeometry(p1, s1, p2, s2, edge, { hasReverse, dragMid, obstacles, groupBounds, ...fbMeta }))
+      const groupBounds = boundsForGroup(fn.groupId || tn.groupId || null)
+      const isCrossCol = edge.kind !== 'feedback' && (p2.x - p1.x) > (s1.w + s2.w) * 0.7
+      const crossSlot = isCrossCol ? (crossSlotCounter++ % 5) : 0
+      map.set(edge.id, wsgComputeEdgeGeometry(p1, s1, p2, s2, edge, { hasReverse, dragMid, obstacles, groupBounds, crossSlot, ...fbMeta }))
     }
     return map
   }, [visibleEdges, nodesById, localCoords, localEdgeMids, nodeSizes])
@@ -1756,8 +1839,13 @@ export function WorkspaceOrchestrationView(props) {
       h('button', {
         type: 'button',
         className: 'dshwg-btn',
-        title: '按分组与连接关系自动排版画布',
-        onClick: () => store?.nodeAction({ action: 'auto-layout', mode: 'dag-lr' }).catch((e) => showToast(String(e?.message ?? e))),
+        title: '按分组与连接关系自动排版画布并居中显示',
+        onClick: () => {
+          pendingFitAfterLayoutRef.current = true
+          store?.nodeAction({ action: 'auto-layout', mode: 'dag-lr' })
+            .then(() => showToast('已自动整理并居中视图'))
+            .catch((e) => { pendingFitAfterLayoutRef.current = false; showToast(String(e?.message ?? e)) })
+        },
       }, '整理'),
       h('button', {
         type: 'button',
@@ -1931,7 +2019,7 @@ export function WorkspaceOrchestrationView(props) {
           title: '切换当前查看/控制的闭环任务（支持多闭环并行与嵌套子闭环）',
           value: activeRun.id,
           onChange: (e) => setFocusedRunId(e.target.value),
-        }, activeRuns.map((r) => h('option', { key: r.id, value: r.id }, `${r.depth ? `↳D${r.depth} ` : ''}${r.id} · ${r.round}/${r.maxRounds}轮`))) : null,
+        }, activeRuns.map((r) => h('option', { key: r.id, value: r.id }, `${r.depth ? `↳D${r.depth} ` : ''}${r.id} · ${r.round}/${r.maxRounds === 0 ? '∞' : r.maxRounds}轮 · ${WSG_RUN_STATUS_LABELS[r.status] || r.status}`))) : null,
         h('span', { className: 'dshwg-pill', 'data-tone': activeRun.status === 'completed' ? 'ok' : (activeRun.status === 'paused' || activeRun.status === 'stopped' ? 'warn' : 'run'), style: { flexShrink: 0 }, title: `闭环编排 · 第 ${activeRun.round}/${activeRun.maxRounds === 0 ? '∞' : activeRun.maxRounds} 轮` },
           `${activeRun.parentRunId ? `子闭环 D${activeRun.depth || 1} · ` : ''}${activeRun.round}/${activeRun.maxRounds === 0 ? '∞' : activeRun.maxRounds}轮 · ${WSG_RUN_STATUS_LABELS[activeRun.status] || activeRun.status}`,
         ),
@@ -2003,7 +2091,17 @@ export function WorkspaceOrchestrationView(props) {
             },
           }, forcingFeedback ? '触发中…' : '⚡ 汇总') : null,
           activeRun.status === 'paused'
-            ? h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: () => store?.runAction({ action: 'resume', runId: activeRun.id }).catch((e) => showToast(String(e?.message ?? e))) }, '继续(+1轮)')
+            ? h('button', {
+              type: 'button',
+              className: 'dshwg-btn',
+              'data-size': 'xs',
+              onClick: () => store?.runAction({ action: 'resume', runId: activeRun.id })
+                .then((res) => {
+                  const woke = (res?.result?.resumedTriggered || []).some((t) => t?.status === 'woke')
+                  showToast(woke ? '已加 1 轮并自动唤醒下一环节继续' : '已恢复闭环编排并增加 1 轮上限')
+                })
+                .catch((e) => showToast(String(e?.message ?? e))),
+            }, '继续(+1轮)')
             : h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: () => store?.runAction({ action: 'pause', runId: activeRun.id }).catch((e) => showToast(String(e?.message ?? e))) }, '暂停'),
           h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: () => store?.runAction({ action: 'stop', runId: activeRun.id }).catch((e) => showToast(String(e?.message ?? e))) }, '急停'),
         ) : h('button', {
@@ -2014,6 +2112,38 @@ export function WorkspaceOrchestrationView(props) {
           style: { flexShrink: 0, width: '22px', height: '22px' },
           title: '收起此条历史状态提示（不影响闭环记录）',
           onClick: () => setDismissedRunId(activeRun.id),
+        }, '×'),
+      ) : null,
+      activeRun && activeRun.status === 'completed' && dismissedCompleteRunId !== activeRun.id ? h('div', { className: 'dshwg-complete-banner' },
+        h('span', { className: 'dshwg-complete-icon', 'aria-hidden': 'true' }, '✓'),
+        h('div', { className: 'dshwg-complete-body' },
+          h('div', { className: 'dshwg-complete-title' },
+            `闭环任务已完成（共 ${activeRun.round || 1} 轮）`,
+          ),
+          h('div', { className: 'dshwg-complete-summary', title: activeRun.finalSummary || activeRun.goal || '' },
+            activeRun.finalSummary || `目标「${activeRun.goal || '当前任务'}」已通过审查并正式结案。`,
+          ),
+        ),
+        activeRun.leadNodeId && nodesById.get(activeRun.leadNodeId) ? h('button', {
+          type: 'button',
+          className: 'dshwg-btn',
+          'data-size': 'xs',
+          'data-variant': 'primary',
+          onClick: () => {
+            const lead = nodesById.get(activeRun.leadNodeId)
+            if (lead) {
+              focusNodeOnCanvas(lead, { openInspector: true })
+              setInspectorTab('chat')
+            }
+          },
+        }, '查看主决策结论') : null,
+        h('button', {
+          type: 'button',
+          className: 'dshwg-btn dshwg-icon-btn',
+          'data-size': 'xs',
+          'data-variant': 'ghost',
+          title: '收起完成提示',
+          onClick: () => setDismissedCompleteRunId(activeRun.id),
         }, '×'),
       ) : null,
       // Infinite Canvas Viewport
@@ -2103,16 +2233,37 @@ export function WorkspaceOrchestrationView(props) {
           const stroke = isFeedback ? '#d97706' : (isStale ? '#d97706' : (isFull ? '#2563eb' : '#64748b'))
           const flowStroke = isFeedback ? '#fbbf24' : (isStale ? '#f59e0b' : (isFull ? '#93c5fd' : '#60a5fa'))
           const markerId = isFeedback ? 'dshwg-arr-feedback' : (isStale ? 'dshwg-arr-stale' : (isFull ? 'dshwg-arr-full' : 'dshwg-arr-brief'))
+          const focusNodeId = hoveredNodeId || selectedNodeId
+          const focusEdgeId = hoveredEdgeId || selectedEdgeId
+          const hasFocus = Boolean(focusNodeId || focusEdgeId)
+          const isRelated = focusEdgeId
+            ? edge.id === focusEdgeId
+            : (focusNodeId ? (edge.from === focusNodeId || edge.to === focusNodeId) : false)
+          const edgeOpacity = hasFocus ? (isRelated ? 1 : 0.16) : (isFeedback ? 0.96 : 0.78)
           const isFlowActive = fromNode.status === 'running'
             || fromNode.orchestrationState === 'running'
             || toNode.status === 'running'
             || toNode.orchestrationState === 'running'
-          return h('g', { key: edge.id },
+          return h('g', { key: edge.id, className: 'dshwg-edge-group', style: { opacity: edgeOpacity } },
+            h('path', {
+              d: geom.d,
+              fill: 'none',
+              stroke: 'transparent',
+              strokeWidth: 14,
+              style: { pointerEvents: 'stroke', cursor: 'pointer' },
+              onMouseEnter: () => setHoveredEdgeId(edge.id),
+              onMouseLeave: () => setHoveredEdgeId((prev) => (prev === edge.id ? null : prev)),
+              onClick: (e) => {
+                e.stopPropagation()
+                setSelectedEdgeId(edge.id)
+                setSelectedNodeId(null)
+              },
+            }),
             h('path', {
               d: geom.d,
               fill: 'none',
               stroke,
-              strokeWidth: isFeedback ? 2.2 : (isFull ? 2.4 : 1.8),
+              strokeWidth: isRelated ? (isFeedback ? 2.8 : 2.8) : (isFeedback ? 2.2 : (isFull ? 2.4 : 1.7)),
               strokeDasharray: isFeedback ? '6 4' : (isFull ? undefined : '6 5'),
               markerEnd: `url(#${markerId})`,
             }),
@@ -2136,12 +2287,25 @@ export function WorkspaceOrchestrationView(props) {
         }) : null,
       ),
 
-      // Interactive Edge Midpoint Pills (click to toggle dashed brief <-> solid full)
+      // Interactive Edge Midpoint Pills: show on-demand (hover/selected/feedback/stale/custom) for a clean canvas,
+      // or show all when toggled in bottom-left HUD.
       visibleEdges.map((edge) => {
         const geom = edgeGeometries.get(edge.id)
         if (!geom) return null
         const isFeedback = edge.kind === 'feedback'
         const isFull = edge.mode === 'full'
+        const focusNodeId = hoveredNodeId || selectedNodeId
+        const isRelated = edge.id === hoveredEdgeId
+          || edge.id === selectedEdgeId
+          || Boolean(localEdgeMids[edge.id])
+          || Boolean(focusNodeId && (edge.from === focusNodeId || edge.to === focusNodeId))
+        const shouldShowPill = showAllEdgeLabels
+          || isFeedback
+          || edge.syncState === 'stale'
+          || Boolean(edge.sourceTurns?.length)
+          || Boolean(edge.curveOffset)
+          || isRelated
+        if (!shouldShowPill) return null
         return h('div', {
           key: `pill-${edge.id}`,
           className: 'dshwg-edge-pill',
@@ -2150,6 +2314,8 @@ export function WorkspaceOrchestrationView(props) {
           'data-state': edge.syncState,
           'data-dragging': localEdgeMids[edge.id] ? 'true' : 'false',
           style: { left: `${geom.mx}px`, top: `${geom.my}px` },
+          onMouseEnter: () => setHoveredEdgeId(edge.id),
+          onMouseLeave: () => setHoveredEdgeId((prev) => (prev === edge.id ? null : prev)),
           title: isFeedback
             ? '按住拖动可自由调整回流标签与弧线（双击恢复默认）；轻点查看或修改回流设置'
             : '按住拖动可自由调整标签与曲线（双击恢复默认）；轻点切换 虚线（简介） / 实线（全文）',
@@ -2257,6 +2423,8 @@ export function WorkspaceOrchestrationView(props) {
           'data-approval': isPendingApproval ? 'true' : 'false',
           'data-error': hasError ? 'true' : 'false',
           'data-flash': flashNodeId === node.id ? 'true' : 'false',
+          onMouseEnter: () => setHoveredNodeId(node.id),
+          onMouseLeave: () => setHoveredNodeId((prev) => (prev === node.id ? null : prev)),
           'data-popover-open': inlinePicker?.nodeId === node.id ? 'true' : 'false',
           style: { left: 0, top: 0, transform: `translate3d(${pos.x}px, ${pos.y}px, 0)` },
           onPointerDown: (e) => startNodeDrag(e, node),
@@ -2672,6 +2840,14 @@ export function WorkspaceOrchestrationView(props) {
         h('span', { className: 'dshwg-hud-swatch', style: { color: '#d97706' }, title: '橙色弧线表示闭环回流主决策，电流指示流向' },
           h('span', { className: 'dshwg-hud-line', 'data-dash': 'true' }), '闭环回流'),
         h('span', { className: 'dshwg-hud-sep' }),
+        h('button', {
+          type: 'button',
+          className: 'dshwg-btn',
+          'data-size': 'xs',
+          'data-variant': showAllEdgeLabels ? undefined : 'ghost',
+          title: showAllEdgeLabels ? '当前显示全部连线标签，点击切回「按需显示」（悬浮/选中节点或连线时显示）' : '当前为清爽模式（仅显示回流与悬浮/选中关联标签），点击显示全部标签',
+          onClick: () => setShowAllEdgeLabels((v) => !v),
+        }, showAllEdgeLabels ? '标签: 全部' : '标签: 按需'),
         h('button', {
           type: 'button',
           className: 'dshwg-btn',
