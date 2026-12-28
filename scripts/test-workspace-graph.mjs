@@ -413,7 +413,7 @@ assert.equal(computeEdgeSyncState({ lastSyncedAt: 1000, lastSyncedSourceUpdatedA
     sessionQuery: { list: () => [], readSurface: async () => null },
     permissionPresets: {
       catalog: async () => ({ defaultPreset: 'danger-full-access' }),
-      setPreset: async (sid, preset) => { presetCalls.push([sid, preset]) },
+      setPreset: async (req) => { presetCalls.push([req?.sessionId, req?.preset]) },
     },
   }
   const cat = new WorkspaceCatalog({ ctx: mockCtx })

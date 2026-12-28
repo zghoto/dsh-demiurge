@@ -801,9 +801,10 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
   assert.match(textOf(subagentCard), /background/)
   assert.match(textOf(subagentCard), /read package.json/)
 
-  const panel = registrations.find((item) => item.options.name === 'conversation.session.header.actions.subagent.footer')
-  assert.ok(panel, 'the panel is registered on the host subagent footer')
+  const panel = registrations.find((item) => item.options.name === 'conversation.session.panel.section')
+  assert.ok(panel, 'the panel is registered on the DSH 0.4 session panel section slot')
   assert.equal(panel.options.id, 'demiurge-subagents')
+  assert.equal(typeof panel.options.label, 'function', 'section slot must declare a label function')
 
   const subagentsPayload = {
     subagents: [{

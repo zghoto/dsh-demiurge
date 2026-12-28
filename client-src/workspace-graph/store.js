@@ -296,6 +296,22 @@ export function getWorkspaceGraphStore(workspaceId) {
       return data
     },
     memoryAction: (payload) => post('/api/demiurge/ws-graph/memory', payload),
+    fetchTelemetry: async ({ runId = null, force = false } = {}) => {
+      const qs = new URLSearchParams({ workspaceId: key })
+      if (runId) qs.set('runId', String(runId))
+      if (force) qs.set('force', '1')
+      const res = await fetch(`/api/demiurge/ws-graph/telemetry?${qs.toString()}`, { cache: 'no-store', credentials: 'same-origin' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`)
+      return data
+    },
+    listTemplates: async () => {
+      const res = await fetch('/api/demiurge/ws-graph/templates', { cache: 'no-store', credentials: 'same-origin' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`)
+      return data
+    },
+    templateAction: (payload) => post('/api/demiurge/ws-graph/templates', payload),
   }
 
   wsgStores.set(key, store)

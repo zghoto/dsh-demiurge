@@ -583,5 +583,74 @@ const run = (adapter) => collect(adapter.stream({
   rmSync(dir, { recursive: true, force: true })
 }
 
+// Runtime Logs & Diagnostics route (`/api/demiurge/logs`): filter by level/module, sanitized export & clear.
+{
+  const dir = mkdtempSync(join(tmpdir(), 'demiurge-logs-'))
+  const ledgerFile = join(dir, 'ledger.jsonl')
+  const routes = new Map()
+  const effect = (fn) => typeof fn === 'function' ? fn() : undefined
+  const ctx = {
+    logger: { info() {}, debug() {} },
+    llm: { listProviders: () => [], registerAdapter() { return () => {} } },
+    on() { return () => {} },
+    effect,
+    inject(names, callback) {
+      if (names.length === 1 && names[0] === 'connection') {
+        callback({
+          connection: { fetch: { register(value) { routes.set(value.path, value); return () => {} } } },
+          get(name) { return this[name] },
+          effect,
+        })
+      }
+    },
+  }
+  apply(ctx, {
+    providerId: 'codex-native',
+    ledgerPath: ledgerFile,
+    mcpHubPath: join(dir, 'mcp-hub.json'),
+    workspaceGraphsDir: join(dir, 'workspace-graphs'),
+    handoffCacheDir: join(dir, 'handoff-cache'),
+  })
+  const clientErrRoute = routes.get('/api/demiurge/client-error')
+  const logsRoute = routes.get('/api/demiurge/logs')
+  check('the logs route is registered as buffered GET+POST',
+    logsRoute?.requestBody === 'buffered' && logsRoute?.methods?.includes('GET') && logsRoute?.methods?.includes('POST'),
+    logsRoute)
+
+  // Seed one client error containing a mock secret token to verify redaction.
+  await clientErrRoute.fetch(new Request('http://host/api/demiurge/client-error', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ seat: 'ws-canvas', message: 'boom Bearer secretToken123456 sk-abcdef123456' }),
+  }))
+
+  const errList = await (await logsRoute.fetch(new Request('http://host/api/demiurge/logs?level=error&module=client'))).json()
+  check('logs route filters client error entries accurately',
+    errList.ok === true && errList.counts.error >= 1 && errList.entries.some((e) => e.kind === 'client-error' && e.level === 'error' && e.module === 'client'),
+    errList)
+
+  const exported = await (await logsRoute.fetch(new Request('http://host/api/demiurge/logs', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'export' }),
+  }))).json()
+  check('diagnostic export redacts Bearer tokens and sk- keys',
+    exported.ok === true && typeof exported.report === 'string'
+    && !exported.report.includes('secretToken123456') && !exported.report.includes('sk-abcdef123456')
+    && exported.report.includes('[REDACTED]'),
+    exported)
+
+  const cleared = await (await logsRoute.fetch(new Request('http://host/api/demiurge/logs', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'clear' }),
+  }))).json()
+  check('logs clear resets ledger and writes a clear marker',
+    cleared.ok === true && cleared.counts.total === 1 && cleared.entries[0]?.kind === 'ledger-cleared',
+    cleared)
+
+  rmSync(dir, { recursive: true, force: true })
+}
+
 if (failures > 0) process.exitCode = 1
 else console.log('host: ok')

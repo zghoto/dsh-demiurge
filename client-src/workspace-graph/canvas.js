@@ -507,6 +507,11 @@ export function WorkspaceOrchestrationView(props) {
   const seenCompletedRunIdsRef = useRef(new Set())
   const seenApprovedReviewKeysRef = useRef(new Set())
   const [dismissedCompleteRunId, setDismissedCompleteRunId] = useState(null)
+  const [rebuildTarget, setRebuildTarget] = useState(null)
+  const [rebuildBusy, setRebuildBusy] = useState(false)
+  const [showTemplatesModal, setShowTemplatesModal] = useState(false)
+  const [reviewModalTab, setReviewModalTab] = useState(null)
+  const [showLogsModal, setShowLogsModal] = useState(false)
   const [stoppingNodeId, setStoppingNodeId] = useState(null)
   const [draggingGroupId, setDraggingGroupId] = useState(null)
   const [flashNodeId, setFlashNodeId] = useState(null)
@@ -1853,6 +1858,12 @@ export function WorkspaceOrchestrationView(props) {
         title: '配置主决策/执行/审查角色的默认智能体、强/小模型分层策略与 Markdown 手册位置',
         onClick: () => setShowRoutingModal(true),
       }, '路由与手册'),
+      h('button', {
+        type: 'button',
+        className: 'dshwg-btn',
+        title: '将当前画布保存为可复用编排模板，或一键应用已保存模板',
+        onClick: () => setShowTemplatesModal(true),
+      }, '模板'),
       staleCount > 0 ? h('button', {
         type: 'button',
         className: 'dshwg-btn',
@@ -1933,6 +1944,12 @@ export function WorkspaceOrchestrationView(props) {
             store?.reload()
           },
         }, '↻'),
+        h('button', {
+          type: 'button',
+          className: 'dshwg-btn',
+          title: '查看插件运行日志、错误筛选、闭环时间线与脱敏诊断导出',
+          onClick: () => setShowLogsModal(true),
+        }, '日志'),
         h('button', {
           type: 'button',
           className: 'dshwg-btn dshwg-icon-btn',
@@ -2020,9 +2037,31 @@ export function WorkspaceOrchestrationView(props) {
           value: activeRun.id,
           onChange: (e) => setFocusedRunId(e.target.value),
         }, activeRuns.map((r) => h('option', { key: r.id, value: r.id }, `${r.depth ? `↳D${r.depth} ` : ''}${r.id} · ${r.round}/${r.maxRounds === 0 ? '∞' : r.maxRounds}轮 · ${WSG_RUN_STATUS_LABELS[r.status] || r.status}`))) : null,
-        h('span', { className: 'dshwg-pill', 'data-tone': activeRun.status === 'completed' ? 'ok' : (activeRun.status === 'paused' || activeRun.status === 'stopped' ? 'warn' : 'run'), style: { flexShrink: 0 }, title: `闭环编排 · 第 ${activeRun.round}/${activeRun.maxRounds === 0 ? '∞' : activeRun.maxRounds} 轮` },
-          `${activeRun.parentRunId ? `子闭环 D${activeRun.depth || 1} · ` : ''}${activeRun.round}/${activeRun.maxRounds === 0 ? '∞' : activeRun.maxRounds}轮 · ${WSG_RUN_STATUS_LABELS[activeRun.status] || activeRun.status}`,
+        h('span', {
+          className: 'dshwg-pill',
+          'data-tone': activeRun.status === 'completed' ? 'ok' : (activeRun.status === 'paused' || activeRun.status === 'stopped' ? 'warn' : 'run'),
+          style: { flexShrink: 0, cursor: 'pointer' },
+          title: `闭环编排 · 第 ${activeRun.round}/${activeRun.maxRounds === 0 ? '∞' : activeRun.maxRounds} 轮（点击查看审查清单与耗时成本）`,
+          onClick: () => setReviewModalTab(activeRun.reviewSummary?.totalIssues > 0 ? 'review' : 'telemetry'),
+        },
+        `${activeRun.parentRunId ? `子闭环 D${activeRun.depth || 1} · ` : ''}${activeRun.round}/${activeRun.maxRounds === 0 ? '∞' : activeRun.maxRounds}轮 · ${WSG_RUN_STATUS_LABELS[activeRun.status] || activeRun.status}${activeRun.reviewSummary?.blockerCount > 0 ? ` · ${activeRun.reviewSummary.blockerCount}阻断` : (activeRun.reviewSummary?.warnCount > 0 ? ` · ${activeRun.reviewSummary.warnCount}警告` : '')}`,
         ),
+        activeRun.elapsedMs > 0 ? h('span', {
+          className: 'dshwg-pill',
+          style: { flexShrink: 0, cursor: 'pointer' },
+          title: '累计耗时（点击查看各节点耗时与 Token 成本统计）',
+          onClick: () => setReviewModalTab('telemetry'),
+        }, `⏱ ${wsgFmtDuration(activeRun.elapsedMs)}`) : null,
+        h('button', {
+          type: 'button',
+          className: 'dshwg-btn',
+          'data-size': 'xs',
+          style: activeRun.reviewSummary?.blockerCount > 0
+            ? { flexShrink: 0, borderColor: 'rgba(220,38,38,.45)', color: '#dc2626' }
+            : (activeRun.reviewSummary?.warnCount > 0 ? { flexShrink: 0, borderColor: 'rgba(217,119,6,.45)', color: '#b45309' } : { flexShrink: 0 }),
+          title: '查看当前轮次审查问题清单、忽略次要警告结案、以及各节点耗时与 Token 成本',
+          onClick: () => setReviewModalTab(activeRun.reviewSummary ? 'review' : 'telemetry'),
+        }, activeRun.reviewSummary?.totalIssues > 0 ? `审查 (${activeRun.reviewSummary.totalIssues})` : '审查/成本'),
         activeRunStats && activeRunStats.expectedCount > 0 ? h('span', {
           className: 'dshwg-pill',
           'data-tone': activeRunStats.completedCount >= activeRunStats.expectedCount ? 'ok' : 'run',
@@ -2103,6 +2142,35 @@ export function WorkspaceOrchestrationView(props) {
                 .catch((e) => showToast(String(e?.message ?? e))),
             }, '继续(+1轮)')
             : h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: () => store?.runAction({ action: 'pause', runId: activeRun.id }).catch((e) => showToast(String(e?.message ?? e))) }, '暂停'),
+          h('select', {
+            className: 'dshwg-select',
+            style: { width: 'auto', minWidth: '68px', height: '22px', fontSize: '11px', padding: '0 18px 0 6px' },
+            title: '快捷修改当前闭环的最大轮次上限（含不限轮次 ∞）；暂停态下修改后自动恢复',
+            value: String(activeRun.maxRounds ?? 3),
+            onChange: (e) => {
+              const raw = e.target.value
+              if (raw === '__note__') {
+                setReviewModalTab('review')
+                return
+              }
+              const nextMax = Number(raw)
+              if (!Number.isFinite(nextMax)) return
+              const act = activeRun.status === 'paused' ? 'resume' : 'set-max-rounds'
+              store?.runAction({ action: act, runId: activeRun.id, maxRounds: nextMax })
+                .then(() => showToast(nextMax === 0
+                  ? (act === 'resume' ? '已切换为不限轮次 (∞) 并恢复继续' : '已将最大轮次上限调整为不限 (∞)')
+                  : (act === 'resume' ? `已调整上限至 ${nextMax} 轮并恢复继续` : `已将最大轮次上限调整为 ${nextMax} 轮`)))
+                .catch((err) => showToast(String(err?.message ?? err)))
+            },
+          },
+          h('option', { value: '3' }, '上限 3轮'),
+          h('option', { value: '5' }, '上限 5轮'),
+          h('option', { value: '8' }, '上限 8轮'),
+          h('option', { value: '10' }, '上限 10轮'),
+          h('option', { value: '0' }, '不限 (∞)'),
+          ![0, 3, 5, 8, 10].includes(Number(activeRun.maxRounds)) ? h('option', { value: String(activeRun.maxRounds) }, `上限 ${activeRun.maxRounds}轮`) : null,
+          activeRun.status === 'paused' ? h('option', { value: '__note__' }, '带指令继续…') : null,
+          ),
           h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: () => store?.runAction({ action: 'stop', runId: activeRun.id }).catch((e) => showToast(String(e?.message ?? e))) }, '急停'),
         ) : h('button', {
           type: 'button',
@@ -2132,7 +2200,7 @@ export function WorkspaceOrchestrationView(props) {
           onClick: () => {
             const lead = nodesById.get(activeRun.leadNodeId)
             if (lead) {
-              focusNodeOnCanvas(lead, { openInspector: true })
+              focusNode(lead, { select: true })
               setInspectorTab('chat')
             }
           },
@@ -2709,6 +2777,16 @@ export function WorkspaceOrchestrationView(props) {
             'data-active': turnsOpen ? 'true' : 'false',
             onClick: (e) => { e.stopPropagation(); handleToggleTurns(node) },
           }, turnsOpen ? '收起轮次' : '展开轮次') : null,
+          node.sessionId && !isExternal ? h('button', {
+            type: 'button',
+            className: 'dshwg-btn',
+            'data-size': 'xs',
+            title: '原地重建此节点：保留位置、全部连线与手册，替换为全新干净会话',
+            onClick: (e) => {
+              e.stopPropagation()
+              setRebuildTarget({ node, title: resolveNodeTitle(node) })
+            },
+          }, '↻ 重建') : null,
           (node.orchestrationState === 'pending_handoff' || (node.orchestrationState === 'running' && node.status !== 'running' && ['implementer', 'researcher', 'tester', 'reviewer'].includes(node.role))) ? h('button', {
             type: 'button',
             className: 'dshwg-btn',
@@ -3048,6 +3126,58 @@ export function WorkspaceOrchestrationView(props) {
       },
     }) : null,
     showGuideModal ? h(WsgQuickGuideModal, { onClose: () => setShowGuideModal(false) }) : null,
+    showLogsModal ? h(WsgLogsModal, { workspaceId: activeWsId || '', onClose: () => setShowLogsModal(false) }) : null,
+    rebuildTarget ? h(WsgRebuildNodeModal, {
+      node: rebuildTarget.node,
+      title: rebuildTarget.title,
+      agentCatalog: inlineAgentCatalog,
+      busy: rebuildBusy,
+      onClose: () => { if (!rebuildBusy) setRebuildTarget(null) },
+      onConfirm: async (payload) => {
+        setRebuildBusy(true)
+        try {
+          const res = await store?.nodeAction({ action: 'rebuild', ...payload })
+          const newId = res?.result?.newNodeId
+          if (selectedNodeId === rebuildTarget.node.id && newId) setSelectedNodeId(newId)
+          setRebuildTarget(null)
+          showToast(`已原地重建节点「${rebuildTarget.title}」并保留全部上下游连线`)
+        } finally {
+          setRebuildBusy(false)
+        }
+      },
+    }) : null,
+    showTemplatesModal ? h(WsgTemplatesModal, {
+      store,
+      activeRun,
+      nodeCount: visibleNodes.filter((n) => n.kind !== 'planned-node').length,
+      onApplied: (tpl, result) => {
+        showToast(`已应用模板「${tpl.name}」（创建 ${result?.createdNodeIds?.length || 0} 个节点）`)
+        pendingFitAfterLayoutRef.current = true
+      },
+      onClose: () => setShowTemplatesModal(false),
+    }) : null,
+    reviewModalTab ? h(WsgReviewAndTelemetryModal, {
+      initialTab: reviewModalTab,
+      store,
+      activeRun,
+      onJumpToNode: (nid) => {
+        const target = nodesById.get(nid)
+        if (target) {
+          focusNode(target, { select: true })
+          setInspectorTab('chat')
+        }
+      },
+      onIgnoreAndFinish: async ({ runId, summary }) => {
+        await store?.runAction({ action: 'finish', runId, summary })
+        showToast('✓ 已结案完成当前闭环任务')
+      },
+      onResumeWithOptions: async ({ runId, maxRounds, extraNote }) => {
+        const res = await store?.runAction({ action: 'resume', runId, maxRounds, extraNote })
+        const woke = (res?.result?.resumedTriggered || []).some((t) => t?.status === 'woke')
+        showToast(woke ? '已恢复闭环并唤醒主决策继续' : '已恢复闭环编排')
+      },
+      onClose: () => setReviewModalTab(null),
+    }) : null,
     removeTarget ? h(WsgRemoveNodeModal, {
       node: removeTarget.node,
       title: removeTarget.title,

@@ -232,6 +232,9 @@ window.__ModuleLoader__.load({
       'mcp.hint': 'Every server lists every target below it. A ticked target has this server written into its own native configuration. Servers sharing a name are collapsed; expand one to choose which source definition to use.',
       'tabs.mcp': 'MCP',
       'tabs.orchestration': 'Orchestration & Preferences',
+      'tabs.logs': 'Logs & Diagnostics',
+      'logs.title': 'Runtime Logs & Diagnostics',
+      'logs.hint': 'Inspect ~/.dsh/demiurge/ledger.jsonl by level/module, search errors, or copy a sanitized diagnostic report.',
       'orch.title': 'Orchestration & Preferences',
       'orch.hint': 'Configure Markdown playbooks, optional Obsidian integration, closed-loop defaults, single-session handoff quality, and process safeguards. Changes apply live without restarting DSH.',
       'orch.playbookTitle': 'Markdown Playbooks & Obsidian (Plugin-managed by default)',
@@ -557,6 +560,9 @@ window.__ModuleLoader__.load({
       'mcp.hint': '每个服务器下方列出所有目标；勾选即把该服务器写入对应目标的原生配置。同名服务器默认折叠，展开后选择要使用的来源定义。',
       'tabs.mcp': 'MCP',
       'tabs.orchestration': '编排与偏好',
+      'tabs.logs': '运行日志',
+      'logs.title': '运行日志与诊断',
+      'logs.hint': '直接查看 ~/.dsh/demiurge/ledger.jsonl 账本日志，支持按错误级别与模块筛选、关键词搜索及一键复制脱敏诊断报告。',
       'orch.title': '编排与偏好设置',
       'orch.hint': '统一管理 Markdown 执行手册（默认插件自带、Obsidian 可选）、闭环编排默认策略、单会话切换质量与性能保护阈值；保存即热生效，无需重启 DSH。',
       'orch.playbookTitle': 'Markdown 执行手册与 Obsidian 管理（默认插件自带）',
@@ -4820,14 +4826,15 @@ select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       return h('section', {
         'data-demiurge-settings': tab,
         'data-mcp-active': tab === 'mcp' ? 'true' : 'false',
-        className: `dshdm-section${tab === 'mcp' ? ' dshdm-section--mcp' : ''}`,
+        className: `dshdm-section${tab === 'mcp' || tab === 'logs' ? ' dshdm-section--mcp' : ''}`,
       },
         h('div', { className: 'dshdm-header dshdm-header--sticky' },
-          h('h3', { className: 'dshdm-title' }, t(tab === 'mcp' ? 'mcp.title' : tab === 'orchestration' ? 'orch.title' : 'providers.title')),
+          h('h3', { className: 'dshdm-title' }, t(tab === 'mcp' ? 'mcp.title' : tab === 'orchestration' ? 'orch.title' : tab === 'logs' ? 'logs.title' : 'providers.title')),
           h('div', { className: 'dshdm-tabs', role: 'tablist' },
             tabButton('providers', t('providers.title')),
             tabButton('mcp', t('tabs.mcp')),
-            tabButton('orchestration', t('tabs.orchestration'))),
+            tabButton('orchestration', t('tabs.orchestration')),
+            tabButton('logs', t('tabs.logs'))),
           h('span', { style: { flex: 1 } }),
           (tab === 'providers' || tab === 'orchestration') && status === 'saved' ? h('span', { role: 'status', className: 'dshdm-notice', 'data-tone': 'success' }, t('settings.saved')) : null,
           (tab === 'providers' || tab === 'orchestration') && status === 'error' ? h('span', { role: 'alert', className: 'dshdm-notice', 'data-tone': 'error' }, t('settings.error')) : null,
@@ -4842,16 +4849,164 @@ select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           ? 'mcp.hint'
           : tab === 'orchestration'
             ? 'orch.hint'
-            : 'providers.hint')),
+            : tab === 'logs'
+              ? 'logs.hint'
+              : 'providers.hint')),
         tab === 'mcp'
           ? mcpPane
           : tab === 'orchestration'
             ? orchestrationPane
-            : h('div', { className: 'dshdm-group' },
+            : tab === 'logs'
+              ? h(DemiurgeLogsPane, null)
+              : h('div', { className: 'dshdm-group' },
               providerStrip,
               codex.enabled && nativeEdited ? h('p', { className: 'dshdm-hint', role: 'status' }, t('providers.saveFirst')) : null,
               activeId === nativeId ? codexPane : agentPane,
               activeId ? modelsPane(activeId) : null))
+    }
+
+    function DemiurgeLogsPane() {
+      const [level, setLevel] = useState('all')
+      const [mod, setMod] = useState('all')
+      const [query, setQuery] = useState('')
+      const [data, setData] = useState(null)
+      const [loading, setLoading] = useState(true)
+      const [busy, setBusy] = useState(false)
+      const [expandedId, setExpandedId] = useState(null)
+      const [notice, setNotice] = useState('')
+      const [err, setErr] = useState('')
+
+      const MODS = [
+        ['all', '全部模块'],
+        ['orchestrator', '画布编排'],
+        ['mcp', 'MCP 工具'],
+        ['agent', '智能体路由'],
+        ['host', '宿主监控'],
+        ['client', '前端异常'],
+        ['system', '系统'],
+      ]
+      const modMap = Object.fromEntries(MODS)
+
+      const load = async (opts = {}) => {
+        setLoading(true); setErr('')
+        try {
+          const qs = new URLSearchParams({
+            limit: '200',
+            level: opts.level ?? level,
+            module: opts.mod ?? mod,
+            q: opts.query ?? query,
+          })
+          const res = await fetch(`/api/demiurge/logs?${qs.toString()}`, { cache: 'no-store', credentials: 'same-origin' })
+          const json = await res.json().catch(() => ({}))
+          if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`)
+          setData(json)
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setLoading(false)
+        }
+      }
+
+      useEffect(() => { void load() }, [level, mod])
+
+      const postAction = async (action) => {
+        setBusy(true); setErr(''); setNotice('')
+        try {
+          const res = await fetch('/api/demiurge/logs', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ action }),
+          })
+          const json = await res.json().catch(() => ({}))
+          if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`)
+          if (action === 'export') {
+            if (navigator?.clipboard?.writeText) {
+              await navigator.clipboard.writeText(json.report || '')
+              setNotice('✓ 已复制脱敏诊断报告到剪贴板')
+            } else {
+              setNotice('已生成诊断报告')
+            }
+          } else if (action === 'open-dir') {
+            setNotice(`已打开目录：${json.dir || ''}`)
+          } else if (action === 'clear') {
+            setData(json)
+            setNotice('已清空历史日志')
+          }
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const counts = data?.counts || { total: 0, error: 0, warn: 0, info: 0 }
+      const entries = Array.isArray(data?.entries) ? data.entries : []
+      const fmtSize = (n) => {
+        const v = Number(n) || 0
+        if (v >= 1024 * 1024) return `${(v / (1024 * 1024)).toFixed(2)} MB`
+        if (v >= 1024) return `${(v / 1024).toFixed(1)} KB`
+        return `${v} B`
+      }
+
+      return h('div', { className: 'dshdm-card', style: { padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' } },
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+          h('div', { className: 'dshdm-tabs' },
+            [['all', `全部 ${counts.total}`], ['error', `错误 ${counts.error}`], ['warn', `警告 ${counts.warn}`], ['info', `信息 ${counts.info}`]].map(([k, lbl]) => h('button', {
+              key: k,
+              type: 'button',
+              className: 'dshdm-tab',
+              'aria-selected': level === k ? 'true' : 'false',
+              onClick: () => setLevel(k),
+            }, lbl)),
+          ),
+          h('select', { className: 'dshdm-input', style: { width: 'auto', height: '28px', padding: '0 8px' }, value: mod, onChange: (e) => setMod(e.target.value) },
+            MODS.map(([k, lbl]) => h('option', { key: k, value: k }, lbl)),
+          ),
+          h('input', {
+            className: 'dshdm-input',
+            style: { flex: 1, minWidth: '160px', height: '28px' },
+            placeholder: '搜索关键词后回车…',
+            value: query,
+            onChange: (e) => setQuery(e.target.value),
+            onKeyDown: (e) => { if (e.key === 'Enter') void load({ query: e.currentTarget.value }) },
+          }),
+          button(loading ? '刷新中…' : '刷新', 'ghost', { disabled: loading || busy, onClick: () => load() }),
+          button('复制脱敏诊断', 'primary', { disabled: busy, onClick: () => postAction('export') }),
+          button('打开日志目录', 'ghost', { disabled: busy, onClick: () => postAction('open-dir') }),
+          button('清空', 'ghost', { disabled: busy, onClick: () => postAction('clear') }),
+        ),
+        data?.filePath ? h('div', { style: { fontSize: '11.5px', opacity: 0.7 } }, `文件：${data.filePath}（${fmtSize(data.fileSizeBytes)}）`) : null,
+        notice ? h('div', { className: 'dshdm-notice', 'data-tone': 'success' }, notice) : null,
+        err ? h('div', { className: 'dshdm-notice', 'data-tone': 'error' }, err) : null,
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: '5px', maxHeight: '520px', overflowY: 'auto' } },
+          entries.length === 0
+            ? h('div', { style: { padding: '24px 0', textAlign: 'center', fontSize: '12px', opacity: 0.65 } }, loading ? '正在读取日志…' : '暂无符合条件的日志记录')
+            : entries.map((item) => {
+              const isOpen = expandedId === item.id
+              const tStr = item.at ? item.at.replace('T', ' ').slice(5, 19) : '-'
+              const borderCol = item.level === 'error' ? 'rgba(220,38,38,.42)' : (item.level === 'warn' ? 'rgba(217,119,6,.36)' : 'var(--dsw-alias-border-l4)')
+              const bgCol = item.level === 'error' ? 'rgba(239,68,68,.05)' : (item.level === 'warn' ? 'rgba(245,158,11,.05)' : 'var(--dsw-alias-bg-layer-1)')
+              return h('div', {
+                key: item.id,
+                style: { padding: '7px 10px', borderRadius: '8px', border: `1px solid ${borderCol}`, background: bgCol, cursor: 'pointer', fontSize: '12px' },
+                onClick: () => setExpandedId(isOpen ? null : item.id),
+              },
+                h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 } },
+                  h('span', { style: { fontFamily: 'monospace', fontSize: '11px', opacity: 0.65, flexShrink: 0 } }, tStr),
+                  h('span', { style: { fontSize: '10.5px', fontWeight: 600, padding: '1px 6px', borderRadius: '999px', background: item.level === 'error' ? 'rgba(239,68,68,.15)' : (item.level === 'warn' ? 'rgba(245,158,11,.16)' : 'rgba(148,163,184,.16)'), color: item.level === 'error' ? '#b91c1c' : (item.level === 'warn' ? '#b45309' : 'inherit'), flexShrink: 0 } }, item.level.toUpperCase()),
+                  h('span', { style: { fontSize: '10.5px', padding: '1px 6px', borderRadius: '999px', background: 'rgba(148,163,184,.14)', flexShrink: 0 } }, modMap[item.module] || item.module),
+                  h('span', { style: { fontFamily: 'monospace', fontWeight: 600, fontSize: '11.5px', flexShrink: 0 } }, item.kind),
+                  h('span', { style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: 0.88 }, title: item.summary }, item.summary),
+                ),
+                isOpen ? h('pre', {
+                  style: { margin: '6px 0 0', padding: '8px 10px', borderRadius: '6px', background: 'var(--dsw-alias-interactive-bg-hover)', fontFamily: 'monospace', fontSize: '11px', lineHeight: 1.45, overflowX: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' },
+                  onClick: (e) => e.stopPropagation(),
+                }, JSON.stringify(item.raw, null, 2)) : null,
+              )
+            }),
+        ),
+      )
     }
 
     // Settings-panel row icon: one route forking into two providers.

@@ -166,9 +166,11 @@
           priority: 50,
           locale: NS,
         }, ToolActivityCard))
-        safeInject('conversation.session.header.actions.subagent.footer', () => ctx.slots.register({
-          name: 'conversation.session.header.actions.subagent.footer',
+        safeInject('conversation.session.panel.section', () => ctx.slots.register({
+          name: 'conversation.session.panel.section',
           id: 'demiurge-subagents',
+          label: () => tBound()('subagents.heading'),
+          order: 250,
           locale: NS,
         }, SubagentPanel))
 

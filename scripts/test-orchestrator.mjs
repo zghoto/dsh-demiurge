@@ -11,7 +11,9 @@ import assert from 'node:assert/strict'
 import { WorkspaceGraphStore, sessionNodeId, wouldCreateEdgeCycle } from '../lib/workspace-graph/store.mjs'
 import { WorkspaceCatalog } from '../lib/workspace-graph/catalog.mjs'
 import { WorkspaceGraphBridge } from '../lib/workspace-graph/bridge.mjs'
-import { WorkspaceOrchestrator, buildHandoffInstruction, detectMissingDependencies } from '../lib/workspace-graph/orchestrator.mjs'
+import { WorkspaceOrchestrator, buildHandoffInstruction, detectMissingDependencies, summarizeRunReviews } from '../lib/workspace-graph/orchestrator.mjs'
+import { summarizeUsageFromEvents } from '../lib/workspace-graph/catalog.mjs'
+import { WorkspaceTemplateStore, extractTemplateFromGraph } from '../lib/workspace-graph/templates.mjs'
 
 const delivered = []
 let seq = 0
@@ -988,6 +990,137 @@ assert.equal(finished.status, 'completed')
   assert.equal(runU.status, 'completed')
   assert.equal(runU.finalSummary, '全部验收通过，项目完成')
   assert.equal(stU.getPendingTopologyEvents(wsId, runU.lastSeenTopologySeq).length, 0, 'finishRun must acknowledge topology cursor')
+}
+
+// ── New 5 Features: Review summary, set-max-rounds/extraNote, rebuildNode, templates, usage telemetry ──
+{
+  const wsId = 'ws-five'
+  let fSeq = 0
+  const fDelivered = []
+  const fCtx = {
+    workspaceRegistry: {
+      list: () => [{ id: wsId, path: '/tmp', title: 'FiveFeat', sessionIds: ['lead-f'] }],
+      get: (id) => ({ id, path: '/tmp', title: 'FiveFeat', sessionIds: ['lead-f'] }),
+      archivedSessionIds: [],
+      pinnedSessionIds: [],
+    },
+    sessionQuery: {
+      listSessions: async () => [{ header: { id: 'lead-f', cwd: '/tmp', title: '主决策', updatedAt: 10 }, live: true, persisted: true }],
+      readSurface: async (sid) => ({ session: { id: sid }, events: [] }),
+    },
+    sessionController: {
+      create: async () => ({ sessionId: `sf-${++fSeq}` }),
+      selectModel: async () => {},
+      resolveAgent: async (sessionId) => ({
+        agent: {
+          status: 'idle',
+          inject: async (m) => { fDelivered.push({ sessionId, text: m.content[0].text }) },
+          followup: async (m) => { fDelivered.push({ sessionId, text: m.content[0].text }) },
+          steer: async () => {},
+        },
+      }),
+    },
+  }
+  const stF = new WorkspaceGraphStore({ dir: null })
+  stF.syncLocalSessions(wsId, { title: 'FiveFeat', path: '/tmp' }, [
+    { sessionId: 'lead-f', title: '主决策', provider: 'dsh', updatedAt: 10 },
+  ])
+  const catF = new WorkspaceCatalog({ ctx: fCtx })
+  const brF = new WorkspaceGraphBridge({ ctx: fCtx, catalog: catF, store: stF })
+  const oF = new WorkspaceOrchestrator({
+    store: stF,
+    catalog: catF,
+    bridge: brF,
+    liveCfg: () => ({ defaultAutomationMode: 'full_auto', autoGeneratePlaybook: false }),
+  })
+  const runF = oF.startRun(wsId, { leadNodeId: 'lead-f', goal: '测试五项新功能', automationMode: 'full_auto', maxRounds: 1 })
+  await oF.proposePlan(wsId, {
+    proposedByNodeId: 'lead-f',
+    workers: [{ tempId: 'E', taskId: 'E', title: '内核 E', role: 'implementer', prompt: 'build E' }],
+    reviewer: { title: '审查 R', criteria: 'check' },
+  })
+  const gF = stF.getOrCreate(wsId)
+  const eId = Object.values(gF.nodes).find((n) => n.currentTaskId === 'E').id
+  const rId = Object.values(gF.nodes).find((n) => n.role === 'reviewer').id
+  const origPos = { x: gF.nodes[eId].x, y: gF.nodes[eId].y }
+
+  // 1) Review summary + circuit breaker pause + resume with maxRounds=0 & extraNote
+  await oF.submitHandoff(wsId, { nodeId: eId, status: 'done', summary: 'E done' })
+  await oF.submitHandoff(wsId, {
+    nodeId: rId,
+    status: 'done',
+    verdict: 'request_changes',
+    summary: '发现 1 个阻断和 1 个警告',
+    issues: [
+      { targetNodeId: eId, severity: 'blocker', detail: '缺少开引号' },
+      { targetNodeId: eId, severity: 'warn', detail: '文档措辞可优化' },
+    ],
+  })
+  assert.equal(runF.status, 'paused')
+  const revSummary = summarizeRunReviews(gF, runF)
+  assert.equal(revSummary.blockerCount, 1)
+  assert.equal(revSummary.warnCount, 1)
+  assert.equal(revSummary.issues[0].targetNodeId, eId)
+
+  // Resume switching to unlimited rounds (0) with user extraNote
+  fDelivered.length = 0
+  oF.controlRun(wsId, 'resume', { runId: runF.id, maxRounds: 0, extraNote: '只修阻断项，忽略文档警告' })
+  assert.equal(runF.maxRounds, 0)
+  await oF.resumePendingFlow(wsId, { runId: runF.id })
+  const leadMsg = fDelivered.find((m) => m.sessionId === 'lead-f')
+  assert.ok(leadMsg && /只修阻断项，忽略文档警告/.test(leadMsg.text), 'resume extraNote must be injected into lead feedback')
+  assert.equal(runF.pendingResumeNote, null, 'pendingResumeNote must be consumed once delivered')
+
+  // Live set-max-rounds while active
+  oF.controlRun(wsId, 'set-max-rounds', { runId: runF.id, maxRounds: 8 })
+  assert.equal(runF.maxRounds, 8)
+
+  // 2) In-place rebuildNode preserves position, taskId, incoming & outgoing edges and updates runTracker
+  const rb = await oF.rebuildNode(wsId, { nodeId: eId, model: 'deepseek-v4-pro', archiveOld: false, startNow: false })
+  assert.ok(rb.newNodeId && rb.newNodeId !== eId)
+  assert.equal(gF.nodes[eId], undefined, 'old node must be removed after rebuild')
+  const rebuilt = gF.nodes[rb.newNodeId]
+  assert.equal(rebuilt.x, origPos.x)
+  assert.equal(rebuilt.y, origPos.y)
+  assert.equal(rebuilt.currentTaskId, 'E')
+  assert.ok(gF.edges[`${sessionNodeId('lead-f')}->${rb.newNodeId}`], 'incoming edge from lead must be preserved')
+  assert.ok(gF.edges[`${rb.newNodeId}->${rId}`], 'outgoing edge to reviewer must be preserved')
+  assert.ok(runF.roundTracker.expectedWorkerIds.includes(rb.newNodeId), 'runTracker must point to rebuilt node')
+
+  // 3) Ignore-warn custom summary finish
+  oF.controlRun(wsId, 'finish', { runId: runF.id, summary: '忽略次要警告并直接结案' })
+  assert.equal(runF.status, 'completed')
+  assert.equal(runF.finalSummary, '忽略次要警告并直接结案')
+
+  // 4) Topology Template extract, persist, list, apply & delete
+  const extracted = extractTemplateFromGraph(gF, { name: '科学计算器模板', description: '决策+内核+审查', runId: runF.id, onlyActiveGroup: true })
+  assert.equal(extracted.nodes.length, 3)
+  assert.ok(extracted.edges.length >= 2)
+  const tplStore = new WorkspaceTemplateStore({ filePath: null })
+  const savedTpl = tplStore.save(extracted)
+  assert.equal(tplStore.list().length, 1)
+  const appliedTpl = await oF.applyTemplate(wsId, savedTpl, { goal: '新项目目标', startClosedLoop: true })
+  assert.equal(appliedTpl.createdNodeIds.length, 3)
+  assert.ok(appliedTpl.leadNodeId && appliedTpl.run)
+  assert.equal(tplStore.delete(savedTpl.id), true)
+  assert.equal(tplStore.list().length, 0)
+
+  // 5) Real token usage & cache hit rate telemetry aggregation
+  const tel = summarizeUsageFromEvents([
+    { type: 'turn/start', ts: 1000 },
+    { type: 'assistant/message', ts: 3500, data: { message: { usage: { input: 200, output: 100, cacheRead: 800, totalTokens: 1100 } } } },
+    { type: 'turn/end', ts: 4000 },
+    { type: 'turn/start', ts: 5000 },
+    { type: 'assistant/message', ts: 6500, data: { usage: { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 900 } } },
+    { type: 'turn/end', ts: 7000 },
+  ])
+  assert.equal(tel.turnCount, 2)
+  assert.equal(tel.durationMs, 5000)
+  assert.equal(tel.inputTokens, 300)
+  assert.equal(tel.outputTokens, 150)
+  assert.equal(tel.cacheReadTokens, 1700)
+  assert.equal(tel.totalTokens, 2150)
+  assert.equal(tel.cacheHitRate, 85)
 }
 
 // ── T8: Provider-aware concise handoff instruction ──

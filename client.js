@@ -232,6 +232,9 @@ window.__ModuleLoader__.load({
       'mcp.hint': 'Every server lists every target below it. A ticked target has this server written into its own native configuration. Servers sharing a name are collapsed; expand one to choose which source definition to use.',
       'tabs.mcp': 'MCP',
       'tabs.orchestration': 'Orchestration & Preferences',
+      'tabs.logs': 'Logs & Diagnostics',
+      'logs.title': 'Runtime Logs & Diagnostics',
+      'logs.hint': 'Inspect ~/.dsh/demiurge/ledger.jsonl by level/module, search errors, or copy a sanitized diagnostic report.',
       'orch.title': 'Orchestration & Preferences',
       'orch.hint': 'Configure Markdown playbooks, optional Obsidian integration, closed-loop defaults, single-session handoff quality, and process safeguards. Changes apply live without restarting DSH.',
       'orch.playbookTitle': 'Markdown Playbooks & Obsidian (Plugin-managed by default)',
@@ -557,6 +560,9 @@ window.__ModuleLoader__.load({
       'mcp.hint': '每个服务器下方列出所有目标；勾选即把该服务器写入对应目标的原生配置。同名服务器默认折叠，展开后选择要使用的来源定义。',
       'tabs.mcp': 'MCP',
       'tabs.orchestration': '编排与偏好',
+      'tabs.logs': '运行日志',
+      'logs.title': '运行日志与诊断',
+      'logs.hint': '直接查看 ~/.dsh/demiurge/ledger.jsonl 账本日志，支持按错误级别与模块筛选、关键词搜索及一键复制脱敏诊断报告。',
       'orch.title': '编排与偏好设置',
       'orch.hint': '统一管理 Markdown 执行手册（默认插件自带、Obsidian 可选）、闭环编排默认策略、单会话切换质量与性能保护阈值；保存即热生效，无需重启 DSH。',
       'orch.playbookTitle': 'Markdown 执行手册与 Obsidian 管理（默认插件自带）',
@@ -4820,14 +4826,15 @@ select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       return h('section', {
         'data-demiurge-settings': tab,
         'data-mcp-active': tab === 'mcp' ? 'true' : 'false',
-        className: `dshdm-section${tab === 'mcp' ? ' dshdm-section--mcp' : ''}`,
+        className: `dshdm-section${tab === 'mcp' || tab === 'logs' ? ' dshdm-section--mcp' : ''}`,
       },
         h('div', { className: 'dshdm-header dshdm-header--sticky' },
-          h('h3', { className: 'dshdm-title' }, t(tab === 'mcp' ? 'mcp.title' : tab === 'orchestration' ? 'orch.title' : 'providers.title')),
+          h('h3', { className: 'dshdm-title' }, t(tab === 'mcp' ? 'mcp.title' : tab === 'orchestration' ? 'orch.title' : tab === 'logs' ? 'logs.title' : 'providers.title')),
           h('div', { className: 'dshdm-tabs', role: 'tablist' },
             tabButton('providers', t('providers.title')),
             tabButton('mcp', t('tabs.mcp')),
-            tabButton('orchestration', t('tabs.orchestration'))),
+            tabButton('orchestration', t('tabs.orchestration')),
+            tabButton('logs', t('tabs.logs'))),
           h('span', { style: { flex: 1 } }),
           (tab === 'providers' || tab === 'orchestration') && status === 'saved' ? h('span', { role: 'status', className: 'dshdm-notice', 'data-tone': 'success' }, t('settings.saved')) : null,
           (tab === 'providers' || tab === 'orchestration') && status === 'error' ? h('span', { role: 'alert', className: 'dshdm-notice', 'data-tone': 'error' }, t('settings.error')) : null,
@@ -4842,16 +4849,164 @@ select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           ? 'mcp.hint'
           : tab === 'orchestration'
             ? 'orch.hint'
-            : 'providers.hint')),
+            : tab === 'logs'
+              ? 'logs.hint'
+              : 'providers.hint')),
         tab === 'mcp'
           ? mcpPane
           : tab === 'orchestration'
             ? orchestrationPane
-            : h('div', { className: 'dshdm-group' },
+            : tab === 'logs'
+              ? h(DemiurgeLogsPane, null)
+              : h('div', { className: 'dshdm-group' },
               providerStrip,
               codex.enabled && nativeEdited ? h('p', { className: 'dshdm-hint', role: 'status' }, t('providers.saveFirst')) : null,
               activeId === nativeId ? codexPane : agentPane,
               activeId ? modelsPane(activeId) : null))
+    }
+
+    function DemiurgeLogsPane() {
+      const [level, setLevel] = useState('all')
+      const [mod, setMod] = useState('all')
+      const [query, setQuery] = useState('')
+      const [data, setData] = useState(null)
+      const [loading, setLoading] = useState(true)
+      const [busy, setBusy] = useState(false)
+      const [expandedId, setExpandedId] = useState(null)
+      const [notice, setNotice] = useState('')
+      const [err, setErr] = useState('')
+
+      const MODS = [
+        ['all', '全部模块'],
+        ['orchestrator', '画布编排'],
+        ['mcp', 'MCP 工具'],
+        ['agent', '智能体路由'],
+        ['host', '宿主监控'],
+        ['client', '前端异常'],
+        ['system', '系统'],
+      ]
+      const modMap = Object.fromEntries(MODS)
+
+      const load = async (opts = {}) => {
+        setLoading(true); setErr('')
+        try {
+          const qs = new URLSearchParams({
+            limit: '200',
+            level: opts.level ?? level,
+            module: opts.mod ?? mod,
+            q: opts.query ?? query,
+          })
+          const res = await fetch(`/api/demiurge/logs?${qs.toString()}`, { cache: 'no-store', credentials: 'same-origin' })
+          const json = await res.json().catch(() => ({}))
+          if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`)
+          setData(json)
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setLoading(false)
+        }
+      }
+
+      useEffect(() => { void load() }, [level, mod])
+
+      const postAction = async (action) => {
+        setBusy(true); setErr(''); setNotice('')
+        try {
+          const res = await fetch('/api/demiurge/logs', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ action }),
+          })
+          const json = await res.json().catch(() => ({}))
+          if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`)
+          if (action === 'export') {
+            if (navigator?.clipboard?.writeText) {
+              await navigator.clipboard.writeText(json.report || '')
+              setNotice('✓ 已复制脱敏诊断报告到剪贴板')
+            } else {
+              setNotice('已生成诊断报告')
+            }
+          } else if (action === 'open-dir') {
+            setNotice(`已打开目录：${json.dir || ''}`)
+          } else if (action === 'clear') {
+            setData(json)
+            setNotice('已清空历史日志')
+          }
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const counts = data?.counts || { total: 0, error: 0, warn: 0, info: 0 }
+      const entries = Array.isArray(data?.entries) ? data.entries : []
+      const fmtSize = (n) => {
+        const v = Number(n) || 0
+        if (v >= 1024 * 1024) return `${(v / (1024 * 1024)).toFixed(2)} MB`
+        if (v >= 1024) return `${(v / 1024).toFixed(1)} KB`
+        return `${v} B`
+      }
+
+      return h('div', { className: 'dshdm-card', style: { padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' } },
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+          h('div', { className: 'dshdm-tabs' },
+            [['all', `全部 ${counts.total}`], ['error', `错误 ${counts.error}`], ['warn', `警告 ${counts.warn}`], ['info', `信息 ${counts.info}`]].map(([k, lbl]) => h('button', {
+              key: k,
+              type: 'button',
+              className: 'dshdm-tab',
+              'aria-selected': level === k ? 'true' : 'false',
+              onClick: () => setLevel(k),
+            }, lbl)),
+          ),
+          h('select', { className: 'dshdm-input', style: { width: 'auto', height: '28px', padding: '0 8px' }, value: mod, onChange: (e) => setMod(e.target.value) },
+            MODS.map(([k, lbl]) => h('option', { key: k, value: k }, lbl)),
+          ),
+          h('input', {
+            className: 'dshdm-input',
+            style: { flex: 1, minWidth: '160px', height: '28px' },
+            placeholder: '搜索关键词后回车…',
+            value: query,
+            onChange: (e) => setQuery(e.target.value),
+            onKeyDown: (e) => { if (e.key === 'Enter') void load({ query: e.currentTarget.value }) },
+          }),
+          button(loading ? '刷新中…' : '刷新', 'ghost', { disabled: loading || busy, onClick: () => load() }),
+          button('复制脱敏诊断', 'primary', { disabled: busy, onClick: () => postAction('export') }),
+          button('打开日志目录', 'ghost', { disabled: busy, onClick: () => postAction('open-dir') }),
+          button('清空', 'ghost', { disabled: busy, onClick: () => postAction('clear') }),
+        ),
+        data?.filePath ? h('div', { style: { fontSize: '11.5px', opacity: 0.7 } }, `文件：${data.filePath}（${fmtSize(data.fileSizeBytes)}）`) : null,
+        notice ? h('div', { className: 'dshdm-notice', 'data-tone': 'success' }, notice) : null,
+        err ? h('div', { className: 'dshdm-notice', 'data-tone': 'error' }, err) : null,
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: '5px', maxHeight: '520px', overflowY: 'auto' } },
+          entries.length === 0
+            ? h('div', { style: { padding: '24px 0', textAlign: 'center', fontSize: '12px', opacity: 0.65 } }, loading ? '正在读取日志…' : '暂无符合条件的日志记录')
+            : entries.map((item) => {
+              const isOpen = expandedId === item.id
+              const tStr = item.at ? item.at.replace('T', ' ').slice(5, 19) : '-'
+              const borderCol = item.level === 'error' ? 'rgba(220,38,38,.42)' : (item.level === 'warn' ? 'rgba(217,119,6,.36)' : 'var(--dsw-alias-border-l4)')
+              const bgCol = item.level === 'error' ? 'rgba(239,68,68,.05)' : (item.level === 'warn' ? 'rgba(245,158,11,.05)' : 'var(--dsw-alias-bg-layer-1)')
+              return h('div', {
+                key: item.id,
+                style: { padding: '7px 10px', borderRadius: '8px', border: `1px solid ${borderCol}`, background: bgCol, cursor: 'pointer', fontSize: '12px' },
+                onClick: () => setExpandedId(isOpen ? null : item.id),
+              },
+                h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 } },
+                  h('span', { style: { fontFamily: 'monospace', fontSize: '11px', opacity: 0.65, flexShrink: 0 } }, tStr),
+                  h('span', { style: { fontSize: '10.5px', fontWeight: 600, padding: '1px 6px', borderRadius: '999px', background: item.level === 'error' ? 'rgba(239,68,68,.15)' : (item.level === 'warn' ? 'rgba(245,158,11,.16)' : 'rgba(148,163,184,.16)'), color: item.level === 'error' ? '#b91c1c' : (item.level === 'warn' ? '#b45309' : 'inherit'), flexShrink: 0 } }, item.level.toUpperCase()),
+                  h('span', { style: { fontSize: '10.5px', padding: '1px 6px', borderRadius: '999px', background: 'rgba(148,163,184,.14)', flexShrink: 0 } }, modMap[item.module] || item.module),
+                  h('span', { style: { fontFamily: 'monospace', fontWeight: 600, fontSize: '11.5px', flexShrink: 0 } }, item.kind),
+                  h('span', { style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: 0.88 }, title: item.summary }, item.summary),
+                ),
+                isOpen ? h('pre', {
+                  style: { margin: '6px 0 0', padding: '8px 10px', borderRadius: '6px', background: 'var(--dsw-alias-interactive-bg-hover)', fontFamily: 'monospace', fontSize: '11px', lineHeight: 1.45, overflowX: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' },
+                  onClick: (e) => e.stopPropagation(),
+                }, JSON.stringify(item.raw, null, 2)) : null,
+              )
+            }),
+        ),
+      )
     }
 
     // Settings-panel row icon: one route forking into two providers.
@@ -5206,6 +5361,193 @@ select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    .dshwg-pill[data-tone="err"] {
+      color: #b91c1c;
+      background: rgba(239,68,68,.14);
+      border-color: rgba(220,38,38,.36);
+    }
+    .dshwg-tpl-section {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.06));
+      border: 1px solid var(--dsw-alias-line-primary, rgba(127,127,127,.18));
+    }
+    .dshwg-tpl-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 290px;
+      overflow-y: auto;
+    }
+    .dshwg-tpl-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 9px;
+      background: var(--dsw-alias-bg-layer-1, #fff);
+      border: 1px solid var(--dsw-alias-line-primary, rgba(127,127,127,.2));
+    }
+    .dshwg-review-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .dshwg-review-summary {
+      padding: 9px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.55;
+      background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.06));
+      border: 1px solid var(--dsw-alias-line-primary, rgba(127,127,127,.18));
+    }
+    .dshwg-issue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .dshwg-issue-card {
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--dsw-alias-line-primary, rgba(127,127,127,.2));
+      background: var(--dsw-alias-bg-layer-1, #fff);
+    }
+    .dshwg-issue-card[data-sev="blocker"] {
+      border-color: rgba(220,38,38,.42);
+      background: rgba(239,68,68,.04);
+    }
+    .dshwg-issue-card[data-sev="warn"] {
+      border-color: rgba(217,119,6,.36);
+      background: rgba(245,158,11,.04);
+    }
+    .dshwg-issue-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+    .dshwg-issue-detail {
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .dshwg-tel-summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .dshwg-tel-stat {
+      padding: 9px 10px;
+      border-radius: 9px;
+      background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.06));
+      border: 1px solid var(--dsw-alias-line-primary, rgba(127,127,127,.16));
+    }
+    .dshwg-tel-label {
+      font-size: 11px;
+      opacity: 0.7;
+    }
+    .dshwg-tel-val {
+      margin-top: 3px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .dshwg-tel-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .dshwg-tel-row {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--dsw-alias-line-primary, rgba(127,127,127,.18));
+      cursor: pointer;
+    }
+    .dshwg-tel-row:hover {
+      border-color: var(--dsw-alias-brand-primary, #2563eb);
+    }
+    .dshwg-tel-row-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+    .dshwg-tel-bar-track {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.16));
+      overflow: hidden;
+    }
+    .dshwg-tel-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3b82f6, #6366f1);
+    }
+    .dshwg-log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 460px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .dshwg-log-row {
+      padding: 6px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--dsw-alias-line-primary, rgba(127,127,127,.18));
+      background: var(--dsw-alias-bg-layer-1, #fff);
+      cursor: pointer;
+      font-size: 11.5px;
+    }
+    .dshwg-log-row[data-level="error"] {
+      border-color: rgba(220,38,38,.42);
+      background: rgba(239,68,68,.05);
+    }
+    .dshwg-log-row[data-level="warn"] {
+      border-color: rgba(217,119,6,.36);
+      background: rgba(245,158,11,.05);
+    }
+    .dshwg-log-row-main {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .dshwg-log-time {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10.5px;
+      opacity: 0.65;
+      flex-shrink: 0;
+    }
+    .dshwg-log-kind {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .dshwg-log-summary {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      opacity: 0.88;
+    }
+    .dshwg-log-json {
+      margin: 6px 0 0;
+      padding: 7px 9px;
+      border-radius: 6px;
+      background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08));
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10.5px;
+      line-height: 1.45;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
     }
     .dshwg-node[data-flash="true"] {
       border-color: var(--dsw-alias-brand-primary, #4d6bfe);
@@ -6573,6 +6915,22 @@ select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           return data
         },
         memoryAction: (payload) => post('/api/demiurge/ws-graph/memory', payload),
+        fetchTelemetry: async ({ runId = null, force = false } = {}) => {
+          const qs = new URLSearchParams({ workspaceId: key })
+          if (runId) qs.set('runId', String(runId))
+          if (force) qs.set('force', '1')
+          const res = await fetch(`/api/demiurge/ws-graph/telemetry?${qs.toString()}`, { cache: 'no-store', credentials: 'same-origin' })
+          const data = await res.json().catch(() => ({}))
+          if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`)
+          return data
+        },
+        listTemplates: async () => {
+          const res = await fetch('/api/demiurge/ws-graph/templates', { cache: 'no-store', credentials: 'same-origin' })
+          const data = await res.json().catch(() => ({}))
+          if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`)
+          return data
+        },
+        templateAction: (payload) => post('/api/demiurge/ws-graph/templates', payload),
       }
 
       wsgStores.set(key, store)
@@ -8912,6 +9270,680 @@ select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       )
     }
 
+    function wsgFmtDuration(ms) {
+      const s = Math.max(0, Math.round((Number(ms) || 0) / 1000))
+      if (s < 60) return `${s}秒`
+      const m = Math.floor(s / 60)
+      const rem = s % 60
+      if (m < 60) return rem > 0 ? `${m}分${rem}秒` : `${m}分`
+      const hr = Math.floor(m / 60)
+      const rm = m % 60
+      return rm > 0 ? `${hr}小时${rm}分` : `${hr}小时`
+    }
+
+    function wsgFmtTokens(n) {
+      const v = Number(n) || 0
+      if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(2)}M`
+      if (v >= 1_000) return `${(v / 1_000).toFixed(1)}K`
+      return String(v)
+    }
+
+    function WsgRebuildNodeModal({
+      node,
+      title,
+      agentCatalog,
+      busy = false,
+      onConfirm,
+      onClose,
+    }) {
+      const [provider, setProvider] = useState(node?.route?.providerId || node?.provider || 'dsh')
+      const [model, setModel] = useState(node?.route?.model || node?.model || '')
+      const [reasoningEffort, setReasoningEffort] = useState(node?.route?.reasoningEffort || '')
+      const [prompt, setPrompt] = useState('')
+      const [startNow, setStartNow] = useState(false)
+      const [archiveOld, setArchiveOld] = useState(true)
+      const [err, setErr] = useState('')
+
+      const handleSubmit = async () => {
+        setErr('')
+        try {
+          await onConfirm({
+            nodeId: node.id,
+            provider: provider || 'dsh',
+            model: model || null,
+            reasoningEffort: reasoningEffort || null,
+            prompt: prompt.trim(),
+            startNow,
+            archiveOld,
+          })
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        }
+      }
+
+      return h('div', { className: 'dshwg-modal-mask', onClick: busy ? undefined : onClose },
+        h('div', { className: 'dshwg-modal', style: { width: '500px' }, onClick: (e) => e.stopPropagation() },
+          h('div', { className: 'dshwg-modal-head' },
+            h('h3', null, '原地重建节点会话'),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', disabled: busy, onClick: onClose }, '关闭'),
+          ),
+          h('div', { style: { fontSize: '12px', lineHeight: 1.55, color: 'var(--dsw-alias-label-secondary, #475569)' } },
+            '将为「', h('b', { style: { color: 'var(--dsw-alias-label-primary, inherit)' } }, title || node?.title || node?.id),
+            '」创建一个全新干净的会话，完整保留原卡片位置、角色、任务编号、手册路径与全部上下游连线（适用于会话损坏或换模型重跑）。',
+          ),
+          h(WsgAgentModelSelect, {
+            catalog: agentCatalog,
+            provider,
+            model,
+            reasoningEffort,
+            layout: 'labeled',
+            disabled: busy,
+            onChange: (next) => {
+              setProvider(next.provider)
+              setModel(next.model)
+              setReasoningEffort(next.reasoningEffort || '')
+            },
+          }),
+          h('div', { className: 'dshwg-field' },
+            h('label', null, '重启指令（可选；留空则复用原任务手册/指令）'),
+            h('textarea', {
+              className: 'dshwg-textarea',
+              style: { minHeight: '76px' },
+              placeholder: '例如：请根据原手册从头实现，重点注意……',
+              value: prompt,
+              disabled: busy,
+              onChange: (e) => { setPrompt(e.target.value); if (e.target.value.trim()) setStartNow(true) },
+            }),
+          ),
+          h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px' } },
+            h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' } },
+              h('input', { type: 'checkbox', checked: startNow, disabled: busy, onChange: (e) => setStartNow(e.target.checked) }),
+              '重建后立即发送任务指令启动执行（不勾选则仅建好空会话等待唤醒）',
+            ),
+            h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' } },
+              h('input', { type: 'checkbox', checked: archiveOld, disabled: busy, onChange: (e) => setArchiveOld(e.target.checked) }),
+              '同时归档原旧会话（可在 DSH「已归档」中找回）',
+            ),
+          ),
+          err ? h('div', { style: { color: '#dc2626', fontSize: '12px' } }, err) : null,
+          h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px' } },
+            h('button', { type: 'button', className: 'dshwg-btn', disabled: busy, onClick: onClose }, '取消'),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-variant': 'primary', disabled: busy, onClick: handleSubmit }, busy ? '重建中…' : '确认重建'),
+          ),
+        ),
+      )
+    }
+
+    function WsgTemplatesModal({
+      store,
+      activeRun,
+      nodeCount = 0,
+      onApplied,
+      onClose,
+    }) {
+      const [templates, setTemplates] = useState([])
+      const [loading, setLoading] = useState(true)
+      const [busy, setBusy] = useState(false)
+      const [err, setErr] = useState('')
+      const [tplName, setTplName] = useState('')
+      const [tplDesc, setTplDesc] = useState('')
+      const [onlyActiveGroup, setOnlyActiveGroup] = useState(Boolean(activeRun?.groupId))
+      const [applyGoal, setApplyGoal] = useState('')
+      const [applyStartLoop, setApplyStartLoop] = useState(true)
+
+      const loadList = async () => {
+        setLoading(true)
+        setErr('')
+        try {
+          const res = await store?.listTemplates?.()
+          setTemplates(Array.isArray(res?.templates) ? res.templates : [])
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setLoading(false)
+        }
+      }
+
+      useEffect(() => { void loadList() }, [])
+
+      const handleSaveCurrent = async () => {
+        const clean = tplName.trim()
+        if (!clean) { setErr('请先填写模板名称'); return }
+        setBusy(true); setErr('')
+        try {
+          const res = await store.templateAction({
+            action: 'save-from-canvas',
+            name: clean,
+            description: tplDesc.trim(),
+            runId: activeRun?.id || null,
+            onlyActiveGroup,
+          })
+          setTemplates(Array.isArray(res?.templates) ? res.templates : [])
+          setTplName('')
+          setTplDesc('')
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const handleApply = async (tpl) => {
+        setBusy(true); setErr('')
+        try {
+          const res = await store.templateAction({
+            action: 'apply',
+            templateId: tpl.id,
+            goal: applyGoal.trim(),
+            startClosedLoop: applyStartLoop,
+          })
+          onApplied?.(tpl, res?.result)
+          onClose?.()
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const handleDelete = async (tpl) => {
+        setBusy(true); setErr('')
+        try {
+          const res = await store.templateAction({ action: 'delete', templateId: tpl.id })
+          setTemplates(Array.isArray(res?.templates) ? res.templates : [])
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      return h('div', { className: 'dshwg-modal-mask', onClick: busy ? undefined : onClose },
+        h('div', { className: 'dshwg-modal', style: { width: '580px', maxHeight: '84vh' }, onClick: (e) => e.stopPropagation() },
+          h('div', { className: 'dshwg-modal-head' },
+            h('h3', null, '编排拓扑模板'),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', disabled: busy, onClick: onClose }, '关闭'),
+          ),
+          h('div', { className: 'dshwg-tpl-section' },
+            h('div', { style: { fontWeight: 600, fontSize: '12.5px', marginBottom: '6px' } }, '保存当前画布拓扑为模板'),
+            h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+              h('input', {
+                className: 'dshwg-input',
+                style: { flex: 1, minWidth: '170px' },
+                placeholder: '模板名称（如：全栈开发+独立审查 6 节点）',
+                value: tplName,
+                disabled: busy || nodeCount === 0,
+                onChange: (e) => setTplName(e.target.value),
+              }),
+              h('input', {
+                className: 'dshwg-input',
+                style: { flex: 1, minWidth: '150px' },
+                placeholder: '简短说明（可选）',
+                value: tplDesc,
+                disabled: busy || nodeCount === 0,
+                onChange: (e) => setTplDesc(e.target.value),
+              }),
+              h('button', {
+                type: 'button',
+                className: 'dshwg-btn',
+                'data-variant': 'primary',
+                disabled: busy || nodeCount === 0,
+                onClick: handleSaveCurrent,
+              }, busy ? '保存中…' : '存为模板'),
+            ),
+            activeRun?.groupId ? h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', marginTop: '6px', fontSize: '11.5px', cursor: 'pointer', opacity: 0.85 } },
+              h('input', { type: 'checkbox', checked: onlyActiveGroup, disabled: busy, onChange: (e) => setOnlyActiveGroup(e.target.checked) }),
+              '仅保存当前闭环组内的节点与连线（取消则保存整个画布）',
+            ) : null,
+          ),
+          h('div', { className: 'dshwg-tpl-section' },
+            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' } },
+              h('span', { style: { fontWeight: 600, fontSize: '12.5px' } }, `已保存模板（${templates.length}）`),
+              h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', cursor: 'pointer' } },
+                h('input', { type: 'checkbox', checked: applyStartLoop, disabled: busy, onChange: (e) => setApplyStartLoop(e.target.checked) }),
+                '应用后自动开启闭环',
+              ),
+            ),
+            h('input', {
+              className: 'dshwg-input',
+              style: { width: '100%', marginBottom: '8px' },
+              placeholder: '应用模板时发送给主决策的任务目标（可选；留空则仅建好拓扑骨架）',
+              value: applyGoal,
+              disabled: busy,
+              onChange: (e) => setApplyGoal(e.target.value),
+            }),
+            loading
+              ? h('div', { style: { fontSize: '12px', opacity: 0.7, padding: '12px 0' } }, '正在读取模板…')
+              : templates.length === 0
+                ? h('div', { style: { fontSize: '12px', opacity: 0.65, padding: '14px 0', textAlign: 'center' } }, '暂无已保存模板。在上方输入名称即可把当前画布的角色分工与连线存为可复用模板。')
+                : h('div', { className: 'dshwg-tpl-list' },
+                  templates.map((tpl) => h('div', { key: tpl.id, className: 'dshwg-tpl-card' },
+                    h('div', { style: { flex: 1, minWidth: 0 } },
+                      h('div', { style: { fontWeight: 600, fontSize: '12.5px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
+                        h('span', null, tpl.name),
+                        h('span', { className: 'dshwg-pill' }, `${tpl.nodes?.length || 0} 节点 · ${tpl.edges?.length || 0} 连线`),
+                        h('span', { className: 'dshwg-pill' }, `上限 ${tpl.maxRounds === 0 ? '∞' : `${tpl.maxRounds}轮`}`),
+                      ),
+                      tpl.description ? h('div', { style: { fontSize: '11.5px', opacity: 0.78, marginTop: '3px' } }, tpl.description) : null,
+                      h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '5px' } },
+                        (tpl.nodes || []).slice(0, 8).map((n) => h('span', { key: n.key, className: 'dshwg-pill', style: { fontSize: '10.5px' } }, `${n.title}${n.model ? ` (${n.model})` : ''}`)),
+                      ),
+                    ),
+                    h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px', flexShrink: 0 } },
+                      h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-variant': 'primary', disabled: busy, onClick: () => handleApply(tpl) }, '一键应用'),
+                      h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-variant': 'ghost', disabled: busy, onClick: () => handleDelete(tpl) }, '删除'),
+                    ),
+                  )),
+                ),
+          ),
+          err ? h('div', { style: { color: '#dc2626', fontSize: '12px' } }, err) : null,
+        ),
+      )
+    }
+
+    function WsgReviewAndTelemetryModal({
+      initialTab = 'review',
+      store,
+      activeRun,
+      onJumpToNode,
+      onIgnoreAndFinish,
+      onResumeWithOptions,
+      onClose,
+    }) {
+      const [tab, setTab] = useState(initialTab === 'telemetry' ? 'telemetry' : 'review')
+      const [telemetry, setTelemetry] = useState(null)
+      const [telLoading, setTelLoading] = useState(false)
+      const [telErr, setTelErr] = useState('')
+      const [extraNote, setExtraNote] = useState('')
+      const [busy, setBusy] = useState(false)
+      const [err, setErr] = useState('')
+
+      const loadTelemetry = async (force = false) => {
+        if (!store?.fetchTelemetry) return
+        setTelLoading(true); setTelErr('')
+        try {
+          const res = await store.fetchTelemetry({ runId: activeRun?.id || null, force })
+          setTelemetry(res?.telemetry || null)
+        } catch (e) {
+          setTelErr(String(e?.message ?? e))
+        } finally {
+          setTelLoading(false)
+        }
+      }
+
+      useEffect(() => {
+        if (tab === 'telemetry' && !telemetry && !telLoading) {
+          void loadTelemetry(false)
+        }
+      }, [tab])
+
+      const review = activeRun?.reviewSummary || null
+      const issues = Array.isArray(review?.issues) ? review.issues : []
+      const maxNodeTokens = telemetry?.nodes?.length
+        ? Math.max(1, ...telemetry.nodes.map((n) => Number(n.totalTokens) || 0))
+        : 1
+
+      const handleFinish = async () => {
+        setBusy(true); setErr('')
+        try {
+          const summary = review?.blockerCount > 0
+            ? `用户手动忽略 ${review.blockerCount} 项阻断与 ${review.warnCount} 项警告并提前结案`
+            : `用户确认通过（忽略 ${review?.warnCount || 0} 项次要警告）并直接结案`
+          await onIgnoreAndFinish({ runId: activeRun.id, summary })
+          onClose?.()
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const handleResume = async (maxRounds = null) => {
+        setBusy(true); setErr('')
+        try {
+          await onResumeWithOptions({ runId: activeRun.id, maxRounds, extraNote: extraNote.trim() })
+          onClose?.()
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      return h('div', { className: 'dshwg-modal-mask', onClick: busy ? undefined : onClose },
+        h('div', { className: 'dshwg-modal', style: { width: '620px', maxHeight: '84vh' }, onClick: (e) => e.stopPropagation() },
+          h('div', { className: 'dshwg-modal-head' },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+              h('h3', null, '闭环审查看板与成本统计'),
+              h('div', { className: 'dshwg-seg' },
+                h('button', { type: 'button', className: 'dshwg-seg-btn', 'data-active': tab === 'review' ? 'true' : 'false', onClick: () => setTab('review') },
+                  `审查清单${issues.length > 0 ? ` (${issues.length})` : ''}`,
+                ),
+                h('button', { type: 'button', className: 'dshwg-seg-btn', 'data-active': tab === 'telemetry' ? 'true' : 'false', onClick: () => setTab('telemetry') },
+                  '耗时与 Token',
+                ),
+              ),
+            ),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', disabled: busy, onClick: onClose }, '关闭'),
+          ),
+          tab === 'review' ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto', minHeight: 0 } },
+            review ? h('div', { className: 'dshwg-review-head' },
+              h('span', { className: 'dshwg-pill', 'data-tone': review.verdict === 'approve' ? 'ok' : 'warn' },
+                review.verdict === 'approve' ? '✓ 审查通过 (approve)' : (review.verdict === 'request_changes' ? '⚠ 要求返工 (request_changes)' : '审查中'),
+              ),
+              review.blockerCount > 0 ? h('span', { className: 'dshwg-pill', 'data-tone': 'err' }, `${review.blockerCount} 项阻断`) : null,
+              review.warnCount > 0 ? h('span', { className: 'dshwg-pill', 'data-tone': 'warn' }, `${review.warnCount} 项警告`) : null,
+              review.infoCount > 0 ? h('span', { className: 'dshwg-pill' }, `${review.infoCount} 项提示`) : null,
+            ) : null,
+            review?.summary ? h('div', { className: 'dshwg-review-summary' }, review.summary) : null,
+            issues.length === 0
+              ? h('div', { style: { fontSize: '12.5px', opacity: 0.72, padding: '14px 4px', textAlign: 'center' } },
+                review ? '本轮审查未列出待修改问题。' : '当前闭环尚无审查节点提交结构化验收报告。',
+              )
+              : h('div', { className: 'dshwg-issue-list' },
+                issues.map((it) => h('div', { key: `${it.index}-${it.reviewerNodeId}`, className: 'dshwg-issue-card', 'data-sev': it.severity },
+                  h('div', { className: 'dshwg-issue-meta' },
+                    h('span', { className: 'dshwg-pill', 'data-tone': it.severity === 'blocker' ? 'err' : (it.severity === 'warn' ? 'warn' : undefined) },
+                      it.severity === 'blocker' ? '阻断 blocker' : (it.severity === 'warn' ? '警告 warn' : '提示 info'),
+                    ),
+                    it.targetTitle ? h('span', { style: { fontSize: '11.5px', fontWeight: 600 } }, `负责节点：${it.targetTitle}`) : null,
+                    it.targetNodeId ? h('button', {
+                      type: 'button',
+                      className: 'dshwg-btn',
+                      'data-size': 'xs',
+                      'data-variant': 'ghost',
+                      style: { marginLeft: 'auto' },
+                      onClick: () => { onJumpToNode?.(it.targetNodeId); onClose?.() },
+                    }, '定位节点 →') : null,
+                  ),
+                  h('div', { className: 'dshwg-issue-detail' }, it.detail),
+                )),
+              ),
+            activeRun && !['completed', 'stopped'].includes(activeRun.status) ? h('div', { className: 'dshwg-tpl-section' },
+              activeRun.status === 'paused' ? h('div', { className: 'dshwg-field', style: { marginBottom: '8px' } },
+                h('label', null, '恢复下一轮时给主决策的补充指令（可选）'),
+                h('textarea', {
+                  className: 'dshwg-textarea',
+                  style: { minHeight: '58px' },
+                  placeholder: '例如：只修第 1 条 blocker，忽略文档措辞警告；修完直接结案。',
+                  value: extraNote,
+                  disabled: busy,
+                  onChange: (e) => setExtraNote(e.target.value),
+                }),
+              ) : null,
+              h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'flex-end' } },
+                activeRun.status === 'paused' ? h('button', {
+                  type: 'button',
+                  className: 'dshwg-btn',
+                  disabled: busy,
+                  onClick: () => handleResume(null),
+                }, busy ? '处理中…' : '继续 (+1 轮)') : null,
+                activeRun.status === 'paused' ? h('button', {
+                  type: 'button',
+                  className: 'dshwg-btn',
+                  disabled: busy,
+                  onClick: () => handleResume(0),
+                }, '改为不限轮次 (∞) 并继续') : null,
+                h('button', {
+                  type: 'button',
+                  className: 'dshwg-btn',
+                  'data-variant': (!review || review.blockerCount === 0) ? 'primary' : undefined,
+                  disabled: busy,
+                  onClick: handleFinish,
+                }, review?.blockerCount > 0 ? '强制忽略并结案' : '忽略次要问题直接结案'),
+              ),
+            ) : null,
+          ) : h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto', minHeight: 0 } },
+            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' } },
+              h('span', { style: { fontSize: '12px', opacity: 0.78 } }, activeRun ? `闭环 ${activeRun.id} · 第 ${activeRun.round}/${activeRun.maxRounds === 0 ? '∞' : activeRun.maxRounds} 轮` : '当前项目所有可见节点'),
+              h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', disabled: telLoading, onClick: () => loadTelemetry(true) }, telLoading ? '统计中…' : '↻ 刷新统计'),
+            ),
+            telErr ? h('div', { style: { color: '#dc2626', fontSize: '12px' } }, telErr) : null,
+            telLoading && !telemetry ? h('div', { style: { fontSize: '12px', opacity: 0.7, padding: '18px 0', textAlign: 'center' } }, '正在汇总各节点真实 Token 与耗时…') : null,
+            telemetry ? h(React.Fragment, null,
+              h('div', { className: 'dshwg-tel-summary' },
+                h('div', { className: 'dshwg-tel-stat' },
+                  h('div', { className: 'dshwg-tel-label' }, '总耗时'),
+                  h('div', { className: 'dshwg-tel-val' }, wsgFmtDuration(telemetry.wallClockMs)),
+                ),
+                h('div', { className: 'dshwg-tel-stat' },
+                  h('div', { className: 'dshwg-tel-label' }, '累计 Token'),
+                  h('div', { className: 'dshwg-tel-val' }, wsgFmtTokens(telemetry.totals?.totalTokens)),
+                ),
+                h('div', { className: 'dshwg-tel-stat' },
+                  h('div', { className: 'dshwg-tel-label' }, '缓存命中率'),
+                  h('div', { className: 'dshwg-tel-val' }, telemetry.totals?.cacheHitRate !== null && telemetry.totals?.cacheHitRate !== undefined ? `${telemetry.totals.cacheHitRate}%` : '—'),
+                ),
+                h('div', { className: 'dshwg-tel-stat' },
+                  h('div', { className: 'dshwg-tel-label' }, '交互轮次'),
+                  h('div', { className: 'dshwg-tel-val' }, `${telemetry.totals?.turnCount || 0} 次`),
+                ),
+              ),
+              h('div', { className: 'dshwg-tel-list' },
+                (telemetry.nodes || []).map((row) => {
+                  const pct = Math.min(100, Math.round(((Number(row.totalTokens) || 0) / maxNodeTokens) * 100))
+                  return h('div', { key: row.nodeId, className: 'dshwg-tel-row', onClick: () => { onJumpToNode?.(row.nodeId); onClose?.() } },
+                    h('div', { className: 'dshwg-tel-row-head' },
+                      h('span', { style: { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+                        `${row.taskId ? `[${row.taskId}] ` : ''}${row.title}`,
+                      ),
+                      h('span', { style: { fontSize: '11px', opacity: 0.72, flexShrink: 0 } },
+                        `${row.model || row.provider || 'dsh'} · ${wsgFmtDuration(row.durationMs)} · ${wsgFmtTokens(row.totalTokens)} tok${row.cacheHitRate !== null && row.cacheHitRate !== undefined ? ` · 缓存 ${row.cacheHitRate}%` : ''}`,
+                      ),
+                    ),
+                    h('div', { className: 'dshwg-tel-bar-track' },
+                      h('div', { className: 'dshwg-tel-bar-fill', style: { width: `${Math.max(2, pct)}%` } }),
+                    ),
+                  )
+                }),
+              ),
+            ) : null,
+          ),
+          err ? h('div', { style: { color: '#dc2626', fontSize: '12px' } }, err) : null,
+        ),
+      )
+    }
+
+    const WSG_LOG_MODULE_LABELS = {
+      all: '全部模块',
+      orchestrator: '画布编排',
+      mcp: 'MCP 工具',
+      agent: '智能体路由',
+      host: '宿主监控',
+      client: '前端异常',
+      system: '系统',
+    }
+
+    function wsgFmtBytes(n) {
+      const v = Number(n) || 0
+      if (v >= 1024 * 1024) return `${(v / (1024 * 1024)).toFixed(2)} MB`
+      if (v >= 1024) return `${(v / 1024).toFixed(1)} KB`
+      return `${v} B`
+    }
+
+    function WsgLogsModal({ workspaceId = '', onClose }) {
+      const [tab, setTab] = useState('ledger')
+      const [level, setLevel] = useState('all')
+      const [mod, setMod] = useState('all')
+      const [query, setQuery] = useState('')
+      const [data, setData] = useState(null)
+      const [loading, setLoading] = useState(true)
+      const [busy, setBusy] = useState(false)
+      const [expandedId, setExpandedId] = useState(null)
+      const [notice, setNotice] = useState('')
+      const [err, setErr] = useState('')
+
+      const loadLogs = async (opts = {}) => {
+        setLoading(true); setErr('')
+        try {
+          const qs = new URLSearchParams({
+            limit: '200',
+            level: opts.level ?? level,
+            module: opts.mod ?? mod,
+            q: opts.query ?? query,
+          })
+          if (workspaceId) qs.set('workspaceId', workspaceId)
+          const res = await fetch(`/api/demiurge/logs?${qs.toString()}`, { cache: 'no-store', credentials: 'same-origin' })
+          const json = await res.json().catch(() => ({}))
+          if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`)
+          setData(json)
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setLoading(false)
+        }
+      }
+
+      useEffect(() => { void loadLogs() }, [level, mod])
+
+      const handleCopyDiag = async () => {
+        setBusy(true); setErr(''); setNotice('')
+        try {
+          const res = await fetch('/api/demiurge/logs', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ action: 'export', workspaceId }),
+          })
+          const json = await res.json().catch(() => ({}))
+          if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`)
+          if (navigator?.clipboard?.writeText) {
+            await navigator.clipboard.writeText(json.report || '')
+            setNotice('✓ 已复制脱敏诊断报告到剪贴板')
+          } else {
+            setNotice('已生成诊断报告（当前环境不支持自动写剪贴板）')
+          }
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const handleOpenDir = async () => {
+        setBusy(true); setErr(''); setNotice('')
+        try {
+          const res = await fetch('/api/demiurge/logs', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ action: 'open-dir' }),
+          })
+          const json = await res.json().catch(() => ({}))
+          if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`)
+          setNotice(`已打开目录：${json.dir || ''}`)
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const handleClear = async () => {
+        setBusy(true); setErr(''); setNotice('')
+        try {
+          const res = await fetch('/api/demiurge/logs', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ action: 'clear' }),
+          })
+          const json = await res.json().catch(() => ({}))
+          if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`)
+          setData((prev) => ({ ...(prev || {}), ...json }))
+          setNotice('已清空历史日志')
+        } catch (e) {
+          setErr(String(e?.message ?? e))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const counts = data?.counts || { total: 0, error: 0, warn: 0, info: 0 }
+      const entries = Array.isArray(data?.entries) ? data.entries : []
+      const timeline = Array.isArray(data?.timeline) ? [...data.timeline].reverse() : []
+
+      return h('div', { className: 'dshwg-modal-mask', onClick: onClose },
+        h('div', { className: 'dshwg-modal', style: { width: '760px', maxHeight: '86vh' }, onClick: (e) => e.stopPropagation() },
+          h('div', { className: 'dshwg-modal-head' },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+              h('h3', null, '运行日志与诊断'),
+              h('div', { className: 'dshwg-seg' },
+                h('button', { type: 'button', className: 'dshwg-seg-btn', 'data-active': tab === 'ledger' ? 'true' : 'false', onClick: () => setTab('ledger') },
+                  `插件日志 (${counts.total})`,
+                ),
+                h('button', { type: 'button', className: 'dshwg-seg-btn', 'data-active': tab === 'timeline' ? 'true' : 'false', onClick: () => setTab('timeline') },
+                  `闭环时间线 (${timeline.length})`,
+                ),
+              ),
+              data?.filePath ? h('span', { style: { fontSize: '11px', opacity: 0.65 } }, wsgFmtBytes(data.fileSizeBytes)) : null,
+            ),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: onClose }, '关闭'),
+          ),
+          h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } },
+            tab === 'ledger' ? h(React.Fragment, null,
+              h('div', { className: 'dshwg-seg' },
+                [['all', `全部 ${counts.total}`], ['error', `错误 ${counts.error}`], ['warn', `警告 ${counts.warn}`], ['info', `信息 ${counts.info}`]].map(([k, lbl]) => h('button', {
+                  key: k,
+                  type: 'button',
+                  className: 'dshwg-seg-btn',
+                  'data-active': level === k ? 'true' : 'false',
+                  onClick: () => setLevel(k),
+                }, lbl)),
+              ),
+              h('select', { className: 'dshwg-select', style: { width: 'auto', minWidth: '96px', height: '26px', fontSize: '11.5px' }, value: mod, onChange: (e) => setMod(e.target.value) },
+                Object.entries(WSG_LOG_MODULE_LABELS).map(([k, lbl]) => h('option', { key: k, value: k }, lbl)),
+              ),
+              h('input', {
+                className: 'dshwg-input',
+                style: { flex: 1, minWidth: '140px', height: '26px', fontSize: '11.5px' },
+                placeholder: '搜索关键词后回车…',
+                value: query,
+                onChange: (e) => setQuery(e.target.value),
+                onKeyDown: (e) => { if (e.key === 'Enter') void loadLogs({ query: e.currentTarget.value }) },
+              }),
+            ) : h('span', { style: { fontSize: '12px', opacity: 0.72, flex: 1 } }, '当前项目活跃闭环的最近流转事件（按时间倒序）'),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', disabled: loading || busy, onClick: () => loadLogs() }, loading ? '刷新中…' : '↻ 刷新'),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-variant': 'primary', disabled: busy, onClick: handleCopyDiag }, '复制脱敏诊断'),
+            h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', disabled: busy, onClick: handleOpenDir }, '打开目录'),
+            tab === 'ledger' ? h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-variant': 'ghost', disabled: busy, onClick: handleClear }, '清空') : null,
+          ),
+          notice ? h('div', { style: { fontSize: '12px', color: '#15803d' } }, notice) : null,
+          err ? h('div', { style: { fontSize: '12px', color: '#dc2626' } }, err) : null,
+          tab === 'ledger'
+            ? h('div', { className: 'dshwg-log-list' },
+              entries.length === 0
+                ? h('div', { style: { textAlign: 'center', fontSize: '12px', opacity: 0.65, padding: '24px 0' } }, loading ? '正在读取日志…' : '暂无符合条件的日志记录')
+                : entries.map((item) => {
+                  const isOpen = expandedId === item.id
+                  const tStr = item.at ? item.at.replace('T', ' ').slice(5, 19) : '-'
+                  return h('div', { key: item.id, className: 'dshwg-log-row', 'data-level': item.level, onClick: () => setExpandedId(isOpen ? null : item.id) },
+                    h('div', { className: 'dshwg-log-row-main' },
+                      h('span', { className: 'dshwg-log-time' }, tStr),
+                      h('span', { className: 'dshwg-pill', 'data-tone': item.level === 'error' ? 'err' : (item.level === 'warn' ? 'warn' : undefined) }, item.level.toUpperCase()),
+                      h('span', { className: 'dshwg-pill' }, WSG_LOG_MODULE_LABELS[item.module] || item.module),
+                      h('span', { className: 'dshwg-log-kind' }, item.kind),
+                      h('span', { className: 'dshwg-log-summary', title: item.summary }, item.summary),
+                    ),
+                    isOpen ? h('pre', { className: 'dshwg-log-json', onClick: (e) => e.stopPropagation() }, JSON.stringify(item.raw, null, 2)) : null,
+                  )
+                }),
+            )
+            : h('div', { className: 'dshwg-log-list' },
+              timeline.length === 0
+                ? h('div', { style: { textAlign: 'center', fontSize: '12px', opacity: 0.65, padding: '24px 0' } }, '当前项目暂无活跃闭环时间线记录')
+                : timeline.map((ev, idx) => h('div', { key: `${ev.at || idx}-${idx}`, className: 'dshwg-log-row', 'data-level': String(ev.event || '').includes('blocked') || String(ev.event || '').includes('breaker') ? 'warn' : 'info' },
+                  h('div', { className: 'dshwg-log-row-main' },
+                    h('span', { className: 'dshwg-log-time' }, ev.at ? new Date(ev.at).toLocaleTimeString() : '-'),
+                    h('span', { className: 'dshwg-pill' }, ev.event || 'event'),
+                    h('span', { className: 'dshwg-log-summary', title: ev.detail || '' }, ev.detail || ''),
+                  ),
+                )),
+            ),
+        ),
+      )
+    }
+
     // ── workspace-graph/canvas.js ──
     // Main Workspace Graph v2 canvas component (project-scoped multi-agent session canvas).
     //
@@ -9422,6 +10454,11 @@ select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
       const seenCompletedRunIdsRef = useRef(new Set())
       const seenApprovedReviewKeysRef = useRef(new Set())
       const [dismissedCompleteRunId, setDismissedCompleteRunId] = useState(null)
+      const [rebuildTarget, setRebuildTarget] = useState(null)
+      const [rebuildBusy, setRebuildBusy] = useState(false)
+      const [showTemplatesModal, setShowTemplatesModal] = useState(false)
+      const [reviewModalTab, setReviewModalTab] = useState(null)
+      const [showLogsModal, setShowLogsModal] = useState(false)
       const [stoppingNodeId, setStoppingNodeId] = useState(null)
       const [draggingGroupId, setDraggingGroupId] = useState(null)
       const [flashNodeId, setFlashNodeId] = useState(null)
@@ -10768,6 +11805,12 @@ select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
             title: '配置主决策/执行/审查角色的默认智能体、强/小模型分层策略与 Markdown 手册位置',
             onClick: () => setShowRoutingModal(true),
           }, '路由与手册'),
+          h('button', {
+            type: 'button',
+            className: 'dshwg-btn',
+            title: '将当前画布保存为可复用编排模板，或一键应用已保存模板',
+            onClick: () => setShowTemplatesModal(true),
+          }, '模板'),
           staleCount > 0 ? h('button', {
             type: 'button',
             className: 'dshwg-btn',
@@ -10848,6 +11891,12 @@ select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 store?.reload()
               },
             }, '↻'),
+            h('button', {
+              type: 'button',
+              className: 'dshwg-btn',
+              title: '查看插件运行日志、错误筛选、闭环时间线与脱敏诊断导出',
+              onClick: () => setShowLogsModal(true),
+            }, '日志'),
             h('button', {
               type: 'button',
               className: 'dshwg-btn dshwg-icon-btn',
@@ -10935,9 +11984,31 @@ select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               value: activeRun.id,
               onChange: (e) => setFocusedRunId(e.target.value),
             }, activeRuns.map((r) => h('option', { key: r.id, value: r.id }, `${r.depth ? `↳D${r.depth} ` : ''}${r.id} · ${r.round}/${r.maxRounds === 0 ? '∞' : r.maxRounds}轮 · ${WSG_RUN_STATUS_LABELS[r.status] || r.status}`))) : null,
-            h('span', { className: 'dshwg-pill', 'data-tone': activeRun.status === 'completed' ? 'ok' : (activeRun.status === 'paused' || activeRun.status === 'stopped' ? 'warn' : 'run'), style: { flexShrink: 0 }, title: `闭环编排 · 第 ${activeRun.round}/${activeRun.maxRounds === 0 ? '∞' : activeRun.maxRounds} 轮` },
-              `${activeRun.parentRunId ? `子闭环 D${activeRun.depth || 1} · ` : ''}${activeRun.round}/${activeRun.maxRounds === 0 ? '∞' : activeRun.maxRounds}轮 · ${WSG_RUN_STATUS_LABELS[activeRun.status] || activeRun.status}`,
+            h('span', {
+              className: 'dshwg-pill',
+              'data-tone': activeRun.status === 'completed' ? 'ok' : (activeRun.status === 'paused' || activeRun.status === 'stopped' ? 'warn' : 'run'),
+              style: { flexShrink: 0, cursor: 'pointer' },
+              title: `闭环编排 · 第 ${activeRun.round}/${activeRun.maxRounds === 0 ? '∞' : activeRun.maxRounds} 轮（点击查看审查清单与耗时成本）`,
+              onClick: () => setReviewModalTab(activeRun.reviewSummary?.totalIssues > 0 ? 'review' : 'telemetry'),
+            },
+            `${activeRun.parentRunId ? `子闭环 D${activeRun.depth || 1} · ` : ''}${activeRun.round}/${activeRun.maxRounds === 0 ? '∞' : activeRun.maxRounds}轮 · ${WSG_RUN_STATUS_LABELS[activeRun.status] || activeRun.status}${activeRun.reviewSummary?.blockerCount > 0 ? ` · ${activeRun.reviewSummary.blockerCount}阻断` : (activeRun.reviewSummary?.warnCount > 0 ? ` · ${activeRun.reviewSummary.warnCount}警告` : '')}`,
             ),
+            activeRun.elapsedMs > 0 ? h('span', {
+              className: 'dshwg-pill',
+              style: { flexShrink: 0, cursor: 'pointer' },
+              title: '累计耗时（点击查看各节点耗时与 Token 成本统计）',
+              onClick: () => setReviewModalTab('telemetry'),
+            }, `⏱ ${wsgFmtDuration(activeRun.elapsedMs)}`) : null,
+            h('button', {
+              type: 'button',
+              className: 'dshwg-btn',
+              'data-size': 'xs',
+              style: activeRun.reviewSummary?.blockerCount > 0
+                ? { flexShrink: 0, borderColor: 'rgba(220,38,38,.45)', color: '#dc2626' }
+                : (activeRun.reviewSummary?.warnCount > 0 ? { flexShrink: 0, borderColor: 'rgba(217,119,6,.45)', color: '#b45309' } : { flexShrink: 0 }),
+              title: '查看当前轮次审查问题清单、忽略次要警告结案、以及各节点耗时与 Token 成本',
+              onClick: () => setReviewModalTab(activeRun.reviewSummary ? 'review' : 'telemetry'),
+            }, activeRun.reviewSummary?.totalIssues > 0 ? `审查 (${activeRun.reviewSummary.totalIssues})` : '审查/成本'),
             activeRunStats && activeRunStats.expectedCount > 0 ? h('span', {
               className: 'dshwg-pill',
               'data-tone': activeRunStats.completedCount >= activeRunStats.expectedCount ? 'ok' : 'run',
@@ -11018,6 +12089,35 @@ select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                     .catch((e) => showToast(String(e?.message ?? e))),
                 }, '继续(+1轮)')
                 : h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: () => store?.runAction({ action: 'pause', runId: activeRun.id }).catch((e) => showToast(String(e?.message ?? e))) }, '暂停'),
+              h('select', {
+                className: 'dshwg-select',
+                style: { width: 'auto', minWidth: '68px', height: '22px', fontSize: '11px', padding: '0 18px 0 6px' },
+                title: '快捷修改当前闭环的最大轮次上限（含不限轮次 ∞）；暂停态下修改后自动恢复',
+                value: String(activeRun.maxRounds ?? 3),
+                onChange: (e) => {
+                  const raw = e.target.value
+                  if (raw === '__note__') {
+                    setReviewModalTab('review')
+                    return
+                  }
+                  const nextMax = Number(raw)
+                  if (!Number.isFinite(nextMax)) return
+                  const act = activeRun.status === 'paused' ? 'resume' : 'set-max-rounds'
+                  store?.runAction({ action: act, runId: activeRun.id, maxRounds: nextMax })
+                    .then(() => showToast(nextMax === 0
+                      ? (act === 'resume' ? '已切换为不限轮次 (∞) 并恢复继续' : '已将最大轮次上限调整为不限 (∞)')
+                      : (act === 'resume' ? `已调整上限至 ${nextMax} 轮并恢复继续` : `已将最大轮次上限调整为 ${nextMax} 轮`)))
+                    .catch((err) => showToast(String(err?.message ?? err)))
+                },
+              },
+              h('option', { value: '3' }, '上限 3轮'),
+              h('option', { value: '5' }, '上限 5轮'),
+              h('option', { value: '8' }, '上限 8轮'),
+              h('option', { value: '10' }, '上限 10轮'),
+              h('option', { value: '0' }, '不限 (∞)'),
+              ![0, 3, 5, 8, 10].includes(Number(activeRun.maxRounds)) ? h('option', { value: String(activeRun.maxRounds) }, `上限 ${activeRun.maxRounds}轮`) : null,
+              activeRun.status === 'paused' ? h('option', { value: '__note__' }, '带指令继续…') : null,
+              ),
               h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: () => store?.runAction({ action: 'stop', runId: activeRun.id }).catch((e) => showToast(String(e?.message ?? e))) }, '急停'),
             ) : h('button', {
               type: 'button',
@@ -11047,7 +12147,7 @@ select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
               onClick: () => {
                 const lead = nodesById.get(activeRun.leadNodeId)
                 if (lead) {
-                  focusNodeOnCanvas(lead, { openInspector: true })
+                  focusNode(lead, { select: true })
                   setInspectorTab('chat')
                 }
               },
@@ -11624,6 +12724,16 @@ select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
                 'data-active': turnsOpen ? 'true' : 'false',
                 onClick: (e) => { e.stopPropagation(); handleToggleTurns(node) },
               }, turnsOpen ? '收起轮次' : '展开轮次') : null,
+              node.sessionId && !isExternal ? h('button', {
+                type: 'button',
+                className: 'dshwg-btn',
+                'data-size': 'xs',
+                title: '原地重建此节点：保留位置、全部连线与手册，替换为全新干净会话',
+                onClick: (e) => {
+                  e.stopPropagation()
+                  setRebuildTarget({ node, title: resolveNodeTitle(node) })
+                },
+              }, '↻ 重建') : null,
               (node.orchestrationState === 'pending_handoff' || (node.orchestrationState === 'running' && node.status !== 'running' && ['implementer', 'researcher', 'tester', 'reviewer'].includes(node.role))) ? h('button', {
                 type: 'button',
                 className: 'dshwg-btn',
@@ -11963,6 +13073,58 @@ select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           },
         }) : null,
         showGuideModal ? h(WsgQuickGuideModal, { onClose: () => setShowGuideModal(false) }) : null,
+        showLogsModal ? h(WsgLogsModal, { workspaceId: activeWsId || '', onClose: () => setShowLogsModal(false) }) : null,
+        rebuildTarget ? h(WsgRebuildNodeModal, {
+          node: rebuildTarget.node,
+          title: rebuildTarget.title,
+          agentCatalog: inlineAgentCatalog,
+          busy: rebuildBusy,
+          onClose: () => { if (!rebuildBusy) setRebuildTarget(null) },
+          onConfirm: async (payload) => {
+            setRebuildBusy(true)
+            try {
+              const res = await store?.nodeAction({ action: 'rebuild', ...payload })
+              const newId = res?.result?.newNodeId
+              if (selectedNodeId === rebuildTarget.node.id && newId) setSelectedNodeId(newId)
+              setRebuildTarget(null)
+              showToast(`已原地重建节点「${rebuildTarget.title}」并保留全部上下游连线`)
+            } finally {
+              setRebuildBusy(false)
+            }
+          },
+        }) : null,
+        showTemplatesModal ? h(WsgTemplatesModal, {
+          store,
+          activeRun,
+          nodeCount: visibleNodes.filter((n) => n.kind !== 'planned-node').length,
+          onApplied: (tpl, result) => {
+            showToast(`已应用模板「${tpl.name}」（创建 ${result?.createdNodeIds?.length || 0} 个节点）`)
+            pendingFitAfterLayoutRef.current = true
+          },
+          onClose: () => setShowTemplatesModal(false),
+        }) : null,
+        reviewModalTab ? h(WsgReviewAndTelemetryModal, {
+          initialTab: reviewModalTab,
+          store,
+          activeRun,
+          onJumpToNode: (nid) => {
+            const target = nodesById.get(nid)
+            if (target) {
+              focusNode(target, { select: true })
+              setInspectorTab('chat')
+            }
+          },
+          onIgnoreAndFinish: async ({ runId, summary }) => {
+            await store?.runAction({ action: 'finish', runId, summary })
+            showToast('✓ 已结案完成当前闭环任务')
+          },
+          onResumeWithOptions: async ({ runId, maxRounds, extraNote }) => {
+            const res = await store?.runAction({ action: 'resume', runId, maxRounds, extraNote })
+            const woke = (res?.result?.resumedTriggered || []).some((t) => t?.status === 'woke')
+            showToast(woke ? '已恢复闭环并唤醒主决策继续' : '已恢复闭环编排')
+          },
+          onClose: () => setReviewModalTab(null),
+        }) : null,
         removeTarget ? h(WsgRemoveNodeModal, {
           node: removeTarget.node,
           title: removeTarget.title,
@@ -12180,9 +13342,11 @@ select.dshdm-input{appearance:none;cursor:pointer;max-width:240px;padding-right:
           priority: 50,
           locale: NS,
         }, ToolActivityCard))
-        safeInject('conversation.session.header.actions.subagent.footer', () => ctx.slots.register({
-          name: 'conversation.session.header.actions.subagent.footer',
+        safeInject('conversation.session.panel.section', () => ctx.slots.register({
+          name: 'conversation.session.panel.section',
           id: 'demiurge-subagents',
+          label: () => tBound()('subagents.heading'),
+          order: 250,
           locale: NS,
         }, SubagentPanel))
 
