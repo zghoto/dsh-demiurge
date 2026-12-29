@@ -512,6 +512,7 @@ export function WorkspaceOrchestrationView(props) {
   const [showTemplatesModal, setShowTemplatesModal] = useState(false)
   const [reviewModalTab, setReviewModalTab] = useState(null)
   const [showLogsModal, setShowLogsModal] = useState(false)
+  const [showContextScopeModal, setShowContextScopeModal] = useState(false)
   const [stoppingNodeId, setStoppingNodeId] = useState(null)
   const [draggingGroupId, setDraggingGroupId] = useState(null)
   const [flashNodeId, setFlashNodeId] = useState(null)
@@ -1864,6 +1865,12 @@ export function WorkspaceOrchestrationView(props) {
         title: '将当前画布保存为可复用编排模板，或一键应用已保存模板',
         onClick: () => setShowTemplatesModal(true),
       }, '模板'),
+      h('button', {
+        type: 'button',
+        className: 'dshwg-btn',
+        title: '按当前项目动态勾选加载哪些 MCP 服务器与技能（未勾选不进系统提示词，真正省 Token）',
+        onClick: () => setShowContextScopeModal(true),
+      }, '上下文'),
       staleCount > 0 ? h('button', {
         type: 'button',
         className: 'dshwg-btn',
@@ -3127,6 +3134,12 @@ export function WorkspaceOrchestrationView(props) {
     }) : null,
     showGuideModal ? h(WsgQuickGuideModal, { onClose: () => setShowGuideModal(false) }) : null,
     showLogsModal ? h(WsgLogsModal, { workspaceId: activeWsId || '', onClose: () => setShowLogsModal(false) }) : null,
+    showContextScopeModal ? h(WsgContextScopeModal, {
+      workspaceId: activeWsId || '',
+      projectPath: snapshot?.workspacePath || '',
+      projectTitle: snapshot?.title || '',
+      onClose: () => setShowContextScopeModal(false),
+    }) : null,
     rebuildTarget ? h(WsgRebuildNodeModal, {
       node: rebuildTarget.node,
       title: rebuildTarget.title,

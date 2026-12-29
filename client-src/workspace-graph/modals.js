@@ -2427,3 +2427,206 @@ export function WsgLogsModal({ workspaceId = '', onClose }) {
     ),
   )
 }
+
+export function WsgContextScopeModal({ workspaceId = '', projectPath = '', projectTitle = '', onClose }) {
+  const [subTab, setSubTab] = useState('skills')
+  const [search, setSearch] = useState('')
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [err, setErr] = useState('')
+
+  const fmtTok = (n) => {
+    const v = Number(n) || 0
+    return v >= 1000 ? `≈${(v / 1000).toFixed(1)}K tok` : `≈${v} tok`
+  }
+
+  const load = async () => {
+    setLoading(true); setErr('')
+    try {
+      const qs = new URLSearchParams()
+      if (projectPath) qs.set('projectPath', projectPath)
+      if (workspaceId) qs.set('workspaceId', workspaceId)
+      const res = await fetch(`/api/demiurge/context-scope?${qs.toString()}`, { cache: 'no-store', credentials: 'same-origin' })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`)
+      setData(json)
+    } catch (e) {
+      setErr(String(e?.message ?? e))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { void load() }, [workspaceId, projectPath])
+
+  const resolvedPath = data?.selectedProject?.path || projectPath || ''
+  const pPolicy = data?.selectedProject?.policy || null
+  const skills = Array.isArray(data?.skills) ? data.skills : []
+  const mcps = Array.isArray(data?.mcpServers) ? data.mcpServers : []
+  const budget = data?.tokenBudget || { enabledTokens: 0, savedTokens: 0, enabledSkillCount: 0, totalSkillCount: 0, enabledMcpCount: 0, totalMcpCount: 0 }
+  const q = search.trim().toLowerCase()
+  const filteredSkills = skills.filter((s) => !q || `${s.name} ${s.sourceLabel} ${s.description}`.toLowerCase().includes(q))
+  const filteredMcps = mcps.filter((m) => !q || `${m.name} ${m.originLabel} ${(m.toolNames || []).join(' ')}`.toLowerCase().includes(q))
+
+  const postScope = async (payload, okMsg = '已热生效') => {
+    setBusy(true); setErr(''); setNotice('')
+    try {
+      const res = await fetch('/api/demiurge/context-scope', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ workspaceId, projectPath: resolvedPath, title: projectTitle || data?.selectedProject?.title || '', ...payload }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`)
+      setData(json)
+      setNotice(okMsg)
+    } catch (e) {
+      setErr(String(e?.message ?? e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const switchMode = (kind, mode) => {
+    if (kind === 'skills') {
+      const prev = pPolicy?.skills || { mode: 'inherit', enabledSkillKeys: [], disabledSkillKeys: [] }
+      let enabledSkillKeys = [...(prev.enabledSkillKeys || [])]
+      if (mode === 'allowlist' && enabledSkillKeys.length === 0) {
+        const local = skills.filter((s) => s.scope === 'project' && s.enabled).map((s) => s.key)
+        enabledSkillKeys = local.length > 0 ? local : skills.filter((s) => s.enabled).map((s) => s.key)
+      }
+      void postScope({ action: 'update-project', skills: { ...prev, mode, enabledSkillKeys } }, '已更新本项目技能加载模式')
+    } else {
+      const prev = pPolicy?.mcp || { mode: 'inherit', enabledServerIds: [], disabledServerIds: [] }
+      let enabledServerIds = [...(prev.enabledServerIds || [])]
+      if (mode === 'allowlist' && enabledServerIds.length === 0) {
+        enabledServerIds = mcps.filter((m) => m.enabled).map((m) => m.id)
+      }
+      void postScope({ action: 'update-project', mcp: { ...prev, mode, enabledServerIds } }, '已更新本项目 MCP 加载模式')
+    }
+  }
+
+  const toggleSkill = (s) => {
+    const next = !s.enabled
+    const cur = pPolicy?.skills || { mode: 'inherit', enabledSkillKeys: [], disabledSkillKeys: [] }
+    const mode = cur.mode === 'inherit' ? 'denylist' : cur.mode
+    const en = new Set(cur.enabledSkillKeys || [])
+    const dis = new Set(cur.disabledSkillKeys || [])
+    if (mode === 'allowlist') {
+      if (next) en.add(s.key)
+      else en.delete(s.key)
+    } else if (next) {
+      dis.delete(s.key)
+      if (!s.globalEnabled) en.add(s.key)
+    } else {
+      en.delete(s.key)
+      dis.add(s.key)
+    }
+    void postScope({ action: 'update-project', skills: { mode, enabledSkillKeys: [...en], disabledSkillKeys: [...dis] } }, `${next ? '已启用' : '已屏蔽'}技能「${s.name}」`)
+  }
+
+  const toggleMcp = (m) => {
+    const next = !m.enabled
+    const cur = pPolicy?.mcp || { mode: 'inherit', enabledServerIds: [], disabledServerIds: [] }
+    const mode = cur.mode === 'inherit' ? 'denylist' : cur.mode
+    const en = new Set(cur.enabledServerIds || [])
+    const dis = new Set(cur.disabledServerIds || [])
+    if (mode === 'allowlist') {
+      if (next) en.add(m.id)
+      else en.delete(m.id)
+    } else if (next) {
+      dis.delete(m.id)
+      if (!m.globalEnabled) en.add(m.id)
+    } else {
+      en.delete(m.id)
+      dis.add(m.id)
+    }
+    void postScope({ action: 'update-project', mcp: { mode, enabledServerIds: [...en], disabledServerIds: [...dis] } }, `${next ? '已启用' : '已屏蔽'} MCP「${m.name}」`)
+  }
+
+  return h('div', { className: 'dshwg-modal-mask', onClick: onClose },
+    h('div', { className: 'dshwg-modal', style: { width: '680px', maxHeight: '85vh' }, onClick: (e) => e.stopPropagation() },
+      h('div', { className: 'dshwg-modal-head' },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+          h('h3', null, `本项目动态加载（${projectTitle || data?.selectedProject?.title || '当前项目'}）`),
+          h('span', { className: 'dshwg-pill', 'data-tone': 'ok' }, `已省 ${fmtTok(budget.savedTokens)}/轮`),
+        ),
+        h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', onClick: onClose }, '关闭'),
+      ),
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '12px' } },
+        h('span', { className: 'dshwg-pill' }, `当前常驻 ${fmtTok(budget.enabledTokens)}`),
+        h('div', { className: 'dshwg-seg' },
+          h('button', { type: 'button', className: 'dshwg-seg-btn', 'data-active': subTab === 'skills' ? 'true' : 'false', onClick: () => setSubTab('skills') }, `技能 (${budget.enabledSkillCount}/${budget.totalSkillCount})`),
+          h('button', { type: 'button', className: 'dshwg-seg-btn', 'data-active': subTab === 'mcp' ? 'true' : 'false', onClick: () => setSubTab('mcp') }, `MCP (${budget.enabledMcpCount}/${budget.totalMcpCount})`),
+        ),
+        h('input', {
+          className: 'dshwg-input',
+          style: { flex: 1, minWidth: '140px', height: '26px', fontSize: '11.5px' },
+          placeholder: '搜索名称或简介…',
+          value: search,
+          onChange: (e) => setSearch(e.target.value),
+        }),
+        data?.selectedProject?.configured ? h('button', {
+          type: 'button',
+          className: 'dshwg-btn',
+          'data-size': 'xs',
+          disabled: busy,
+          onClick: () => postScope({ action: 'reset-project' }, '已恢复跟随全局'),
+        }, '恢复全局') : null,
+      ),
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', fontSize: '11.5px' } },
+        h('span', { style: { opacity: 0.72 } }, '加载模式：'),
+        h('div', { className: 'dshwg-seg' },
+          [['inherit', '跟随全局'], ['allowlist', '白名单精简'], ['denylist', '黑名单排除']].map(([mKey, mLabel]) => {
+            const curMode = subTab === 'skills' ? (pPolicy?.skills?.mode || 'inherit') : (pPolicy?.mcp?.mode || 'inherit')
+            return h('button', {
+              key: mKey,
+              type: 'button',
+              className: 'dshwg-seg-btn',
+              'data-active': curMode === mKey ? 'true' : 'false',
+              disabled: busy,
+              onClick: () => switchMode(subTab, mKey),
+            }, mLabel)
+          }),
+        ),
+        subTab === 'skills'
+          ? h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-variant': 'ghost', disabled: busy, onClick: () => postScope({ action: 'update-project', skills: { mode: 'allowlist', enabledSkillKeys: [], disabledSkillKeys: [] } }, '已关闭本项目全部技能') }, '清空技能')
+          : h('button', { type: 'button', className: 'dshwg-btn', 'data-size': 'xs', 'data-variant': 'ghost', disabled: busy, onClick: () => postScope({ action: 'update-project', mcp: { mode: 'allowlist', enabledServerIds: [], disabledServerIds: [] } }, '已关闭本项目全部 MCP') }, '清空 MCP'),
+      ),
+      notice ? h('div', { style: { fontSize: '12px', color: '#15803d' } }, notice) : null,
+      err ? h('div', { style: { fontSize: '12px', color: '#dc2626' } }, err) : null,
+      h('div', { className: 'dshwg-log-list' },
+        subTab === 'skills'
+          ? (filteredSkills.length === 0
+            ? h('div', { style: { textAlign: 'center', fontSize: '12px', opacity: 0.65, padding: '20px 0' } }, loading ? '正在扫描技能…' : '暂无技能')
+            : filteredSkills.map((s) => h('label', { key: s.key, className: 'dshwg-log-row', style: { display: 'flex', alignItems: 'flex-start', gap: '8px', opacity: s.enabled ? 1 : 0.6 } },
+              h('input', { type: 'checkbox', checked: Boolean(s.enabled), disabled: busy, onChange: () => toggleSkill(s), style: { marginTop: '2px' } }),
+              h('div', { style: { flex: 1, minWidth: 0 } },
+                h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
+                  h('span', { style: { fontWeight: 600 } }, s.name),
+                  h('span', { className: 'dshwg-pill' }, s.sourceLabel),
+                  h('span', { className: 'dshwg-pill', 'data-tone': 'run' }, fmtTok(s.catalogTokens)),
+                ),
+                s.description ? h('div', { style: { fontSize: '11px', opacity: 0.78, marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: s.description }, s.description) : null,
+              ),
+            )))
+          : (filteredMcps.length === 0
+            ? h('div', { style: { textAlign: 'center', fontSize: '12px', opacity: 0.65, padding: '20px 0' } }, loading ? '正在读取 MCP…' : '暂无已启用 MCP 服务器')
+            : filteredMcps.map((m) => h('label', { key: m.id, className: 'dshwg-log-row', style: { display: 'flex', alignItems: 'flex-start', gap: '8px', opacity: m.enabled ? 1 : 0.6 } },
+              h('input', { type: 'checkbox', checked: Boolean(m.enabled), disabled: busy, onChange: () => toggleMcp(m), style: { marginTop: '2px' } }),
+              h('div', { style: { flex: 1, minWidth: 0 } },
+                h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
+                  h('span', { style: { fontWeight: 600 } }, m.name),
+                  h('span', { className: 'dshwg-pill' }, m.originLabel),
+                  h('span', { className: 'dshwg-pill' }, `${m.toolCount || 0} tools`),
+                  m.approxTokens > 0 ? h('span', { className: 'dshwg-pill', 'data-tone': 'run' }, fmtTok(m.approxTokens)) : null,
+                ),
+              ),
+            ))),
+      ),
+    ),
+  )
+}

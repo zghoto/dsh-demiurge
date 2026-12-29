@@ -44,10 +44,14 @@
             ctx.inject(['remote'], (scope) => {
               const remote = scope.remote
               if (typeof remote?.$on === 'function') {
-                scope.effect(() => remote.$on('api-session/error', (ev) => {
-                  const sid = String(ev?.sessionId ?? ev?.id ?? '').trim()
+                scope.effect(() => remote.$on('api-session/error', (sessionIdOrEvent, rawMessage) => {
+                  const isObj = sessionIdOrEvent !== null && typeof sessionIdOrEvent === 'object'
+                  const sid = String(isObj ? (sessionIdOrEvent.sessionId ?? sessionIdOrEvent.id ?? '') : (sessionIdOrEvent ?? '')).trim()
                   if (!sid) return
-                  const msg = String(ev?.message ?? ev?.error?.message ?? ev?.error ?? '会话执行出错').slice(0, 240)
+                  const errText = isObj
+                    ? (sessionIdOrEvent.message ?? sessionIdOrEvent.error?.message ?? sessionIdOrEvent.error)
+                    : rawMessage
+                  const msg = String(errText ?? '会话执行出错').slice(0, 240)
                   sessionAlertMap.set(sid, { message: msg, at: Date.now() })
                   notifySessionAlerts()
                 }), 'demiurge: api-session error alerts')

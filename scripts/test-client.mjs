@@ -1979,7 +1979,7 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
   globalThis.document = {
     head: { appendChild() {} },
     getElementById: () => null,
-    createElement: () => ({ id: '', textContent: '', setAttribute() {} }),
+    createElement: () => ({ id: '', textContent: '', dataset: {}, setAttribute() {} }),
     addEventListener() {},
     removeEventListener() {},
   }
@@ -1995,6 +1995,136 @@ for (const [remaining, band] of [[100, "ok"], [71, "ok"], [70, "warn"], [31, "wa
   } finally {
     globalThis.document = prevDoc
   }
+}
+
+// Smoke-render the Settings Page `scope` and `logs` tabs directly so missing closure helpers
+// (like the `button is not defined` blank-page crash) can never slip past CI again.
+{
+  const settingsSlot = registrations.find((item) => item.options?.name === 'settings.section' && item.options?.id === 'demiurge')
+  assert.ok(settingsSlot, 'settings.section slot must be registered')
+  const prevDoc = globalThis.document
+  globalThis.document = {
+    head: { appendChild() {}, querySelector: () => null },
+    getElementById: () => null,
+    createElement: () => ({ id: '', textContent: '', dataset: {}, setAttribute() {} }),
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  const prevWin = globalThis.window
+  globalThis.window = {
+    ...prevWin,
+    fetch: async () => ({ ok: true, json: async () => ({ ok: true, entries: [], counts: { total: 0, error: 0, warn: 0, info: 0 }, skills: [], mcpServers: [], skillRoots: [], projects: [] }) }),
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  const fakeForm = {
+    getSnapshot: () => ({ status: 'ready', writable: true, value: {}, values: {} }),
+    subscribe: () => () => {},
+    set() {},
+    commit() {},
+    reload() {},
+  }
+  const findTab = (node, id) => {
+    if (!node || typeof node !== 'object') return null
+    if (node.props?.['data-settings-tab'] === id) return node
+    const ch = node.props?.children
+    if (Array.isArray(ch)) {
+      for (const c of ch) {
+        const hit = findTab(c, id)
+        if (hit) return hit
+      }
+    } else if (ch && typeof ch === 'object') {
+      return findTab(ch, id)
+    }
+    return null
+  }
+  const renderTab = (tabName) => {
+    stateSlots.length = 0
+    let page = render(settingsSlot.component, { form: fakeForm, t: (k) => k })
+    if (page && typeof page.type === 'function') page = render(page.type, page.props)
+    const tabBtn = findTab(page, tabName)
+    assert.ok(tabBtn, `settings tab button for ${tabName} must exist`)
+    tabBtn.props.onClick()
+    let switched = render(settingsSlot.component, { form: fakeForm, t: (k) => k })
+    if (switched && typeof switched.type === 'function') switched = render(switched.type, switched.props)
+    assert.equal(switched?.props?.['data-demiurge-settings'], tabName, `settings should switch to ${tabName}`)
+    // Find the child component element (`DemiurgeContextScopePane` or `DemiurgeLogsPane`) and invoke it directly.
+    const findComp = (node) => {
+      if (!node || typeof node !== 'object') return null
+      if (typeof node.type === 'function' && (node.type.name === 'DemiurgeContextScopePane' || node.type.name === 'DemiurgeLogsPane')) return node
+      const ch = node.props?.children
+      if (Array.isArray(ch)) {
+        for (const c of ch) {
+          const hit = findComp(c)
+          if (hit) return hit
+        }
+      } else if (ch && typeof ch === 'object') {
+        return findComp(ch)
+      }
+      return null
+    }
+    const childComp = findComp(switched)
+    assert.ok(childComp, `tab ${tabName} must mount its dedicated pane component`)
+    const savedSlots = stateSlots.splice(0, stateSlots.length)
+    try {
+      const renderedPane = render(childComp.type, childComp.props)
+      assert.ok(renderedPane && typeof renderedPane === 'object', `${childComp.type.name} must render cleanly`)
+    } finally {
+      stateSlots.length = 0
+      stateSlots.push(...savedSlots)
+    }
+  }
+  try {
+    renderTab('scope')
+    renderTab('logs')
+  } finally {
+    globalThis.document = prevDoc
+    globalThis.window = prevWin
+  }
+}
+
+// Verify DSH 0.4 `api-session/error` positional `(sessionId, message)` signature (and legacy object form)
+{
+  const remoteListeners = new Map()
+  const localRegs = []
+  const alertCtx = {
+    effect: (fn) => (typeof fn === 'function' ? fn() : undefined),
+    locale: { register: () => () => {}, bind: () => (k) => k },
+    configForms: { get: () => form },
+    modelDirectories: { directoryFor: () => directory },
+    slots: {
+      inject(_name, fn) { return fn() },
+      register(options, component) { localRegs.push({ options, component }); return () => {} },
+    },
+    inject(names, fn) {
+      if (Array.isArray(names) && names[0] === 'remote') {
+        fn({
+          effect: (f) => (typeof f === 'function' ? f() : undefined),
+          remote: {
+            $on(ev, cb) {
+              remoteListeners.set(ev, cb)
+              return () => remoteListeners.delete(ev)
+            },
+          },
+        })
+      }
+    },
+  }
+  entry.factory((name) => {
+    assert.equal(name, 'react')
+    return React
+  }).apply(alertCtx)
+  const errCb = remoteListeners.get('api-session/error')
+  assert.equal(typeof errCb, 'function', 'must subscribe to api-session/error')
+  const mainSlot = localRegs.find((r) => r.options.name === 'main')
+  assert.ok(mainSlot, 'main slot must register')
+  const mainEl = mainSlot.component({})
+  const viewProps = mainEl.props.children.props
+  errCb('sess-v4', 'provider timeout')
+  errCb({ sessionId: 'sess-obj', message: 'legacy error' })
+  const snap = viewProps.getSessionAlertsSnapshot()
+  assert.equal(snap['sess-v4']?.message, 'provider timeout')
+  assert.equal(snap['sess-obj']?.message, 'legacy error')
 }
 
 console.log('client: ok')
